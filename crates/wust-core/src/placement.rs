@@ -1,7 +1,9 @@
 use image::{imageops, DynamicImage, Rgba, RgbaImage};
+use serde::{Deserialize, Serialize};
 
 /// How an image is placed into the target desktop dimensions.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum WallpaperPlacement {
     /// Fill the entire target and crop overflow.
     #[default]
@@ -15,7 +17,7 @@ pub enum WallpaperPlacement {
 }
 
 /// Normalized focal position. Both coordinates are clamped to the 0.0–1.0 range.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct FocalPoint {
     pub x: f32,
     pub y: f32,
