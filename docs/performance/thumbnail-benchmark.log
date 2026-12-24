@@ -1,0 +1,5 @@
+# Wust thumbnail benchmark log
+
+No benchmark result has been recorded in this repository yet.
+Run powershell -ExecutionPolicy Bypass -File scripts/benchmark-thumbnails.ps1 on a Windows development machine.
+The script appends timestamped results to this file. Keep historical entries; do not replace old measurements.
