@@ -117,7 +117,8 @@ impl WustApp {
         };
 
         ui.painter().image(texture.id(), image_rect, uv, egui::Color32::WHITE);
-    }}
+    }
+}
 
 impl eframe::App for WustApp {
     fn update(&mut self, context: &egui::Context, _frame: &mut eframe::Frame) {
