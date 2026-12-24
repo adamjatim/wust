@@ -8,7 +8,7 @@ use sha2::{Digest, Sha256};
 use tempfile::NamedTempFile;
 use thiserror::Error;
 use uuid::Uuid;
-use wust_core::load_image;
+use wust_core::{load_image, FocalPoint, WallpaperPlacement};
 
 /// Current on-disk manifest schema understood by this version of Wust.
 pub const MANIFEST_SCHEMA_VERSION: u32 = 1;
@@ -27,6 +27,10 @@ pub struct LibraryEntry {
     pub file_size_bytes: u64,
     pub content_hash: String,
     pub imported_at: String,
+    #[serde(default)]
+    pub placement: WallpaperPlacement,
+    #[serde(default)]
+    pub focal_point: FocalPoint,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -243,6 +247,8 @@ impl LibraryStore {
             file_size_bytes: loaded.info.file_size_bytes,
             content_hash,
             imported_at: Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true),
+            placement: WallpaperPlacement::default(),
+            focal_point: FocalPoint::default(),
         };
         manifest.entries.push(entry.clone());
 
@@ -265,6 +271,23 @@ impl LibraryStore {
             .into_iter()
             .map(|source| self.import_file(source.as_ref()))
             .collect()
+    }
+
+    /// Updates placement settings for a library entry and persists them in the manifest.
+    pub fn update_placement(
+        &self,
+        id: Uuid,
+        placement: WallpaperPlacement,
+        focal_point: FocalPoint,
+    ) -> Result<bool, StorageError> {
+        let mut manifest = self.load_manifest()?;
+        let Some(entry) = manifest.entries.iter_mut().find(|entry| entry.id == id) else {
+            return Ok(false);
+        };
+        entry.placement = placement;
+        entry.focal_point = FocalPoint::new(focal_point.x, focal_point.y);
+        self.save_manifest(&manifest)?;
+        Ok(true)
     }
 
     /// Removes only Wust-managed copies after checking canonical containment.
@@ -348,6 +371,8 @@ mod tests {
             file_size_bytes: 42,
             content_hash: "a".repeat(64),
             imported_at: "2026-12-24T00:00:00Z".to_owned(),
+            placement: WallpaperPlacement::default(),
+            focal_point: FocalPoint::default(),
         };
         store
             .save_manifest(&LibraryManifest {
