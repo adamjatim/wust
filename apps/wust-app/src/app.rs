@@ -6,7 +6,9 @@ use eframe::egui;
 use wust_core::{load_image, FocalPoint, ImageInfo, WallpaperPlacement};
 use wust_storage::{ImportOutcome, LibraryEntry, LibraryStore};
 
-struct PendingApply { receiver: Receiver<Result<PathBuf, String>> }\n\nstruct PendingImageLoad {
+struct PendingApply { receiver: Receiver<Result<PathBuf, String>> }
+
+struct PendingImageLoad {
     receiver: Receiver<Result<wust_core::LoadedImage, String>>,
     path: PathBuf,
     entry: Option<LibraryEntry>,
@@ -31,7 +33,8 @@ pub struct WustApp {
     search_query: String,
     theme_preference: String,
     active_page: AppPage,
-    pending_image: Option<PendingImageLoad>,\n    pending_apply: Option<PendingApply>,
+    pending_image: Option<PendingImageLoad>,
+    pending_apply: Option<PendingApply>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -62,7 +65,8 @@ impl Default for WustApp {
             search_query: String::new(),
             theme_preference: "system".to_owned(),
             active_page: AppPage::Wallpaper,
-            pending_image: None,\n            pending_apply: None,
+            pending_image: None,
+            pending_apply: None,
         }
     }
 }
@@ -513,7 +517,8 @@ impl eframe::App for WustApp {
         }
         self.apply_theme_preference(context);
         if self.active_page == AppPage::Library { self.load_missing_thumbnails(context); }
-        self.poll_pending_image(context);\n        self.poll_pending_apply(context);
+        self.poll_pending_image(context);
+        self.poll_pending_apply(context);
 
         egui::TopBottomPanel::top("toolbar").show(context, |ui| {
             ui.horizontal(|ui| {
