@@ -24,18 +24,15 @@ impl WustApp {
                 Ok(image) => {
                     let rgba = image.to_rgba8();
                     let size = [rgba.width() as usize, rgba.height() as usize];
-                    let color_image =
-                        egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
+                    let color_image = egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
                     self.preview = Some(context.load_texture(
                         "wallpaper-preview",
                         color_image,
                         egui::TextureOptions::LINEAR,
                     ));
                     self.selected_path = Some(path);
-                    self.status = format!(
-                        "Ready: {} × {} ({})",
-                        info.width, info.height, info.format
-                    );
+                    self.status =
+                        format!("Ready: {} × {} ({})", info.width, info.height, info.format);
                 }
                 Err(error) => self.status = format!("Could not load image: {error}"),
             },
