@@ -21,6 +21,22 @@ pub enum WallpaperError {
     MissingDisplayResolution,
 }
 
+/// Returns the primary display dimensions when running on Windows.
+#[cfg(windows)]
+pub fn primary_display_size() -> Option<(u32, u32)> {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN,
+    };
+    let width = unsafe { GetSystemMetrics(SM_CXSCREEN) };
+    let height = unsafe { GetSystemMetrics(SM_CYSCREEN) };
+    (width > 0 && height > 0).then_some((width as u32, height as u32))
+}
+
+#[cfg(not(windows))]
+pub fn primary_display_size() -> Option<(u32, u32)> {
+    None
+}
+
 /// Applies a wallpaper using Fill placement and a centered focal point.
 pub fn apply_static_wallpaper(source: &Path) -> Result<PathBuf, WallpaperError> {
     apply_static_wallpaper_with_placement(
