@@ -141,6 +141,7 @@ Use both a landscape image and a portrait image, ideally with an obvious subject
 - [ ] Clicking or dragging the preview moves the crop focal point.
 - [ ] The preview monitor aspect ratio matches the primary Windows display.
 - [ ] The applied wallpaper matches the preview placement and focal point.
+- [ ] Placement and focal point are restored when the same library image is selected after restarting Wust.
 - [ ] The rendered BMP has the primary display dimensions.
 - [ ] The original source and library image remain unchanged after applying.
 
