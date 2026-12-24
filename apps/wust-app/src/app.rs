@@ -3,30 +3,11 @@ use std::path::PathBuf;
 use eframe::egui;
 use wust_core::{load_image, FocalPoint, ImageInfo, WallpaperPlacement};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-enum PreviewMode {
-    #[default]
-    Fit,
-    Fill,
-    ActualSize,
-}
-
-impl PreviewMode {
-    fn label(self) -> &'static str {
-        match self {
-            Self::Fit => "Fit",
-            Self::Fill => "Fill",
-            Self::ActualSize => "Actual size",
-        }
-    }
-}
-
 #[derive(Default)]
 pub struct WustApp {
     selected_path: Option<PathBuf>,
     image_info: Option<ImageInfo>,
     preview: Option<egui::TextureHandle>,
-    preview_mode: PreviewMode,
     placement: WallpaperPlacement,
     focal_x: f32,
     focal_y: f32,
@@ -59,7 +40,6 @@ impl WustApp {
                     loaded.info.width, loaded.info.height, loaded.info.format
                 );
                 self.image_info = Some(loaded.info);
-                self.preview_mode = PreviewMode::Fit;
             }
             Err(error) => {
                 self.status = if self.selected_path.is_some() {
@@ -100,36 +80,44 @@ impl WustApp {
         let image_aspect = image_size.x / image_size.y;
         let viewport_aspect = viewport.width() / viewport.height();
 
-        let (image_rect, uv) = match self.preview_mode {
-            PreviewMode::Fit => {
+        let (image_rect, uv) = match self.placement {
+            WallpaperPlacement::Fill => {
+                let uv = if image_aspect > viewport_aspect {
+                    let visible_width = viewport_aspect / image_aspect;
+                    let start = (self.focal_x - visible_width / 2.0).clamp(0.0, 1.0 - visible_width);
+                    egui::Rect::from_min_max(
+                        egui::pos2(start, 0.0),
+                        egui::pos2(start + visible_width, 1.0),
+                    )
+                } else {
+                    let visible_height = image_aspect / viewport_aspect;
+                    let start = (self.focal_y - visible_height / 2.0).clamp(0.0, 1.0 - visible_height);
+                    egui::Rect::from_min_max(
+                        egui::pos2(0.0, start),
+                        egui::pos2(1.0, start + visible_height),
+                    )
+                };
+                (viewport, uv)
+            }
+            WallpaperPlacement::Fit => {
                 let scale = (viewport.width() / image_size.x).min(viewport.height() / image_size.y);
                 (
                     egui::Rect::from_center_size(viewport.center(), image_size * scale),
                     egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0)),
                 )
             }
-            PreviewMode::Fill => {
-                let uv = if image_aspect > viewport_aspect {
-                    let visible_width = viewport_aspect / image_aspect;
-                    let margin = (1.0 - visible_width) / 2.0;
-                    egui::Rect::from_min_max(egui::pos2(margin, 0.0), egui::pos2(1.0 - margin, 1.0))
-                } else {
-                    let visible_height = image_aspect / viewport_aspect;
-                    let margin = (1.0 - visible_height) / 2.0;
-                    egui::Rect::from_min_max(egui::pos2(0.0, margin), egui::pos2(1.0, 1.0 - margin))
-                };
-                (viewport, uv)
-            }
-            PreviewMode::ActualSize => (
+            WallpaperPlacement::Stretch => (
+                viewport,
+                egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0)),
+            ),
+            WallpaperPlacement::Center => (
                 egui::Rect::from_center_size(viewport.center(), image_size),
                 egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0)),
             ),
         };
 
-        ui.painter()
-            .image(texture.id(), image_rect, uv, egui::Color32::WHITE);
-    }
-}
+        ui.painter().image(texture.id(), image_rect, uv, egui::Color32::WHITE);
+    }}
 
 impl eframe::App for WustApp {
     fn update(&mut self, context: &egui::Context, _frame: &mut eframe::Frame) {
@@ -193,17 +181,7 @@ impl eframe::App for WustApp {
                     ui.add_space(8.0);
 
                     ui.heading("Preview");
-                    egui::ComboBox::from_label("Preview mode")
-                        .selected_text(self.preview_mode.label())
-                        .show_ui(ui, |ui| {
-                            ui.selectable_value(&mut self.preview_mode, PreviewMode::Fit, "Fit");
-                            ui.selectable_value(&mut self.preview_mode, PreviewMode::Fill, "Fill");
-                            ui.selectable_value(
-                                &mut self.preview_mode,
-                                PreviewMode::ActualSize,
-                                "Actual size",
-                            );
-                        });
+                    ui.label("The preview follows the selected wallpaper placement.");
 
                     ui.add_space(12.0);
                     ui.separator();
