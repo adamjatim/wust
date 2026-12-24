@@ -11,3 +11,4 @@ image.workspace = true
 rfd.workspace = true
 wust-core = { path = "../../crates/wust-core" }
 wust-platform-windows = { path = "../../crates/wust-platform-windows" }
+wust-storage = { path = "../../crates/wust-storage" }
