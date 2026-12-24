@@ -110,3 +110,43 @@ Restore the previous desktop wallpaper after testing if required.
 Manual acceptance is complete when all applicable checks pass on a supported Windows environment, failures have been resolved or explicitly accepted, and the result record identifies the tested commit and environment.
 
 A skipped or untested item must remain visible as such; do not report it as passed.
+
+
+## v0.3 library and wallpaper placement checks
+
+These checks supplement the v0.2 UI checks. Run automated tests with `cargo test --workspace` and perform the Windows-only checks on a real desktop.
+
+### Local library
+
+- [ ] Import one PNG, JPEG, WebP, and BMP image.
+- [ ] Import several files in one operation.
+- [ ] Importing copies the files into `%LOCALAPPDATA%/Wust/library/`; source files remain byte-for-byte unchanged.
+- [ ] Re-importing identical content under another filename is reported as a duplicate.
+- [ ] Corrupt and unsupported files report per-file failures without cancelling valid imports.
+- [ ] The gallery survives closing and reopening Wust.
+- [ ] Thumbnails are JPEG files no larger than 480 px on either dimension.
+- [ ] Removing a library entry requires confirmation and deletes only the Wust-managed copy and thumbnail.
+- [ ] The original imported file remains present and unchanged after removal.
+- [ ] A missing or damaged managed file produces a visible error and does not crash Wust.
+
+### Wallpaper placement
+
+Use both a landscape image and a portrait image, ideally with an obvious subject near one edge.
+
+- [ ] Fill covers the preview monitor and crops the excess area.
+- [ ] Fit shows the entire image with black margins where necessary.
+- [ ] Stretch fills the monitor but may visibly distort the image.
+- [ ] Center preserves the source pixel dimensions and centers the image.
+- [ ] Fill focal point can be changed using horizontal and vertical sliders.
+- [ ] Clicking or dragging the preview moves the crop focal point.
+- [ ] The preview monitor aspect ratio matches the primary Windows display.
+- [ ] The applied wallpaper matches the preview placement and focal point.
+- [ ] The rendered BMP has the primary display dimensions.
+- [ ] The original source and library image remain unchanged after applying.
+
+### Current limitations to record
+
+- The initial placement renderer targets the primary display; independent per-monitor placement is not implemented.
+- Fit and Center use a black background for unused desktop area.
+- Placement/focal settings are currently session-level UI state and are not yet persisted per library entry.
+- Automated CI does not replace real Windows acceptance testing.
