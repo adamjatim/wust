@@ -495,8 +495,7 @@ impl WustApp {
         let target_aspect = display_size.0 as f32 / display_size.1 as f32;
         let image_size = texture.size_vec2().max(egui::vec2(1.0, 1.0));
         let image_aspect = image_size.x / image_size.y;
-        let (allocated, response) =
-            ui.allocate_exact_size(available, egui::Sense::click_and_drag());
+        let (allocated, _) = ui.allocate_exact_size(available, egui::Sense::hover());
 
         if self.placement == WallpaperPlacement::Fill {
             // Non-destructive crop viewport: the full source remains visible behind the overlay.
@@ -526,12 +525,17 @@ impl WustApp {
                 ),
             );
 
-            if response.drag_started() {
-                self.crop_drag_last = response.interact_pointer_pos();
+            let crop_response = ui.interact(
+                crop_rect,
+                ui.id().with("crop_viewport"),
+                egui::Sense::click_and_drag(),
+            );
+            if crop_response.drag_started() {
+                self.crop_drag_last = crop_response.interact_pointer_pos();
             }
-            if response.dragged() {
+            if crop_response.dragged() {
                 if let (Some(pointer), Some(previous)) =
-                    (response.interact_pointer_pos(), self.crop_drag_last)
+                    (crop_response.interact_pointer_pos(), self.crop_drag_last)
                 {
                     let delta = pointer - previous;
                     self.focal_x = (self.focal_x + delta.x / image_rect.width()).clamp(0.0, 1.0);
@@ -540,14 +544,6 @@ impl WustApp {
                 }
             } else {
                 self.crop_drag_last = None;
-                if response.clicked() {
-                    if let Some(pointer) = response.interact_pointer_pos() {
-                        if image_rect.contains(pointer) {
-                            self.focal_x = (pointer.x - image_rect.left()) / image_rect.width();
-                            self.focal_y = (pointer.y - image_rect.top()) / image_rect.height();
-                        }
-                    }
-                }
             }
 
             let painter = ui.painter();
@@ -987,7 +983,7 @@ impl eframe::App for WustApp {
                                         .text("Zoom")
                                         .show_value(true),
                                 );
-                                ui.label("Drag the crop frame to reposition it on both axes.");
+                                ui.label("Drag inside the dashed crop frame to move it.");
                             }
                             ui.add_space(10.0);
                             ui.separator();
