@@ -9,7 +9,7 @@
 ## Workspace
 
 - `apps/wust-app`: desktop application and UI
-- `crates/wust-core`: platform-independent image validation
+- `crates/wust-core`: platform-independent image validation and metadata
 - `crates/wust-platform-windows`: Windows wallpaper integration
 
 ## Commands
@@ -42,4 +42,15 @@ Applying a wallpaper is currently supported only on Windows. Other platforms ret
 
 ## Scope of v0.1
 
-The first milestone is deliberately limited to selecting, validating, previewing, and applying a static image. Animated wallpaper embedding, WorkerW management, libmpv, wallpaper libraries, and advanced preview modes are out of scope.
+The first milestone delivered the static-wallpaper foundation: selecting, validating, previewing, and applying a static image.
+
+## Scope of v0.2
+
+The UI refinement milestone focuses on:
+
+- Separating wallpaper controls and image preview into distinct areas.
+- Supporting Fit, Fill, and Actual size preview modes.
+- Showing image filename, dimensions, format, and file size.
+- Keeping the static wallpaper application flow unchanged.
+
+Wallpaper library/history and animated wallpaper embedding remain out of scope for this milestone.
