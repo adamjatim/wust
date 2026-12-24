@@ -1147,7 +1147,6 @@ mod thumbnail_benchmark {
 
         std::fs::remove_dir_all(root).expect("remove benchmark fixtures");
     }
-
 }
 
 fn draw_dashed_rect(
