@@ -211,7 +211,10 @@ impl WustApp {
         let path = match store.resolve_existing_managed_file("library", &entry.image_path) {
             Ok(path) if path.is_file() => path,
             Ok(_) => {
-                self.status = format!("Managed wallpaper file is missing: {}", entry.original_name);
+                self.status = format!(
+                    "Managed wallpaper file is missing: {}",
+                    entry.original_name
+                );
                 return;
             }
             Err(error) => {
@@ -722,7 +725,14 @@ impl eframe::App for WustApp {
                     ui.heading(format!("Library ({})", self.library_entries.len()));
                     ui.label(format!(
                         "{} items need attention",
-                        self.missing_image_ids.len() + self.missing_thumbnail_ids.len()
+                        self.library_entries
+                            .iter()
+                            .filter(|entry| {
+                                let id = entry.id.to_string();
+                                self.missing_image_ids.contains(&id)
+                                    || self.missing_thumbnail_ids.contains(&id)
+                            })
+                            .count()
                     ));
                     ui.label("Search and filter items in the gallery above.");
                     if self.selected_entry.is_some() {
