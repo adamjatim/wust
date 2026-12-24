@@ -284,7 +284,7 @@ impl LibraryStore {
         Ok(true)
     }
 
-    fn resolve_existing_managed_file(
+    pub fn resolve_existing_managed_file(
         &self,
         directory: &str,
         relative: &Path,
