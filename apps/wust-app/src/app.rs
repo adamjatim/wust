@@ -6,6 +6,12 @@ use eframe::egui;
 use wust_core::{load_image, FocalPoint, ImageInfo, WallpaperPlacement};
 use wust_storage::{ImportOutcome, LibraryEntry, LibraryStore};
 
+struct PendingImageLoad {
+    receiver: Receiver<Result<wust_core::LoadedImage, String>>,
+    path: PathBuf,
+    entry: Option<LibraryEntry>,
+}
+
 pub struct WustApp {
     selected_path: Option<PathBuf>,
     image_info: Option<ImageInfo>,
@@ -25,11 +31,7 @@ pub struct WustApp {
     search_query: String,
     theme_preference: String,
     active_page: AppPage,
-    pending_image: Option<(
-        Receiver<Result<wust_core::LoadedImage, String>>,
-        PathBuf,
-        Option<LibraryEntry>,
-    )>,
+    pending_image: Option<PendingImageLoad>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -218,14 +220,23 @@ impl WustApp {
             let result = load_image(&worker_path).map_err(|error| error.to_string());
             let _ = sender.send(result);
         });
-        self.pending_image = Some((receiver, path, entry));
+        self.pending_image = Some(PendingImageLoad {
+            receiver,
+            path,
+            entry,
+        });
         self.status = "Loading wallpaper preview…".to_owned();
     }
 
     fn poll_pending_image(&mut self, context: &egui::Context) {
-        let Some((receiver, path, entry)) = self.pending_image.take() else {
+        let Some(pending) = self.pending_image.take() else {
             return;
         };
+        let PendingImageLoad {
+            receiver,
+            path,
+            entry,
+        } = pending;
         match receiver.try_recv() {
             Ok(Ok(loaded)) => {
                 let preview_image = loaded.image.thumbnail(2560, 2560).to_rgba8();
@@ -259,7 +270,11 @@ impl WustApp {
                 self.status = format!("Could not load selected image: {error}");
             }
             Err(TryRecvError::Empty) => {
-                self.pending_image = Some((receiver, path, entry));
+                self.pending_image = Some(PendingImageLoad {
+                    receiver,
+                    path,
+                    entry,
+                });
                 context.request_repaint_after(std::time::Duration::from_millis(30));
             }
             Err(TryRecvError::Disconnected) => {
