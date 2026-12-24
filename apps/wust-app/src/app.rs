@@ -458,7 +458,7 @@ impl WustApp {
             return;
         };
         let placement = self.placement;
-        let focal = FocalPoint::new(self.focal_x, self.focal_y);
+        let focal = FocalPoint::new(self.focal_x, self.focal_y).with_zoom(self.crop_zoom);
         let (sender, receiver) = mpsc::channel();
         std::thread::spawn(move || {
             let result = wust_platform_windows::apply_static_wallpaper_with_placement(
