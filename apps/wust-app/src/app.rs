@@ -200,17 +200,26 @@ impl WustApp {
         }
     }
 
-    fn draw_preview(&self, ui: &mut egui::Ui, texture: &egui::TextureHandle) {
+    fn draw_preview(&mut self, ui: &mut egui::Ui, texture: &egui::TextureHandle) {
         let available = ui.available_size().max(egui::vec2(1.0, 1.0));
-        let (viewport, _) = ui.allocate_exact_size(available, egui::Sense::hover());
+        let target_aspect = wust_platform_windows::primary_display_size()
+            .map(|(width, height)| width as f32 / height as f32)
+            .unwrap_or(16.0 / 9.0);
+        let preview_size = if available.x / available.y > target_aspect {
+            egui::vec2(available.y * target_aspect, available.y)
+        } else {
+            egui::vec2(available.x, available.x / target_aspect)
+        };
+        let (allocated, response) =
+            ui.allocate_exact_size(available, egui::Sense::hover());
+        let viewport = egui::Rect::from_center_size(allocated.center(), preview_size);
         let image_size = texture.size_vec2().max(egui::vec2(1.0, 1.0));
         let image_aspect = image_size.x / image_size.y;
-        let viewport_aspect = viewport.width() / viewport.height();
 
         let (image_rect, uv) = match self.placement {
             WallpaperPlacement::Fill => {
-                let uv = if image_aspect > viewport_aspect {
-                    let visible_width = viewport_aspect / image_aspect;
+                let uv = if image_aspect > target_aspect {
+                    let visible_width = target_aspect / image_aspect;
                     let start =
                         (self.focal_x - visible_width / 2.0).clamp(0.0, 1.0 - visible_width);
                     egui::Rect::from_min_max(
@@ -218,7 +227,7 @@ impl WustApp {
                         egui::pos2(start + visible_width, 1.0),
                     )
                 } else {
-                    let visible_height = image_aspect / viewport_aspect;
+                    let visible_height = image_aspect / target_aspect;
                     let start =
                         (self.focal_y - visible_height / 2.0).clamp(0.0, 1.0 - visible_height);
                     egui::Rect::from_min_max(
@@ -229,7 +238,8 @@ impl WustApp {
                 (viewport, uv)
             }
             WallpaperPlacement::Fit => {
-                let scale = (viewport.width() / image_size.x).min(viewport.height() / image_size.y);
+                let scale = (viewport.width() / image_size.x)
+                    .min(viewport.height() / image_size.y);
                 (
                     egui::Rect::from_center_size(viewport.center(), image_size * scale),
                     egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0)),
@@ -245,8 +255,29 @@ impl WustApp {
             ),
         };
 
+        if self.placement == WallpaperPlacement::Fill
+            && (response.dragged() || response.clicked())
+        {
+            if let Some(pointer) = response.interact_pointer_pos() {
+                let local_x = ((pointer.x - viewport.left()) / viewport.width()).clamp(0.0, 1.0);
+                let local_y = ((pointer.y - viewport.top()) / viewport.height()).clamp(0.0, 1.0);
+                self.focal_x = uv.left() + local_x * uv.width();
+                self.focal_y = uv.top() + local_y * uv.height();
+            }
+        }
+
+        ui.painter()
+            .rect_filled(viewport, 0.0, egui::Color32::BLACK);
         ui.painter()
             .image(texture.id(), image_rect, uv, egui::Color32::WHITE);
+        if self.placement == WallpaperPlacement::Fill {
+            let center = viewport.center();
+            ui.painter().circle_stroke(
+                center,
+                7.0,
+                egui::Stroke::new(1.5, egui::Color32::WHITE),
+            );
+        }
     }
 }
 
@@ -392,7 +423,7 @@ impl eframe::App for WustApp {
                         ui.add(egui::Slider::new(&mut self.focal_x, 0.0..=1.0).show_value(false));
                         ui.label("Focal point · vertical");
                         ui.add(egui::Slider::new(&mut self.focal_y, 0.0..=1.0).show_value(false));
-                        ui.label("Move the focus toward the subject you want to keep visible.");
+                        ui.label("You can also click or drag on the preview to reposition the crop.");
                     }
 
                     ui.add_space(12.0);
