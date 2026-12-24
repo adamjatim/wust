@@ -315,6 +315,7 @@ impl WustApp {
                     self.placement = entry.placement;
                     self.focal_x = entry.focal_point.x;
                     self.focal_y = entry.focal_point.y;
+                    self.crop_zoom = entry.focal_point.zoom;
                     self.status = format!("Selected from library · {}", entry.original_name);
                 } else {
                     self.status = format!(
@@ -373,7 +374,7 @@ impl WustApp {
         let Some(entry) = self.selected_entry.clone() else {
             return true;
         };
-        let focal_point = FocalPoint::new(self.focal_x, self.focal_y);
+        let focal_point = FocalPoint::new(self.focal_x, self.focal_y).with_zoom(self.crop_zoom);
         let result = match self.library.as_ref() {
             Some(store) => store.update_placement(entry.id, self.placement, focal_point),
             None => {
@@ -965,7 +966,7 @@ impl eframe::App for WustApp {
                                         .show_value(true),
                                 );
                                 ui.label("Crop zoom");
-                                ui.add(egui::Slider::new(&mut self.crop_zoom, 1.0..=3.0).text("Zoom").show_value(true));
+                                ui.add(egui::Slider::new(&mut self.crop_zoom, 1.0..=4.0).text("Zoom").show_value(true));
                                 ui.label("Drag the crop frame to reposition it on both axes.");
                             }
                             ui.add_space(10.0);
