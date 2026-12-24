@@ -2,29 +2,30 @@ use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::{Component, Path, PathBuf};
 
+use chrono::{SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use tempfile::NamedTempFile;
 use thiserror::Error;
 use uuid::Uuid;
+use wust_core::load_image;
 
 /// Current on-disk manifest schema understood by this version of Wust.
 pub const MANIFEST_SCHEMA_VERSION: u32 = 1;
 const MANIFEST_FILE_NAME: &str = "manifest.json";
+const MAX_THUMBNAIL_DIMENSION: u32 = 480;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct LibraryEntry {
     pub id: Uuid,
     pub original_name: String,
-    /// A relative path below the managed library directory.
     pub image_path: PathBuf,
-    /// A relative path below the managed thumbnails directory.
     pub thumbnail_path: PathBuf,
     pub format: String,
     pub width: u32,
     pub height: u32,
     pub file_size_bytes: u64,
     pub content_hash: String,
-    /// UTC timestamp in RFC 3339 format.
     pub imported_at: String,
 }
 
@@ -53,6 +54,18 @@ pub enum StorageError {
     UnsupportedSchema { found: u32, supported: u32 },
     #[error("The managed path must be a non-empty relative path without parent or root components.")]
     InvalidManagedPath,
+    #[error("Image import failed: {0}")]
+    Image(#[from] wust_core::ImageValidationError),
+    #[error("The selected image format cannot be stored by Wust.")]
+    UnsupportedImageFormat,
+    #[error("The managed file could not be safely resolved beneath the library directory.")]
+    UnsafeManagedPath,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ImportOutcome {
+    Imported(LibraryEntry),
+    Duplicate { existing_id: Uuid },
 }
 
 /// Owns the manifest and directory layout for one Wust library.
@@ -62,9 +75,6 @@ pub struct LibraryStore {
 }
 
 impl LibraryStore {
-    /// Opens a library at an explicit root directory, creating it if necessary.
-    ///
-    /// The caller is responsible for choosing the per-user application data path.
     pub fn open(root: impl Into<PathBuf>) -> Result<Self, StorageError> {
         let root = root.into();
         fs::create_dir_all(root.join("library"))?;
@@ -74,10 +84,8 @@ impl LibraryStore {
         if !store.manifest_path().is_file() {
             store.save_manifest(&LibraryManifest::default())?;
         } else {
-            // Validate the existing manifest immediately instead of deferring errors.
             let _ = store.load_manifest()?;
         }
-
         Ok(store)
     }
 
@@ -102,27 +110,12 @@ impl LibraryStore {
         let mut contents = String::new();
         file.read_to_string(&mut contents)?;
         let manifest: LibraryManifest = serde_json::from_str(&contents)?;
-
-        if manifest.schema_version != MANIFEST_SCHEMA_VERSION {
-            return Err(StorageError::UnsupportedSchema {
-                found: manifest.schema_version,
-                supported: MANIFEST_SCHEMA_VERSION,
-            });
-        }
-
+        self.validate_schema(manifest.schema_version)?;
         Ok(manifest)
     }
 
-    /// Persists a complete manifest by writing and syncing a sibling temporary
-    /// file before atomically replacing the current manifest.
     pub fn save_manifest(&self, manifest: &LibraryManifest) -> Result<(), StorageError> {
-        if manifest.schema_version != MANIFEST_SCHEMA_VERSION {
-            return Err(StorageError::UnsupportedSchema {
-                found: manifest.schema_version,
-                supported: MANIFEST_SCHEMA_VERSION,
-            });
-        }
-
+        self.validate_schema(manifest.schema_version)?;
         fs::create_dir_all(&self.root)?;
         let serialized = serde_json::to_vec_pretty(manifest)?;
         let mut temporary = NamedTempFile::new_in(&self.root)?;
@@ -132,17 +125,25 @@ impl LibraryStore {
         Ok(())
     }
 
-    /// Resolves a manifest path beneath one of Wust's managed subdirectories.
-    /// Absolute paths, parent traversal, and platform prefixes are rejected.
+    fn validate_schema(&self, version: u32) -> Result<(), StorageError> {
+        if version != MANIFEST_SCHEMA_VERSION {
+            return Err(StorageError::UnsupportedSchema {
+                found: version,
+                supported: MANIFEST_SCHEMA_VERSION,
+            });
+        }
+        Ok(())
+    }
+
     pub fn resolve_managed_path(
         &self,
         managed_directory: &str,
         relative_path: &Path,
     ) -> Result<PathBuf, StorageError> {
         if relative_path.as_os_str().is_empty()
-            || relative_path.components().any(|component| {
-                !matches!(component, Component::Normal(_))
-            })
+            || relative_path
+                .components()
+                .any(|component| !matches!(component, Component::Normal(_)))
         {
             return Err(StorageError::InvalidManagedPath);
         }
@@ -152,40 +153,178 @@ impl LibraryStore {
             "thumbnails" => self.thumbnails_dir(),
             _ => return Err(StorageError::InvalidManagedPath),
         };
-
         Ok(base.join(relative_path))
+    }
+
+    /// Imports a validated image by copying it into Wust-managed storage.
+    /// The source file is never renamed, modified, or deleted.
+    pub fn import_file(&self, source: &Path) -> Result<ImportOutcome, StorageError> {
+        let loaded = load_image(source)?;
+        let mut source_file = File::open(source)?;
+        let mut source_bytes = Vec::new();
+        source_file.read_to_end(&mut source_bytes)?;
+        let digest = Sha256::digest(&source_bytes);
+        let content_hash = format!("{digest:x}");
+
+        let mut manifest = self.load_manifest()?;
+        if let Some(existing) = manifest
+            .entries
+            .iter()
+            .find(|entry| entry.content_hash == content_hash)
+        {
+            return Ok(ImportOutcome::Duplicate {
+                existing_id: existing.id,
+            });
+        }
+
+        let extension = match loaded.info.format.as_str() {
+            "Png" => "png",
+            "Jpeg" => "jpg",
+            "WebP" => "webp",
+            "Bmp" => "bmp",
+            _ => return Err(StorageError::UnsupportedImageFormat),
+        };
+        let id = Uuid::new_v4();
+        let image_name = format!("{id}.{extension}");
+        let thumbnail_name = format!("{id}.jpg");
+        let image_relative = PathBuf::from(&image_name);
+        let thumbnail_relative = PathBuf::from(&thumbnail_name);
+        let image_path = self.resolve_managed_path("library", &image_relative)?;
+        let thumbnail_path = self.resolve_managed_path("thumbnails", &thumbnail_relative)?;
+
+        let mut image_temp = NamedTempFile::new_in(self.library_dir())?;
+        image_temp.write_all(&source_bytes)?;
+        image_temp.as_file().sync_all()?;
+
+        let thumbnail = loaded.image.thumbnail(MAX_THUMBNAIL_DIMENSION, MAX_THUMBNAIL_DIMENSION);
+        let mut thumbnail_temp = NamedTempFile::new_in(self.thumbnails_dir())?;
+        thumbnail.write_to(
+            &mut std::io::BufWriter::new(thumbnail_temp.as_file_mut()),
+            image::ImageFormat::Jpeg,
+        )?;
+        thumbnail_temp.as_file().sync_all()?;
+
+        image_temp.persist(&image_path).map_err(|error| error.error)?;
+        if let Err(error) = thumbnail_temp.persist(&thumbnail_path) {
+            let _ = fs::remove_file(&image_path);
+            return Err(StorageError::Io(error.error));
+        }
+
+        let original_name = source
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or("unnamed-image")
+            .to_owned();
+        let entry = LibraryEntry {
+            id,
+            original_name,
+            image_path: image_relative,
+            thumbnail_path: thumbnail_relative,
+            format: loaded.info.format,
+            width: loaded.info.width,
+            height: loaded.info.height,
+            file_size_bytes: loaded.info.file_size_bytes,
+            content_hash,
+            imported_at: Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true),
+        };
+        manifest.entries.push(entry.clone());
+
+        if let Err(error) = self.save_manifest(&manifest) {
+            let _ = fs::remove_file(&image_path);
+            let _ = fs::remove_file(&thumbnail_path);
+            return Err(error);
+        }
+
+        Ok(ImportOutcome::Imported(entry))
+    }
+
+    /// Processes files independently; one bad file does not abort the batch.
+    pub fn import_files<I, P>(&self, sources: I) -> Vec<Result<ImportOutcome, StorageError>>
+    where
+        I: IntoIterator<Item = P>,
+        P: AsRef<Path>,
+    {
+        sources
+            .into_iter()
+            .map(|source| self.import_file(source.as_ref()))
+            .collect()
+    }
+
+    /// Removes only Wust-managed copies after checking canonical containment.
+    pub fn remove(&self, id: Uuid) -> Result<bool, StorageError> {
+        let mut manifest = self.load_manifest()?;
+        let Some(index) = manifest.entries.iter().position(|entry| entry.id == id) else {
+            return Ok(false);
+        };
+        let entry = manifest.entries[index].clone();
+        let image = self.resolve_existing_managed_file("library", &entry.image_path)?;
+        let thumbnail = self.resolve_existing_managed_file("thumbnails", &entry.thumbnail_path)?;
+
+        manifest.entries.remove(index);
+        self.save_manifest(&manifest)?;
+
+        if image.exists() {
+            fs::remove_file(image)?;
+        }
+        if thumbnail.exists() {
+            fs::remove_file(thumbnail)?;
+        }
+        Ok(true)
+    }
+
+    fn resolve_existing_managed_file(
+        &self,
+        directory: &str,
+        relative: &Path,
+    ) -> Result<PathBuf, StorageError> {
+        let candidate = self.resolve_managed_path(directory, relative)?;
+        if !candidate.exists() {
+            return Ok(candidate);
+        }
+        let base = match directory {
+            "library" => self.library_dir(),
+            "thumbnails" => self.thumbnails_dir(),
+            _ => return Err(StorageError::InvalidManagedPath),
+        };
+        let canonical_base = base.canonicalize()?;
+        let canonical_candidate = candidate.canonicalize()?;
+        if !canonical_candidate.starts_with(canonical_base) || !canonical_candidate.is_file() {
+            return Err(StorageError::UnsafeManagedPath);
+        }
+        Ok(canonical_candidate)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use image::{DynamicImage, ImageFormat};
+    use tempfile::tempdir;
 
-    fn temporary_root() -> PathBuf {
-        std::env::temp_dir().join(format!("wust-storage-test-{}", Uuid::new_v4()))
+    fn make_png(path: &Path, width: u32, height: u32) {
+        DynamicImage::new_rgb8(width, height)
+            .save_with_format(path, ImageFormat::Png)
+            .unwrap();
     }
 
     #[test]
     fn open_creates_library_layout_and_empty_manifest() {
-        let root = temporary_root();
-        let store = LibraryStore::open(&root).expect("store should open");
-
+        let temp = tempdir().unwrap();
+        let store = LibraryStore::open(temp.path()).unwrap();
         assert!(store.library_dir().is_dir());
         assert!(store.thumbnails_dir().is_dir());
         assert_eq!(store.load_manifest().unwrap(), LibraryManifest::default());
-
-        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
     fn manifest_survives_reopening_store() {
-        let root = temporary_root();
-        let store = LibraryStore::open(&root).unwrap();
+        let temp = tempdir().unwrap();
+        let store = LibraryStore::open(temp.path()).unwrap();
         let entry = LibraryEntry {
             id: Uuid::new_v4(),
             original_name: "wallpaper.png".to_owned(),
-            image_path: PathBuf::from(format!("{}.png", Uuid::new_v4())),
-            thumbnail_path: PathBuf::from(format!("{}.jpg", Uuid::new_v4())),
+            image_path: PathBuf::from("image.png"),
+            thumbnail_path: PathBuf::from("thumb.jpg"),
             format: "Png".to_owned(),
             width: 1920,
             height: 1080,
@@ -193,53 +332,70 @@ mod tests {
             content_hash: "a".repeat(64),
             imported_at: "2026-12-24T00:00:00Z".to_owned(),
         };
-        let manifest = LibraryManifest {
+        store.save_manifest(&LibraryManifest {
             schema_version: MANIFEST_SCHEMA_VERSION,
             entries: vec![entry.clone()],
-        };
-
-        store.save_manifest(&manifest).unwrap();
-        let reopened = LibraryStore::open(&root).unwrap();
-
-        assert_eq!(reopened.load_manifest().unwrap().entries, vec![entry]);
-        fs::remove_dir_all(root).unwrap();
+        }).unwrap();
+        assert_eq!(LibraryStore::open(temp.path()).unwrap().load_manifest().unwrap().entries, vec![entry]);
     }
 
     #[test]
     fn rejects_unknown_manifest_schema() {
-        let root = temporary_root();
-        let store = LibraryStore::open(&root).unwrap();
-        fs::write(
-            store.manifest_path(),
-            r#"{"schema_version":99,"entries":[]}"#,
-        )
-        .unwrap();
-
-        assert!(matches!(
-            LibraryStore::open(&root),
-            Err(StorageError::UnsupportedSchema { found: 99, .. })
-        ));
-        fs::remove_dir_all(root).unwrap();
+        let temp = tempdir().unwrap();
+        let store = LibraryStore::open(temp.path()).unwrap();
+        fs::write(store.manifest_path(), r#"{"schema_version":99,"entries":[]}"#).unwrap();
+        assert!(matches!(LibraryStore::open(temp.path()), Err(StorageError::UnsupportedSchema { found: 99, .. })));
     }
 
     #[test]
     fn rejects_paths_that_can_escape_managed_directories() {
-        let root = temporary_root();
-        let store = LibraryStore::open(&root).unwrap();
+        let temp = tempdir().unwrap();
+        let store = LibraryStore::open(temp.path()).unwrap();
+        assert!(matches!(store.resolve_managed_path("library", Path::new("../outside.png")), Err(StorageError::InvalidManagedPath)));
+        assert!(matches!(store.resolve_managed_path("library", Path::new("/outside.png")), Err(StorageError::InvalidManagedPath)));
+        assert!(matches!(store.resolve_managed_path("other", Path::new("image.png")), Err(StorageError::InvalidManagedPath)));
+    }
 
-        assert!(matches!(
-            store.resolve_managed_path("library", Path::new("../outside.png")),
-            Err(StorageError::InvalidManagedPath)
-        ));
-        assert!(matches!(
-            store.resolve_managed_path("library", Path::new("/outside.png")),
-            Err(StorageError::InvalidManagedPath)
-        ));
-        assert!(matches!(
-            store.resolve_managed_path("other", Path::new("image.png")),
-            Err(StorageError::InvalidManagedPath)
-        ));
+    #[test]
+    fn import_copies_source_and_generates_bounded_thumbnail() {
+        let temp = tempdir().unwrap();
+        let source = temp.path().join("portrait.png");
+        make_png(&source, 1200, 2400);
+        let original = fs::read(&source).unwrap();
+        let store = LibraryStore::open(temp.path().join("store")).unwrap();
+        let outcome = store.import_file(&source).unwrap();
+        let ImportOutcome::Imported(entry) = outcome else { panic!("expected import") };
+        let managed = store.resolve_managed_path("library", &entry.image_path).unwrap();
+        let thumbnail = store.resolve_managed_path("thumbnails", &entry.thumbnail_path).unwrap();
+        assert_eq!(fs::read(&source).unwrap(), original);
+        assert_eq!(fs::read(&managed).unwrap(), original);
+        let decoded = image::open(thumbnail).unwrap();
+        assert_eq!((decoded.width(), decoded.height()), (240, 480));
+    }
 
-        fs::remove_dir_all(root).unwrap();
+    #[test]
+    fn duplicate_content_is_detected_across_different_names() {
+        let temp = tempdir().unwrap();
+        let first = temp.path().join("first.png");
+        let second = temp.path().join("renamed.png");
+        make_png(&first, 16, 9);
+        fs::copy(&first, &second).unwrap();
+        let store = LibraryStore::open(temp.path().join("store")).unwrap();
+        assert!(matches!(store.import_file(&first).unwrap(), ImportOutcome::Imported(_)));
+        assert!(matches!(store.import_file(&second).unwrap(), ImportOutcome::Duplicate { .. }));
+        assert_eq!(store.load_manifest().unwrap().entries.len(), 1);
+    }
+
+    #[test]
+    fn remove_deletes_only_managed_copy() {
+        let temp = tempdir().unwrap();
+        let source = temp.path().join("source.png");
+        make_png(&source, 20, 10);
+        let original = fs::read(&source).unwrap();
+        let store = LibraryStore::open(temp.path().join("store")).unwrap();
+        let ImportOutcome::Imported(entry) = store.import_file(&source).unwrap() else { panic!("expected import") };
+        assert!(store.remove(entry.id).unwrap());
+        assert_eq!(fs::read(source).unwrap(), original);
+        assert!(store.load_manifest().unwrap().entries.is_empty());
     }
 }
