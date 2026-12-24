@@ -2,6 +2,7 @@ use std::path::PathBuf;
 
 use eframe::egui;
 use wust_core::{load_image, FocalPoint, ImageInfo, WallpaperPlacement};
+use wust_storage::{ImportOutcome, LibraryEntry, LibraryStore};
 
 #[derive(Default)]
 pub struct WustApp {
@@ -12,9 +13,101 @@ pub struct WustApp {
     focal_x: f32,
     focal_y: f32,
     status: String,
+    library: Option<LibraryStore>,
+    library_entries: Vec<LibraryEntry>,
 }
 
 impl WustApp {
+    fn initialize_library(&mut self) {
+        let root = std::env::var_os("LOCALAPPDATA")
+            .map(PathBuf::from)
+            .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share")))
+            .unwrap_or_else(|| PathBuf::from("."));
+        match LibraryStore::open(root.join("Wust")) {
+            Ok(store) => {
+                self.library = Some(store);
+                self.refresh_library();
+            }
+            Err(error) => self.status = format!("Could not open wallpaper library: {error}"),
+        }
+    }
+
+    fn refresh_library(&mut self) {
+        let Some(store) = self.library.as_ref() else {
+            return;
+        };
+        match store.load_manifest() {
+            Ok(manifest) => self.library_entries = manifest.entries,
+            Err(error) => self.status = format!("Could not read wallpaper library: {error}"),
+        }
+    }
+
+    fn import_to_library(&mut self, context: &egui::Context) {
+        let Some(paths) = rfd::FileDialog::new()
+            .add_filter("Images", &["png", "jpg", "jpeg", "webp", "bmp"])
+            .pick_files()
+        else {
+            return;
+        };
+        if self.library.is_none() {
+            self.initialize_library();
+        }
+        let Some(store) = self.library.as_ref() else {
+            return;
+        };
+        let results = store.import_files(&paths);
+        let mut imported = 0usize;
+        let mut duplicates = 0usize;
+        let mut failures = Vec::new();
+        for (path, result) in paths.iter().zip(results) {
+            match result {
+                Ok(ImportOutcome::Imported(_)) => imported += 1,
+                Ok(ImportOutcome::Duplicate { .. }) => duplicates += 1,
+                Err(error) => failures.push(format!("{}: {error}", path.display())),
+            }
+        }
+        self.refresh_library();
+        self.status = format!(
+            "Import complete · {imported} imported · {duplicates} duplicate · {} failed",
+            failures.len()
+        );
+        if !failures.is_empty() {
+            self.status.push_str(&format!(" · {}", failures.join(" | ")));
+        }
+        if imported > 0 {
+            context.request_repaint();
+        }
+    }
+
+    fn select_library_entry(&mut self, entry: &LibraryEntry, context: &egui::Context) {
+        let Some(store) = self.library.as_ref() else {
+            return;
+        };
+        let path = match store.resolve_managed_path("library", &entry.image_path) {
+            Ok(path) => path,
+            Err(error) => {
+                self.status = format!("Could not resolve library image: {error}");
+                return;
+            }
+        };
+        match load_image(&path) {
+            Ok(loaded) => {
+                let rgba = loaded.image.to_rgba8();
+                let size = [rgba.width() as usize, rgba.height() as usize];
+                let color_image = egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
+                self.preview = Some(context.load_texture(
+                    "wallpaper-preview",
+                    color_image,
+                    egui::TextureOptions::LINEAR,
+                ));
+                self.selected_path = Some(path);
+                self.image_info = Some(loaded.info);
+                self.status = format!("Selected from library · {}", entry.original_name);
+            }
+            Err(error) => self.status = format!("Library image is unavailable: {error}"),
+        }
+    }
+
     fn choose_image(&mut self, context: &egui::Context) {
         let Some(path) = rfd::FileDialog::new()
             .add_filter("Images", &["png", "jpg", "jpeg", "webp", "bmp"])
@@ -122,6 +215,10 @@ impl WustApp {
 
 impl eframe::App for WustApp {
     fn update(&mut self, context: &egui::Context, _frame: &mut eframe::Frame) {
+        if self.library.is_none() {
+            self.initialize_library();
+        }
+
         egui::TopBottomPanel::top("header").show(context, |ui| {
             ui.horizontal(|ui| {
                 ui.heading("Wust");
@@ -158,11 +255,44 @@ impl eframe::App for WustApp {
                     if ui
                         .add_sized(
                             [ui.available_width(), 36.0],
+                            egui::Button::new("Import to library…"),
+                        )
+                        .clicked()
+                    {
+                        self.import_to_library(context);
+                    }
+                    if ui
+                        .add_sized(
+                            [ui.available_width(), 30.0],
                             egui::Button::new("Choose image…"),
                         )
                         .clicked()
                     {
                         self.choose_image(context);
+                    }
+
+                    ui.add_space(10.0);
+                    ui.heading(format!("Library ({})", self.library_entries.len()));
+                    if self.library_entries.is_empty() {
+                        ui.label("Your library is empty. Import some images to get started.");
+                    } else {
+                        let entries = self.library_entries.clone();
+                        egui::ScrollArea::vertical().max_height(180.0).show(ui, |ui| {
+                            for entry in &entries {
+                                let label = format!(
+                                    "{} · {}×{}",
+                                    entry.original_name, entry.width, entry.height
+                                );
+                                if ui.selectable_label(
+                                    self.selected_path.as_ref().is_some_and(|path| {
+                                        path.file_name() == entry.image_path.file_name()
+                                    }),
+                                    label,
+                                ).clicked() {
+                                    self.select_library_entry(entry, context);
+                                }
+                            }
+                        });
                     }
 
                     let can_apply = self.selected_path.is_some();
