@@ -1,0 +1,112 @@
+# Testing guide
+
+This document defines the manual acceptance checks for Wust v0.2. Automated CI is necessary, but it does not replace testing the application on a real Windows desktop.
+
+## Test environment
+
+Record before testing:
+
+- Wust commit:
+- Windows edition and version:
+- Architecture:
+- Rust toolchain:
+- Test date:
+- Tester:
+
+From the repository root, run:
+
+    cargo test --workspace
+    cargo run -p wust-app
+
+Applying a wallpaper is Windows-only. Perform the application checks on Windows 10 or later.
+
+## v0.2 acceptance checklist
+
+Mark each item only after observing the result. Add notes and reproduction steps for failures.
+
+### A. Startup and layout
+
+- [ ] Application starts without panic.
+- [ ] Header identifies Wust and the current UI milestone.
+- [ ] Control sidebar, preview area, and status area are visible.
+- [ ] Sidebar remains usable when the window is relatively short.
+- [ ] Resizing the window does not cause a panic or make essential controls inaccessible.
+- [ ] Empty state is understandable before an image is selected.
+
+### B. Image selection and validation
+
+Test each supported format with a valid image:
+
+- [ ] PNG
+- [ ] JPEG (.jpg)
+- [ ] JPEG (.jpeg)
+- [ ] WebP
+- [ ] BMP
+
+Also test:
+
+- [ ] Cancelling the file picker leaves the current selection unchanged.
+- [ ] Selecting a corrupt image reports an understandable error.
+- [ ] Selecting an unsupported file reports an understandable error.
+- [ ] Selecting a directory or invalid path does not crash the application.
+- [ ] When a valid image is already selected, a subsequent failed selection preserves the previous preview and metadata.
+- [ ] Large images can be loaded without an application crash; note load time and memory behavior.
+
+### C. Preview modes
+
+Use landscape and portrait images.
+
+- [ ] Fit displays the complete image without cropping.
+- [ ] Fill covers the preview viewport and crops the excess dimension.
+- [ ] Actual size displays the image at native pixel dimensions, centered in the viewport.
+- [ ] Switching modes does not alter the source file.
+- [ ] Switching modes does not clear the selection or metadata.
+
+### D. Image details and status
+
+- [ ] Filename matches the selected file.
+- [ ] Width and height match the source image dimensions.
+- [ ] Format is reported correctly.
+- [ ] File size is plausible and uses readable units.
+- [ ] Status text reflects successful selection.
+- [ ] Error status is visible and does not hide the previously selected image.
+
+### E. Applying a wallpaper (Windows only)
+
+Use a disposable test image and record the current desktop wallpaper before testing.
+
+- [ ] Apply wallpaper is disabled before an image is selected.
+- [ ] Applying a valid selected image changes the Windows desktop wallpaper.
+- [ ] The application reports success and the generated cache path.
+- [ ] The cached BMP exists under %LOCALAPPDATA%/Wust/wallpaper.bmp.
+- [ ] The wallpaper remains applied after closing Wust.
+- [ ] Applying a second image updates the desktop wallpaper as expected.
+- [ ] A failed apply operation reports an error rather than success.
+- [ ] The original source image remains unchanged.
+
+Restore the previous desktop wallpaper after testing if required.
+
+### F. Regression and robustness
+
+- [ ] Closing and reopening the application works.
+- [ ] Repeatedly selecting supported images does not crash the application.
+- [ ] The application remains responsive while the file picker is opened and dismissed.
+- [ ] No unexpected files are created outside the documented Wust cache location.
+- [ ] No source image is modified or deleted by the v0.2 workflow.
+
+## Result record
+
+| Area | Result (Pass / Fail / Not tested) | Notes |
+|---|---|---|
+| Startup and layout | | |
+| Image selection and validation | | |
+| Preview modes | | |
+| Image details and status | | |
+| Applying wallpaper | | |
+| Regression and robustness | | |
+
+## Exit criteria
+
+Manual acceptance is complete when all applicable checks pass on a supported Windows environment, failures have been resolved or explicitly accepted, and the result record identifies the tested commit and environment.
+
+A skipped or untested item must remain visible as such; do not report it as passed.
