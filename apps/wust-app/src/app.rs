@@ -502,7 +502,7 @@ impl eframe::App for WustApp {
         if self.active_page == AppPage::Library { self.load_missing_thumbnails(context); }
         self.poll_pending_image(context);\n        self.poll_pending_apply(context);
 
-        egui::TopBottomPanel::top("header").show(context, |ui| {
+        egui::TopBottomPanel::top("toolbar").show(context, |ui| {
             ui.horizontal(|ui| {
                 ui.heading("Wust");
                 ui.separator();
@@ -520,6 +520,23 @@ impl eframe::App for WustApp {
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.label("v0.3");
+                    match self.active_page {
+                        AppPage::Wallpaper => {
+                            let applying = self.pending_apply.is_some();
+                            if ui.add_enabled(self.selected_path.is_some() && !applying, egui::Button::new(if applying { "Applying…" } else { "Apply" })).clicked() {
+                                self.apply_wallpaper();
+                            }
+                            if ui.button("Choose image").clicked() {
+                                self.choose_image();
+                            }
+                        }
+                        AppPage::Library => {
+                            if ui.button("＋ Import").clicked() {
+                                self.import_to_library(context);
+                            }
+                        }
+                        AppPage::Settings => {}
+                    }
                 });
             });
         });
@@ -542,9 +559,6 @@ impl eframe::App for WustApp {
                     ui.horizontal(|ui| {
                         ui.heading("Wallpaper library");
                         ui.label(format!("{} items", self.library_entries.len()));
-                        if ui.button("＋ Import wallpapers").clicked() {
-                            self.import_to_library(context);
-                        }
                         if ui.button("Rescan library").clicked() {
                             self.refresh_library();
                             self.status = "Library integrity scan completed.".to_owned();
@@ -734,9 +748,6 @@ impl eframe::App for WustApp {
                     .show(context, |ui| {
                         egui::ScrollArea::vertical().show(ui, |ui| {
                             ui.heading("Wallpaper");
-                            if ui.button("Choose image from computer…").clicked() {
-                                self.choose_image();
-                            }
                             if ui.button("Browse library…").clicked() {
                                 self.active_page = AppPage::Library;
                             }
@@ -828,17 +839,6 @@ impl eframe::App for WustApp {
                                 ui.label("No image selected.");
                             }
                             ui.add_space(12.0);
-                            let can_apply = self.selected_path.is_some();
-                            if ui
-                                .add_enabled(
-                                    can_apply,
-                                    egui::Button::new("Apply wallpaper")
-                                        .min_size(egui::vec2(ui.available_width(), 38.0)),
-                                )
-                                .clicked()
-                            {
-                                self.apply_wallpaper();
-                            }
                         });
                     });
                 egui::CentralPanel::default().show(context, |ui| {
