@@ -447,18 +447,21 @@ impl eframe::App for WustApp {
                             let target_aspect = wust_platform_windows::primary_display_size()
                                 .map(|(width, height)| width as f32 / height as f32)
                                 .unwrap_or(16.0 / 9.0);
-                            if info.width as f32 / info.height as f32 > target_aspect {
+                            let source_aspect = info.width as f32 / info.height as f32;
+                            if source_aspect > target_aspect + 0.001 {
                                 ui.label("Horizontal crop focus");
                                 ui.add(
                                     egui::Slider::new(&mut self.focal_x, 0.0..=1.0)
                                         .show_value(false),
                                 );
-                            } else {
+                            } else if source_aspect < target_aspect - 0.001 {
                                 ui.label("Vertical crop focus");
                                 ui.add(
                                     egui::Slider::new(&mut self.focal_y, 0.0..=1.0)
                                         .show_value(false),
                                 );
+                            } else {
+                                ui.label("Image ratio matches the display; no crop is needed.");
                             }
                         }
                         ui.label(
