@@ -161,6 +161,11 @@ impl LibraryStore {
             "thumbnails" => self.thumbnails_dir(),
             _ => return Err(StorageError::InvalidManagedPath),
         };
+        let canonical_root = self.root.canonicalize()?;
+        let canonical_base = base.canonicalize()?;
+        if !canonical_base.starts_with(&canonical_root) || canonical_base == canonical_root {
+            return Err(StorageError::UnsafeManagedPath);
+        }
         Ok(base.join(relative_path))
     }
 
@@ -390,6 +395,25 @@ mod tests {
         assert!(matches!(
             store.resolve_managed_path("other", Path::new("image.png")),
             Err(StorageError::InvalidManagedPath)
+        ));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rejects_managed_directory_symlink_escape() {
+        use std::os::unix::fs::symlink;
+
+        let temp = tempdir().unwrap();
+        let root = temp.path().join("store");
+        let outside = temp.path().join("outside");
+        let store = LibraryStore::open(&root).unwrap();
+        fs::create_dir_all(&outside).unwrap();
+        fs::remove_dir(root.join("library")).unwrap();
+        symlink(&outside, root.join("library")).unwrap();
+
+        assert!(matches!(
+            store.resolve_managed_path("library", Path::new("escaped.png")),
+            Err(StorageError::UnsafeManagedPath)
         ));
     }
 
