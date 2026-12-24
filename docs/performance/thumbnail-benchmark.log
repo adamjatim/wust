@@ -29,3 +29,16 @@ The script appends timestamped results to this file. Keep historical entries; do
 - CI result: passed.
 
 This run is faster than the earlier measurement, but the runner/hardware and load are not guaranteed identical. Treat it as a CI reference point only, not as a guaranteed local-machine speed or release-mode performance target.
+
+## Windows CI measurement — run 51676984480
+
+- Timestamp: 2026-12-24 22:18 UTC.
+- Environment: GitHub Actions Windows runner, Intel Xeon Platinum 8573C, 16 GB RAM, Windows 10.0.26100.
+- Rust: 1.101.0.
+- Build profile: Cargo test (unoptimized + debuginfo).
+- Gallery scenario: 32 synthetic 480 x 270 JPEGs; 415808 compressed input bytes; 1036800 output pixels; decode/downscale 1390 ms.
+- Oversized stress scenario: 8 synthetic 1600 x 900 JPEGs; 1101498 compressed input bytes; 259200 output pixels; decode/downscale 2916 ms.
+- Test duration including fixture creation: 9.20 s.
+- CI result: benchmark passed.
+
+These figures are an automated regression baseline on the named CI runner. They measure image decode/downscale only, not texture upload, scroll latency, full application startup, or the user's machine. The test profile is unoptimized; do not interpret these as release-build throughput.
