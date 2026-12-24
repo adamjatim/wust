@@ -14,6 +14,7 @@ pub struct WustApp {
     focal_y: f32,
     status: String,
     library: Option<LibraryStore>,
+    library_initialized: bool,
     library_entries: Vec<LibraryEntry>,
     selected_entry: Option<LibraryEntry>,
     confirm_remove: bool,
@@ -21,6 +22,7 @@ pub struct WustApp {
 
 impl WustApp {
     fn initialize_library(&mut self) {
+        self.library_initialized = true;
         let root = std::env::var_os("LOCALAPPDATA")
             .map(PathBuf::from)
             .or_else(|| {
@@ -53,7 +55,7 @@ impl WustApp {
         else {
             return;
         };
-        if self.library.is_none() {
+        if !self.library_initialized {
             self.initialize_library();
         }
         let Some(store) = self.library.as_ref() else {
@@ -281,7 +283,7 @@ impl WustApp {
 
 impl eframe::App for WustApp {
     fn update(&mut self, context: &egui::Context, _frame: &mut eframe::Frame) {
-        if self.library.is_none() {
+        if !self.library_initialized {
             self.initialize_library();
         }
 
