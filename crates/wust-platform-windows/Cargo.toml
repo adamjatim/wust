@@ -6,6 +6,7 @@ rust-version.workspace = true
 repository.workspace = true
 
 [dependencies]
+wust-core = { path = "../wust-core" }
 image.workspace = true
 thiserror.workspace = true
 
