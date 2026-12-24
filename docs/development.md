@@ -2,68 +2,79 @@
 
 ## Requirements
 
-- Rust toolchain (stable) with Cargo
-- Windows 10 or later for applying a wallpaper
-- A C/C++ build environment may be required by native GUI dependencies on some platforms
+- Stable Rust toolchain with Cargo.
+- Windows 10 or later for applying a wallpaper.
+- A C/C++ build environment may be required by native GUI dependencies on some platforms.
 
 ## Workspace
 
-- `apps/wust-app`: desktop application and UI
-- `crates/wust-core`: platform-independent image validation and metadata
-- `crates/wust-storage`: local library directories and manifest persistence
-- `crates/wust-platform-windows`: Windows wallpaper integration
+- apps/wust-app: eframe/egui desktop application.
+- crates/wust-core: platform-independent image processing and placement.
+- crates/wust-storage: local wallpaper library and manifest.
+- crates/wust-platform-windows: Windows wallpaper integration.
+- docs/multimedia-engine.md: future libmpv architecture proposal (not implemented).
 
 ## Commands
 
-Format the workspace:
+Format:
 
-```sh
-cargo fmt --all
-```
+    cargo fmt --all
 
-Run tests:
+Test:
 
-```sh
-cargo test --workspace
-```
+    cargo test --workspace
 
-Check all targets:
+Lint:
 
-```sh
-cargo check --workspace --all-targets
-```
+    cargo clippy --workspace --all-targets -- -D warnings
 
-Run the application:
+Check:
 
-```sh
-cargo run -p wust-app
-```
+    cargo check --workspace --all-targets
+
+Run:
+
+    cargo run -p wust-app
 
 Applying a wallpaper is currently supported only on Windows. Other platforms return an explicit unsupported-platform error.
 
-## Scope of v0.1
+## Current functionality
 
-The first milestone delivered the static-wallpaper foundation: selecting, validating, previewing, and applying a static image.
+- Static PNG/JPEG/WebP/BMP selection, metadata, preview, placement, and Windows Apply.
+- Local library import, duplicate detection, thumbnails, search, favorites, removal, and integrity rescan.
+- Toolbar navigation for Wallpaper, Library, and Settings.
+- Fill crop viewport with persisted focal position and crop zoom.
+- Background preview decode, bounded thumbnail decode (two workers), and asynchronous Apply.
+- System, Light, and Dark theme preferences.
 
-## Scope of v0.2
+See [architecture.md](architecture.md) and [roadmap-v0.3.md](roadmap-v0.3.md).
 
-The UI refinement milestone includes:
+## Performance work
 
-- Separating wallpaper controls and image preview into distinct areas.
-- Supporting Fit, Fill, and Actual size preview modes.
-- Showing image filename, dimensions, format, and file size.
-- Keeping the static wallpaper application flow unchanged.
+Thumbnail decode/downscale is performed on background workers with a maximum concurrency of two. Each decoded thumbnail is bounded to 240 x 140 before egui texture upload. The repeatable benchmark is described in [performance/profiling.md](performance/profiling.md).
 
-For manual acceptance, use the [testing guide](testing.md). Before publishing, review the [v0.2 release-readiness audit](release-readiness-v0.2.md).
+On Windows, run:
 
-## Scope of v0.3
+    powershell -ExecutionPolicy Bypass -File scripts/benchmark-thumbnails.ps1
 
-The v0.3 milestone introduces a local wallpaper library. The first implementation slice is the storage foundation:
+For process CPU and memory samples, start Wust with a representative library loaded, then run:
 
-- A dedicated `wust-storage` crate.
-- Per-library `library/` and `thumbnails/` directories.
-- A schema-versioned JSON manifest.
-- Atomic manifest persistence.
-- Validation of relative managed paths.
+    powershell -ExecutionPolicy Bypass -File scripts/profile-windows.ps1 -DurationSeconds 120
 
-Import transactions, SHA-256 duplicate detection, thumbnail generation, gallery UI, and safe removal are subsequent slices. See [roadmap-v0.3.md](roadmap-v0.3.md) for the implementation baseline.
+Keep actual outputs in docs/performance. No numeric performance budget has been accepted yet.
+
+## Milestones
+
+- v0.1 static wallpaper foundation: delivered.
+- v0.2 UI refinement and metadata: implemented; consult testing.md and release-readiness-v0.2.md.
+- v0.3 local wallpaper library and management: implementation in progress on dev.
+- v0.4 animated wallpaper research: planned; no libmpv or WorkerW implementation yet.
+
+## Contribution guidance
+
+- Keep crate boundaries intact.
+- Avoid synchronous decode, disk-heavy work, or Windows API calls in the egui update loop.
+- Bound worker concurrency and decoded image dimensions.
+- Preserve old manifest compatibility using serde defaults for optional fields.
+- Add tests and update docs for behavior changes.
+- Do not describe planned features as implemented.
