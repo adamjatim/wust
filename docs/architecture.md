@@ -1,44 +1,72 @@
 # Architecture
 
-Wust uses a small Cargo workspace with four responsibilities:
+Wust is a Windows desktop wallpaper manager built as a small Rust workspace. The application UI is intentionally separate from image-domain logic, persistence, and operating-system integration.
 
-1. **wust-app** owns the desktop UI and user interaction.
-2. **wust-core** contains platform-independent image validation and metadata extraction.
-3. **wust-storage** owns the local wallpaper library's filesystem layout and versioned metadata manifest.
-4. **wust-platform-windows** contains Windows-specific wallpaper application behavior.
+## Workspace responsibilities
 
-The UI depends on the core, storage, and platform crates. The storage crate may use core image-domain functionality, but core must not depend on storage, the UI, or operating-system integration. Platform-specific behavior stays behind the platform crate API.
+1. **wust-app** owns the eframe/egui desktop UI, page navigation, user interactions, and worker orchestration.
+2. **wust-core** contains platform-independent image validation, metadata extraction, focal/crop settings, and exact-resolution wallpaper rendering.
+3. **wust-storage** owns the local wallpaper library's filesystem layout, import transactions, thumbnails, favorites, placement metadata, and versioned manifest.
+4. **wust-platform-windows** contains Windows display discovery, wallpaper image persistence, and Windows desktop wallpaper API integration.
+5. **wust-media** is a proposed future crate; it does not exist in the current workspace.
+
+Dependency direction:
+
+    wust-app
+      - wust-core
+      - wust-storage -> wust-core
+      - wust-platform-windows -> wust-core
+
+wust-core must not depend on egui, storage, or Windows APIs.
 
 ## Static wallpaper flow
 
-1. The user selects an image through the native file picker.
-2. The core crate validates the file, decodes its dimensions, and reports its format and file size.
-3. The application displays the image in a dedicated preview area.
-4. The user selects Fill, Fit, Stretch, or Center placement. Fill also accepts a normalized focal point so the crop can preserve an off-center subject.
-5. The core placement engine renders the selected image to the primary display dimensions. The preview uses the same placement and focal-point rules.
-6. On explicit user action, the Windows platform crate saves the rendered result as BMP in `%LOCALAPPDATA%\\Wust`.
-7. The platform crate calls the Windows desktop wallpaper API.
+1. The user selects a supported static image (PNG, JPEG, WebP, or BMP) through the native file picker or local library.
+2. wust-core validates the file and extracts dimensions, format, and file size.
+3. Full-resolution decode and preview downscaling happen in a worker thread. The UI preview is bounded to 1280 px on its longest edge.
+4. The UI renders Fill, Fit, Stretch, or Center placement. Fill supports a normalized focal point and an aspect-preserving crop zoom. The dashed crop viewport is non-destructive; it describes the visible region and does not modify the source file.
+5. On Apply, a worker calls the Windows platform crate. wust-core renders the final wallpaper at the primary display dimensions; the platform crate persists a BMP and invokes the Windows wallpaper API.
+6. The UI receives completion/error state through a channel rather than waiting synchronously.
 
 The cached BMP is retained because Windows needs a stable file path after the operation returns.
 
-## Local library storage
+## Library flow
 
-The v0.3 storage crate `wust-storage` creates the managed `library/` and `thumbnails/` directories and maintains a schema-versioned `manifest.json`. It copies imported images, detects duplicates by SHA-256, generates JPEG thumbnails bounded to 480 px, and supports managed-item removal. Manifest updates are written to a sibling temporary file, synced, and atomically persisted.
+The v0.3 library stores imported copies under %LOCALAPPDATA%/Wust on Windows:
 
-Each library entry also stores its placement mode and normalized focal point so the crop choice can be restored when the image is selected again. The manifest stores relative managed paths. Path resolution rejects absolute paths and parent/root components, verifies that managed directories remain beneath the canonical Wust root, and verifies canonical containment of existing managed files before reading or removing them. This prevents directory and file symlinks from redirecting managed operations outside the library root.
+    Wust/
+      library/
+      thumbnails/
+      manifest.json
+      wallpaper.bmp
 
-The library's image files remain ordinary files. The manifest stores metadata rather than image blobs. Import and thumbnail generation are implemented in the storage API. The UI exposes multi-file import and gallery selection; richer library management and recovery UX remain subsequent work.
+- Import supports multiple PNG, JPEG, WebP, and BMP files.
+- Imports copy files; originals remain untouched.
+- SHA-256 detects identical content regardless of filename.
+- JPEG thumbnails are generated during import with a 480 px maximum dimension.
+- Gallery thumbnail decode/downscaling is asynchronous, limited to two concurrent decoder workers, and bounded to 240 x 140 pixels before UI texture upload.
+- The UI caches successful and failed thumbnail loads to avoid repeated work.
+- The JSON manifest stores relative paths, metadata, favorite state, placement, and focal point/crop zoom. Manifest writes use atomic replacement.
+- Managed path APIs validate paths before reading or deleting files.
+- Missing image/thumbnail state can be rescanned and surfaced in the UI.
 
 ## UI responsibilities
 
-The application UI is split into three areas:
+The toolbar exposes Wallpaper, Library, and Settings navigation plus contextual primary actions. The Wallpaper page contains placement controls, crop controls, metadata, and a preview. The Library page contains search, import, favorites, rescan, and a thumbnail grid. Settings contains theme preferences.
 
-- The header identifies Wust and the current milestone.
-- The control sidebar contains library import and selection, wallpaper application, placement and focal-point controls, and image details.
-- The central area renders the selected image preview.
+Preview and crop selection never modify the original image. Crop zoom and focal position are persisted with library entries and passed to the same platform-independent renderer used for the final output.
 
-Preview modes affect only how the image is displayed in the application. They do not modify the source image or the file applied as the desktop wallpaper.
+## Worker and responsiveness policy
 
-## Future work
+Potentially expensive work must not execute inside the egui update loop:
 
-Animated wallpaper support is intentionally separate and will require research into desktop window hosting (including WorkerW behavior), media playback lifecycle, and resource cleanup before being considered production-ready.
+- Full-resolution image decode and preview downscale: worker thread.
+- Thumbnail decode and downscale: at most two background workers.
+- Final wallpaper render, BMP write, and Windows apply: worker thread.
+- Import remains a known synchronous path and is a profiling target.
+
+UI texture creation/upload occurs on the UI thread, but the pixel payload is bounded before upload.
+
+## Future multimedia architecture
+
+Animated wallpaper support is not implemented. See [multimedia-engine.md](multimedia-engine.md) for the proposal. The intended boundary is a future wust-media crate owning a libmpv session on a dedicated worker thread, while wust-platform-windows owns WorkerW/Progman desktop hosting. GIF, video, audio, pause/resume, seek, volume, and FPS pacing are planned capabilities only.
