@@ -184,6 +184,7 @@ Keep commits small and independently testable. Preserve `dev` as the integration
 - [x] Gallery list displays imported items and basic metadata.
 - [ ] Missing managed files are detected and reported without crashing.
 - [x] A library item can be selected and applied with placement options.
+- [x] Placement mode and focal point are saved per library entry and restored on selection.
 - [x] Removing an item deletes only Wust-managed files and its manifest entry.
 - [x] Removal does not delete or modify the original source file.
 - [x] Storage operations have automated tests independent of the GUI.
