@@ -525,6 +525,10 @@ impl eframe::App for WustApp {
                         if ui.button("＋ Import wallpapers").clicked() {
                             self.import_to_library(context);
                         }
+                        if ui.button("Rescan library").clicked() {
+                            self.refresh_library();
+                            self.status = "Library integrity scan completed.".to_owned();
+                        }
                     });
                     ui.add_space(8.0);
                     ui.horizontal(|ui| {
