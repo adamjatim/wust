@@ -460,6 +460,70 @@ mod tests {
     }
 
     #[test]
+    fn small_thumbnail_is_not_upscaled() {
+        let temp = tempdir().unwrap();
+        let source = temp.path().join("small.png");
+        make_png(&source, 120, 60);
+        let store = LibraryStore::open(temp.path().join("store")).unwrap();
+        let ImportOutcome::Imported(entry) = store.import_file(&source).unwrap() else {
+            panic!("expected import")
+        };
+        let thumbnail = store
+            .resolve_managed_path("thumbnails", &entry.thumbnail_path)
+            .unwrap();
+        let decoded = image::open(thumbnail).unwrap();
+        assert_eq!((decoded.width(), decoded.height()), (120, 60));
+    }
+
+    #[test]
+    fn corrupt_image_does_not_create_manifest_entry_or_managed_files() {
+        let temp = tempdir().unwrap();
+        let source = temp.path().join("corrupt.png");
+        fs::write(&source, b"not an image").unwrap();
+        let store = LibraryStore::open(temp.path().join("store")).unwrap();
+
+        assert!(store.import_file(&source).is_err());
+        assert!(store.load_manifest().unwrap().entries.is_empty());
+        assert_eq!(fs::read_dir(store.library_dir()).unwrap().count(), 0);
+        assert_eq!(fs::read_dir(store.thumbnails_dir()).unwrap().count(), 0);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn remove_rejects_file_symlink_escape() {
+        use std::os::unix::fs::symlink;
+
+        let temp = tempdir().unwrap();
+        let store = LibraryStore::open(temp.path().join("store")).unwrap();
+        let outside = temp.path().join("outside.png");
+        make_png(&outside, 10, 10);
+        symlink(&outside, store.library_dir().join("linked.png"));
+        let entry = LibraryEntry {
+            id: Uuid::new_v4(),
+            original_name: "linked.png".to_owned(),
+            image_path: PathBuf::from("linked.png"),
+            thumbnail_path: PathBuf::from("missing.jpg"),
+            format: "Png".to_owned(),
+            width: 10,
+            height: 10,
+            file_size_bytes: fs::metadata(&outside).unwrap().len(),
+            content_hash: "b".repeat(64),
+            imported_at: "2026-12-24T00:00:00Z".to_owned(),
+        };
+        store.save_manifest(&LibraryManifest {
+            schema_version: MANIFEST_SCHEMA_VERSION,
+            entries: vec![entry.clone()],
+        }).unwrap();
+
+        assert!(matches!(
+            store.remove(entry.id),
+            Err(StorageError::UnsafeManagedPath)
+        ));
+        assert!(outside.is_file());
+        assert_eq!(store.load_manifest().unwrap().entries, vec![entry]);
+    }
+
+    #[test]
     fn remove_deletes_only_managed_copy() {
         let temp = tempdir().unwrap();
         let source = temp.path().join("source.png");
