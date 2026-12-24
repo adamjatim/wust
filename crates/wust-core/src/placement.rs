@@ -115,11 +115,8 @@ pub fn render_wallpaper(
             DynamicImage::ImageRgba8(canvas)
         }
         WallpaperPlacement::Center => {
-            let mut canvas = RgbaImage::from_pixel(
-                target_width,
-                target_height,
-                Rgba([0, 0, 0, 255]),
-            );
+            let mut canvas =
+                RgbaImage::from_pixel(target_width, target_height, Rgba([0, 0, 0, 255]));
             let left = (target_width as i64 - source_width as i64) / 2;
             let top = (target_height as i64 - source_height as i64) / 2;
             imageops::overlay(&mut canvas, source, left, top);
