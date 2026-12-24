@@ -173,6 +173,35 @@ mod tests {
     }
 
     #[test]
+    fn fill_respects_vertical_focal_point_for_portrait_images() {
+        let mut source = RgbaImage::new(100, 200);
+        for (_, y, pixel) in source.enumerate_pixels_mut() {
+            *pixel = if y < 100 {
+                Rgba([255, 0, 0, 255])
+            } else {
+                Rgba([0, 0, 255, 255])
+            };
+        }
+        let source = DynamicImage::ImageRgba8(source);
+        let top = render_wallpaper(
+            &source,
+            100,
+            100,
+            WallpaperPlacement::Fill,
+            FocalPoint::new(0.5, 0.0),
+        );
+        let bottom = render_wallpaper(
+            &source,
+            100,
+            100,
+            WallpaperPlacement::Fill,
+            FocalPoint::new(0.5, 1.0),
+        );
+        assert_eq!(top.get_pixel(50, 50), Rgba([255, 0, 0, 255]));
+        assert_eq!(bottom.get_pixel(50, 50), Rgba([0, 0, 255, 255]));
+    }
+
+    #[test]
     fn focal_point_is_clamped() {
         assert_eq!(FocalPoint::new(-2.0, 4.0), FocalPoint { x: 0.0, y: 1.0 });
     }
