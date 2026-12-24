@@ -127,6 +127,9 @@ impl WustApp {
                 ));
                 self.selected_path = Some(path);
                 self.selected_entry = Some(entry.clone());
+                self.placement = entry.placement;
+                self.focal_x = entry.focal_point.x;
+                self.focal_y = entry.focal_point.y;
                 self.image_info = Some(loaded.info);
                 self.status = format!("Selected from library · {}", entry.original_name);
             }
@@ -173,6 +176,45 @@ impl WustApp {
         }
     }
 
+    fn save_selected_settings(&mut self) -> bool {
+        let Some(entry) = self.selected_entry.clone() else {
+            return true;
+        };
+        let focal_point = FocalPoint::new(self.focal_x, self.focal_y);
+        let result = match self.library.as_ref() {
+            Some(store) => store.update_placement(entry.id, self.placement, focal_point),
+            None => {
+                self.status = "Wallpaper library is unavailable.".to_owned();
+                return false;
+            }
+        };
+        match result {
+            Ok(true) => {
+                let mut updated = entry;
+                updated.placement = self.placement;
+                updated.focal_point = focal_point;
+                self.selected_entry = Some(updated.clone());
+                if let Some(item) = self
+                    .library_entries
+                    .iter_mut()
+                    .find(|item| item.id == updated.id)
+                {
+                    *item = updated.clone();
+                }
+                self.status = format!("Placement saved for {}.", updated.original_name);
+                true
+            }
+            Ok(false) => {
+                self.status = "The selected library item no longer exists.".to_owned();
+                false
+            }
+            Err(error) => {
+                self.status = format!("Could not save placement settings: {error}");
+                false
+            }
+        }
+    }
+
     fn remove_selected(&mut self) {
         let Some(entry) = self.selected_entry.clone() else {
             self.confirm_remove = false;
@@ -204,6 +246,9 @@ impl WustApp {
     }
 
     fn apply_wallpaper(&mut self) {
+        if !self.save_selected_settings() {
+            return;
+        }
         let Some(path) = self.selected_path.as_deref() else {
             self.status = "Choose an image first.".to_owned();
             return;
@@ -384,10 +429,13 @@ impl eframe::App for WustApp {
                                 }
                             });
                     }
-                    if self.selected_entry.is_some()
-                        && ui.button("Remove selected from library…").clicked()
-                    {
-                        self.confirm_remove = true;
+                    if self.selected_entry.is_some() {
+                        if ui.button("Save placement for this image").clicked() {
+                            self.save_selected_settings();
+                        }
+                        if ui.button("Remove selected from library…").clicked() {
+                            self.confirm_remove = true;
+                        }
                     }
 
                     let can_apply = self.selected_path.is_some();
