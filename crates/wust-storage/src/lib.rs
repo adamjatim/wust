@@ -15,7 +15,7 @@ pub const MANIFEST_SCHEMA_VERSION: u32 = 1;
 const MANIFEST_FILE_NAME: &str = "manifest.json";
 const MAX_THUMBNAIL_DIMENSION: u32 = 480;
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct LibraryEntry {
     pub id: Uuid,
     pub original_name: String,
@@ -33,7 +33,7 @@ pub struct LibraryEntry {
     pub focal_point: FocalPoint,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct LibraryManifest {
     pub schema_version: u32,
     pub entries: Vec<LibraryEntry>,
@@ -72,7 +72,7 @@ pub enum StorageError {
     UnsafeManagedPath,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum ImportOutcome {
     Imported(LibraryEntry),
     Duplicate { existing_id: Uuid },
@@ -534,6 +534,8 @@ mod tests {
             file_size_bytes: fs::metadata(&outside).unwrap().len(),
             content_hash: "b".repeat(64),
             imported_at: "2026-12-24T00:00:00Z".to_owned(),
+            placement: WallpaperPlacement::default(),
+            focal_point: FocalPoint::default(),
         };
         store
             .save_manifest(&LibraryManifest {
@@ -548,6 +550,27 @@ mod tests {
         ));
         assert!(outside.is_file());
         assert_eq!(store.load_manifest().unwrap().entries, vec![entry]);
+    }
+
+    #[test]
+    fn placement_settings_survive_manifest_reopening() {
+        let temp = tempdir().unwrap();
+        let source = temp.path().join("wallpaper.png");
+        make_png(&source, 1200, 800);
+        let store = LibraryStore::open(temp.path().join("store")).unwrap();
+        let ImportOutcome::Imported(entry) = store.import_file(&source).unwrap() else {
+            panic!("expected import")
+        };
+
+        let focal = FocalPoint::new(0.25, 0.8);
+        assert!(store
+            .update_placement(entry.id, WallpaperPlacement::Fit, focal)
+            .unwrap());
+
+        let reopened = LibraryStore::open(store.root()).unwrap();
+        let saved = reopened.load_manifest().unwrap().entries.remove(0);
+        assert_eq!(saved.placement, WallpaperPlacement::Fit);
+        assert_eq!(saved.focal_point, focal);
     }
 
     #[test]
