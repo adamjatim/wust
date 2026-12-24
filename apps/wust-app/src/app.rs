@@ -4,7 +4,6 @@ use eframe::egui;
 use wust_core::{load_image, FocalPoint, ImageInfo, WallpaperPlacement};
 use wust_storage::{ImportOutcome, LibraryEntry, LibraryStore};
 
-#[derive(Default)]
 pub struct WustApp {
     selected_path: Option<PathBuf>,
     image_info: Option<ImageInfo>,
@@ -18,6 +17,25 @@ pub struct WustApp {
     library_entries: Vec<LibraryEntry>,
     selected_entry: Option<LibraryEntry>,
     confirm_remove: bool,
+}
+
+impl Default for WustApp {
+    fn default() -> Self {
+        Self {
+            selected_path: None,
+            image_info: None,
+            preview: None,
+            placement: WallpaperPlacement::default(),
+            focal_x: 0.5,
+            focal_y: 0.5,
+            status: String::new(),
+            library: None,
+            library_initialized: false,
+            library_entries: Vec::new(),
+            selected_entry: None,
+            confirm_remove: false,
+        }
+    }
 }
 
 impl WustApp {
