@@ -202,10 +202,10 @@ impl LibraryStore {
             .image
             .thumbnail(MAX_THUMBNAIL_DIMENSION, MAX_THUMBNAIL_DIMENSION);
         let mut thumbnail_temp = NamedTempFile::new_in(self.thumbnails_dir())?;
-        thumbnail.write_to(
-            &mut std::io::BufWriter::new(thumbnail_temp.as_file_mut()),
-            image::ImageFormat::Jpeg,
-        )?;
+        let mut thumbnail_writer = std::io::BufWriter::new(thumbnail_temp.as_file_mut());
+        thumbnail.write_to(&mut thumbnail_writer, image::ImageFormat::Jpeg)?;
+        thumbnail_writer.flush()?;
+        drop(thumbnail_writer);
         thumbnail_temp.as_file().sync_all()?;
 
         image_temp.persist(&image_path).map_err(|error| error.error)?;
@@ -336,11 +336,20 @@ mod tests {
             content_hash: "a".repeat(64),
             imported_at: "2026-12-24T00:00:00Z".to_owned(),
         };
-        store.save_manifest(&LibraryManifest {
-            schema_version: MANIFEST_SCHEMA_VERSION,
-            entries: vec![entry.clone()],
-        }).unwrap();
-        assert_eq!(LibraryStore::open(temp.path()).unwrap().load_manifest().unwrap().entries, vec![entry]);
+        store
+            .save_manifest(&LibraryManifest {
+                schema_version: MANIFEST_SCHEMA_VERSION,
+                entries: vec![entry.clone()],
+            })
+            .unwrap();
+        assert_eq!(
+            LibraryStore::open(temp.path())
+                .unwrap()
+                .load_manifest()
+                .unwrap()
+                .entries,
+            vec![entry]
+        );
     }
 
     #[test]
@@ -383,8 +392,12 @@ mod tests {
         let ImportOutcome::Imported(entry) = outcome else {
             panic!("expected import")
         };
-        let managed = store.resolve_managed_path("library", &entry.image_path).unwrap();
-        let thumbnail = store.resolve_managed_path("thumbnails", &entry.thumbnail_path).unwrap();
+        let managed = store
+            .resolve_managed_path("library", &entry.image_path)
+            .unwrap();
+        let thumbnail = store
+            .resolve_managed_path("thumbnails", &entry.thumbnail_path)
+            .unwrap();
         assert_eq!(fs::read(&source).unwrap(), original);
         assert_eq!(fs::read(&managed).unwrap(), original);
         let decoded = image::open(thumbnail).unwrap();
@@ -399,8 +412,14 @@ mod tests {
         make_png(&first, 16, 9);
         fs::copy(&first, &second).unwrap();
         let store = LibraryStore::open(temp.path().join("store")).unwrap();
-        assert!(matches!(store.import_file(&first).unwrap(), ImportOutcome::Imported(_)));
-        assert!(matches!(store.import_file(&second).unwrap(), ImportOutcome::Duplicate { .. }));
+        assert!(matches!(
+            store.import_file(&first).unwrap(),
+            ImportOutcome::Imported(_)
+        ));
+        assert!(matches!(
+            store.import_file(&second).unwrap(),
+            ImportOutcome::Duplicate { .. }
+        ));
         assert_eq!(store.load_manifest().unwrap().entries.len(), 1);
     }
 
