@@ -14,7 +14,7 @@ rust-version = "1.81"
 repository = "https://github.com/adamjatim/wust"
 
 [workspace.dependencies]
-eframe = "0.31"
+eframe = { version = "0.31", features = ["persistence"] }
 image = { version = "0.25", default-features = false, features = ["bmp", "jpeg", "png", "webp"] }
 rfd = "0.15"
 serde = { version = "1", features = ["derive"] }
