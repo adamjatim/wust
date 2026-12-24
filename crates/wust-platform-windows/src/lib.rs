@@ -21,7 +21,7 @@ pub enum WallpaperError {
 pub fn apply_static_wallpaper(source: &Path) -> Result<PathBuf, WallpaperError> {
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        SystemParametersInfoW, SPI_SETDESKWALLPAPER, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE,
+        SystemParametersInfoW, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE, SPI_SETDESKWALLPAPER,
     };
 
     let local_app_data =
@@ -32,7 +32,11 @@ pub fn apply_static_wallpaper(source: &Path) -> Result<PathBuf, WallpaperError> 
     let cached_path = cache_dir.join("wallpaper.bmp");
     image::open(source)?.save_with_format(&cached_path, image::ImageFormat::Bmp)?;
 
-    let wide_path: Vec<u16> = cached_path.as_os_str().encode_wide().chain(Some(0)).collect();
+    let wide_path: Vec<u16> = cached_path
+        .as_os_str()
+        .encode_wide()
+        .chain(Some(0))
+        .collect();
     let result = unsafe {
         SystemParametersInfoW(
             SPI_SETDESKWALLPAPER,
