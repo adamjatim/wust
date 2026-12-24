@@ -76,7 +76,8 @@ impl WustApp {
             failures.len()
         );
         if !failures.is_empty() {
-            self.status.push_str(&format!(" · {}", failures.join(" | ")));
+            self.status
+                .push_str(&format!(" · {}", failures.join(" | ")));
         }
         if imported > 0 {
             context.request_repaint();
@@ -174,7 +175,9 @@ impl WustApp {
                 );
                 self.refresh_library();
             }
-            Ok(false) => self.status = "The selected item no longer exists in the library.".to_owned(),
+            Ok(false) => {
+                self.status = "The selected item no longer exists in the library.".to_owned()
+            }
             Err(error) => self.status = format!("Could not remove library item: {error}"),
         }
         self.confirm_remove = false;
@@ -238,8 +241,7 @@ impl WustApp {
                 (viewport, uv)
             }
             WallpaperPlacement::Fit => {
-                let scale = (viewport.width() / image_size.x)
-                    .min(viewport.height() / image_size.y);
+                let scale = (viewport.width() / image_size.x).min(viewport.height() / image_size.y);
                 (
                     egui::Rect::from_center_size(viewport.center(), image_size * scale),
                     egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0)),
@@ -255,8 +257,7 @@ impl WustApp {
             ),
         };
 
-        if self.placement == WallpaperPlacement::Fill
-            && (response.dragged() || response.clicked())
+        if self.placement == WallpaperPlacement::Fill && (response.dragged() || response.clicked())
         {
             if let Some(pointer) = response.interact_pointer_pos() {
                 let local_x = ((pointer.x - viewport.left()) / viewport.width()).clamp(0.0, 1.0);
@@ -272,11 +273,8 @@ impl WustApp {
             .image(texture.id(), image_rect, uv, egui::Color32::WHITE);
         if self.placement == WallpaperPlacement::Fill {
             let center = viewport.center();
-            ui.painter().circle_stroke(
-                center,
-                7.0,
-                egui::Stroke::new(1.5, egui::Color32::WHITE),
-            );
+            ui.painter()
+                .circle_stroke(center, 7.0, egui::Stroke::new(1.5, egui::Color32::WHITE));
         }
     }
 }
@@ -345,20 +343,23 @@ impl eframe::App for WustApp {
                         ui.label("Your library is empty. Import some images to get started.");
                     } else {
                         let entries = self.library_entries.clone();
-                        egui::ScrollArea::vertical().max_height(180.0).show(ui, |ui| {
-                            for entry in &entries {
-                                let label = format!(
-                                    "{} · {}×{}",
-                                    entry.original_name, entry.width, entry.height
-                                );
-                                let selected = self.selected_path.as_ref().is_some_and(|path| {
-                                    path.file_name() == entry.image_path.file_name()
-                                });
-                                if ui.selectable_label(selected, label).clicked() {
-                                    self.select_library_entry(entry, context);
+                        egui::ScrollArea::vertical()
+                            .max_height(180.0)
+                            .show(ui, |ui| {
+                                for entry in &entries {
+                                    let label = format!(
+                                        "{} · {}×{}",
+                                        entry.original_name, entry.width, entry.height
+                                    );
+                                    let selected =
+                                        self.selected_path.as_ref().is_some_and(|path| {
+                                            path.file_name() == entry.image_path.file_name()
+                                        });
+                                    if ui.selectable_label(selected, label).clicked() {
+                                        self.select_library_entry(entry, context);
+                                    }
                                 }
-                            }
-                        });
+                            });
                     }
                     if self.selected_entry.is_some()
                         && ui.button("Remove selected from library…").clicked()
@@ -423,7 +424,9 @@ impl eframe::App for WustApp {
                         ui.add(egui::Slider::new(&mut self.focal_x, 0.0..=1.0).show_value(false));
                         ui.label("Focal point · vertical");
                         ui.add(egui::Slider::new(&mut self.focal_y, 0.0..=1.0).show_value(false));
-                        ui.label("You can also click or drag on the preview to reposition the crop.");
+                        ui.label(
+                            "You can also click or drag on the preview to reposition the crop.",
+                        );
                     }
 
                     ui.add_space(12.0);
