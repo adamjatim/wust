@@ -25,7 +25,11 @@ pub struct WustApp {
     search_query: String,
     theme_preference: String,
     active_page: AppPage,
-    pending_image: Option<(Receiver<Result<wust_core::LoadedImage, String>>, PathBuf, Option<LibraryEntry>)>,
+    pending_image: Option<(
+        Receiver<Result<wust_core::LoadedImage, String>>,
+        PathBuf,
+        Option<LibraryEntry>,
+    )>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -225,7 +229,10 @@ impl WustApp {
         match receiver.try_recv() {
             Ok(Ok(loaded)) => {
                 let preview_image = loaded.image.thumbnail(2560, 2560).to_rgba8();
-                let size = [preview_image.width() as usize, preview_image.height() as usize];
+                let size = [
+                    preview_image.width() as usize,
+                    preview_image.height() as usize,
+                ];
                 let color_image =
                     egui::ColorImage::from_rgba_unmultiplied(size, preview_image.as_raw());
                 self.preview = Some(context.load_texture(
@@ -484,7 +491,10 @@ impl eframe::App for WustApp {
                     (AppPage::Library, "Library"),
                     (AppPage::Settings, "Settings"),
                 ] {
-                    if ui.selectable_label(self.active_page == page, label).clicked() {
+                    if ui
+                        .selectable_label(self.active_page == page, label)
+                        .clicked()
+                    {
                         self.active_page = page;
                     }
                 }
@@ -723,17 +733,39 @@ impl eframe::App for WustApp {
                                     WallpaperPlacement::Center => "Center",
                                 })
                                 .show_ui(ui, |ui| {
-                                    ui.selectable_value(&mut self.placement, WallpaperPlacement::Fill, "Fill / crop");
-                                    ui.selectable_value(&mut self.placement, WallpaperPlacement::Fit, "Fit");
-                                    ui.selectable_value(&mut self.placement, WallpaperPlacement::Stretch, "Stretch");
-                                    ui.selectable_value(&mut self.placement, WallpaperPlacement::Center, "Center");
+                                    ui.selectable_value(
+                                        &mut self.placement,
+                                        WallpaperPlacement::Fill,
+                                        "Fill / crop",
+                                    );
+                                    ui.selectable_value(
+                                        &mut self.placement,
+                                        WallpaperPlacement::Fit,
+                                        "Fit",
+                                    );
+                                    ui.selectable_value(
+                                        &mut self.placement,
+                                        WallpaperPlacement::Stretch,
+                                        "Stretch",
+                                    );
+                                    ui.selectable_value(
+                                        &mut self.placement,
+                                        WallpaperPlacement::Center,
+                                        "Center",
+                                    );
                                 });
                             if self.placement == WallpaperPlacement::Fill {
                                 ui.label("Crop position");
                                 ui.label("Horizontal · X");
-                                ui.add(egui::Slider::new(&mut self.focal_x, 0.0..=1.0).show_value(true));
+                                ui.add(
+                                    egui::Slider::new(&mut self.focal_x, 0.0..=1.0)
+                                        .show_value(true),
+                                );
                                 ui.label("Vertical · Y");
-                                ui.add(egui::Slider::new(&mut self.focal_y, 0.0..=1.0).show_value(true));
+                                ui.add(
+                                    egui::Slider::new(&mut self.focal_y, 0.0..=1.0)
+                                        .show_value(true),
+                                );
                                 ui.label("Drag anywhere on the preview to adjust both axes.");
                             }
                             ui.add_space(10.0);
@@ -742,23 +774,43 @@ impl eframe::App for WustApp {
                             if let Some(entry) = &self.selected_entry {
                                 ui.label(&entry.original_name);
                                 ui.label(format!("{} × {} px", entry.width, entry.height));
-                                ui.label(format!("{} · {}", entry.format, format_bytes(entry.file_size_bytes)));
+                                ui.label(format!(
+                                    "{} · {}",
+                                    entry.format,
+                                    format_bytes(entry.file_size_bytes)
+                                ));
                                 if self.missing_image_ids.contains(&entry.id.to_string()) {
-                                    ui.colored_label(ui.visuals().error_fg_color, "Managed image is missing.");
+                                    ui.colored_label(
+                                        ui.visuals().error_fg_color,
+                                        "Managed image is missing.",
+                                    );
                                 }
                             } else if let Some(info) = &self.image_info {
-                                ui.label(info.path.file_name().and_then(|name| name.to_str()).unwrap_or("Unknown"));
+                                ui.label(
+                                    info.path
+                                        .file_name()
+                                        .and_then(|name| name.to_str())
+                                        .unwrap_or("Unknown"),
+                                );
                                 ui.label(format!("{} × {} px", info.width, info.height));
-                                ui.label(format!("{} · {}", info.format, format_bytes(info.file_size_bytes)));
+                                ui.label(format!(
+                                    "{} · {}",
+                                    info.format,
+                                    format_bytes(info.file_size_bytes)
+                                ));
                             } else {
                                 ui.label("No image selected.");
                             }
                             ui.add_space(12.0);
                             let can_apply = self.selected_path.is_some();
-                            if ui.add_enabled(
-                                can_apply,
-                                egui::Button::new("Apply wallpaper").min_size(egui::vec2(ui.available_width(), 38.0)),
-                            ).clicked() {
+                            if ui
+                                .add_enabled(
+                                    can_apply,
+                                    egui::Button::new("Apply wallpaper")
+                                        .min_size(egui::vec2(ui.available_width(), 38.0)),
+                                )
+                                .clicked()
+                            {
                                 self.apply_wallpaper();
                             }
                         });
@@ -788,9 +840,21 @@ impl eframe::App for WustApp {
                             _ => "System",
                         })
                         .show_ui(ui, |ui| {
-                            ui.selectable_value(&mut self.theme_preference, "system".to_owned(), "System");
-                            ui.selectable_value(&mut self.theme_preference, "light".to_owned(), "Light");
-                            ui.selectable_value(&mut self.theme_preference, "dark".to_owned(), "Dark");
+                            ui.selectable_value(
+                                &mut self.theme_preference,
+                                "system".to_owned(),
+                                "System",
+                            );
+                            ui.selectable_value(
+                                &mut self.theme_preference,
+                                "light".to_owned(),
+                                "Light",
+                            );
+                            ui.selectable_value(
+                                &mut self.theme_preference,
+                                "dark".to_owned(),
+                                "Dark",
+                            );
                         });
                     ui.label("System follows the Windows appearance preference.");
                 });
