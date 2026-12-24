@@ -20,15 +20,18 @@ The milestone is deliberately limited to a safe local import/apply/remove lifecy
 - Apply a library item through the existing Windows platform integration.
 - Remove a managed library item with explicit confirmation.
 - Choose wallpaper placement: Fill, Fit, Stretch, or Center.
-- Adjust a normalized focal point for Fill, including direct click/drag on the preview.
+- Adjust a normalized focal point and aspect-preserving crop zoom for Fill; drag the dashed crop viewport directly in the preview.
 - Detect missing or damaged managed files and report recoverable errors.
+- Search the gallery and persist favorite/bookmark state.
+- Decode gallery thumbnails asynchronously with bounded concurrency and bounded UI texture dimensions.
+- Keep preview decoding and final Apply rendering off the UI thread.
 
 ### Explicitly out of scope
 
 - Animated wallpapers, cloud sync, accounts, remote discovery.
 - Automatic scanning or watching of arbitrary folders.
 - Editing, transcoding, or modifying source images.
-- Folders, tags, favorites, smart collections, and advanced search.
+- Folders, tags, smart collections, and advanced query syntax.
 - User-configurable library locations.
 - Importing directories recursively.
 
@@ -42,7 +45,7 @@ The following choices resolve the initial design questions and form the v0.3 imp
 | Duplicate detection | SHA-256 content hash | Detects identical content even when filenames or source paths differ. |
 | Metadata persistence | Versioned JSON manifest | The first library is small and single-user. JSON avoids introducing a database engine and keeps backup/recovery transparent. |
 | Thumbnail generation | At import time | Gallery rendering stays predictable and does not repeatedly decode full-resolution images. |
-| Organization features | Defer folders, tags, favorites, and advanced search | Keep the first library iteration small and testable. |
+| Organization features | Basic favorites and filename/format/resolution search are included; defer folders, tags, smart collections, and advanced query syntax | Keep the first library iteration small and testable. |
 | Library location | Default per-user local application data directory | Avoid adding relocation and permission edge cases before the basic lifecycle is stable. |
 
 If manifest size, concurrent access, or migration requirements grow materially, SQLite can be reconsidered in a later milestone. Do not add SQLite pre-emptively.
@@ -118,7 +121,7 @@ Wallpaper placement is part of the v0.3 apply pipeline, not a Windows-only setti
 | Stretch | Resize to the target dimensions, allowing distortion. |
 | Center | Keep source pixel dimensions and center it; clip overflow or show black margins. |
 
-Focal coordinates are normalized from 0.0 to 1.0. The default is the image center. The preview uses the primary display aspect ratio and the same crop/focal rules as the renderer. Clicking or dragging in the preview repositions the focal point; horizontal and vertical sliders provide fine adjustment. The initial Windows implementation targets the primary display. Multi-monitor per-display placement is deferred.
+Focal coordinates are normalized from 0.0 to 1.0. The default is the image center. The preview uses the primary display aspect ratio and the same crop/focal/zoom rules as the renderer. The dashed crop viewport is non-destructive. Dragging moves the crop selection; the crop zoom slider shrinks the selected region without changing its aspect ratio, allowing the user to reposition it along both axes. Horizontal and vertical focal sliders provide fine adjustment. The initial Windows implementation targets the primary display. Multi-monitor per-display placement is deferred.
 
 ## 6. Apply and remove lifecycle
 
@@ -183,7 +186,7 @@ Keep commits small and independently testable. Preserve `dev` as the integration
 - [x] Gallery list displays imported items and basic metadata.
 - [ ] Missing managed files are detected and reported without crashing.
 - [x] A library item can be selected and applied with placement options.
-- [x] Placement mode and focal point are saved per library entry and restored on selection.
+- [x] Placement mode, focal point, and crop zoom are saved per library entry and restored on selection.
 - [x] Removing an item deletes only Wust-managed files and its manifest entry.
 - [x] Removal does not delete or modify the original source file.
 - [x] Storage operations have automated tests independent of the GUI.
