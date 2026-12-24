@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::PathBuf;
 
 use eframe::egui;
@@ -15,6 +16,7 @@ pub struct WustApp {
     library: Option<LibraryStore>,
     library_initialized: bool,
     library_entries: Vec<LibraryEntry>,
+    thumbnail_cache: HashMap<PathBuf, Option<egui::TextureHandle>>,
     selected_entry: Option<LibraryEntry>,
     confirm_remove: bool,
 }
@@ -32,6 +34,7 @@ impl Default for WustApp {
             library: None,
             library_initialized: false,
             library_entries: Vec::new(),
+            thumbnail_cache: HashMap::new(),
             selected_entry: None,
             confirm_remove: false,
         }
@@ -61,8 +64,45 @@ impl WustApp {
             return;
         };
         match store.load_manifest() {
-            Ok(manifest) => self.library_entries = manifest.entries,
+            Ok(manifest) => {
+                self.library_entries = manifest.entries;
+                self.thumbnail_cache.clear();
+            },
             Err(error) => self.status = format!("Could not read wallpaper library: {error}"),
+        }
+    }
+
+    fn load_missing_thumbnails(&mut self, context: &egui::Context) {
+        let pending: Vec<_> = self
+            .library_entries
+            .iter()
+            .filter(|entry| !self.thumbnail_cache.contains_key(&entry.thumbnail_path))
+            .cloned()
+            .collect();
+
+        for entry in pending {
+            let texture = self
+                .library
+                .as_ref()
+                .and_then(|store| {
+                    store
+                        .resolve_existing_managed_file("thumbnails", &entry.thumbnail_path)
+                        .ok()
+                })
+                .and_then(|path| image::open(path).ok())
+                .map(|image| {
+                    let rgba = image.to_rgba8();
+                    let size = [rgba.width() as usize, rgba.height() as usize];
+                    let color_image =
+                        egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
+                    context.load_texture(
+                        format!("library-thumbnail-{}", entry.id),
+                        color_image,
+                        egui::TextureOptions::LINEAR,
+                    )
+                });
+            self.thumbnail_cache
+                .insert(entry.thumbnail_path.clone(), texture);
         }
     }
 
@@ -354,6 +394,7 @@ impl eframe::App for WustApp {
         if !self.library_initialized {
             self.initialize_library();
         }
+        self.load_missing_thumbnails(context);
 
         egui::TopBottomPanel::top("header").show(context, |ui| {
             ui.horizontal(|ui| {
@@ -365,6 +406,93 @@ impl eframe::App for WustApp {
                 });
             });
         });
+
+        egui::TopBottomPanel::top("library_gallery")
+            .exact_height(190.0)
+            .show(context, |ui| {
+                ui.horizontal(|ui| {
+                    ui.heading(format!("Wallpaper library · {}", self.library_entries.len()));
+                    ui.label("Select a thumbnail to preview it.");
+                });
+                ui.add_space(4.0);
+
+                if self.library_entries.is_empty() {
+                    ui.centered_and_justified(|ui| {
+                        ui.label("Your library is empty. Use “Import to library…” to add wallpapers.");
+                    });
+                } else {
+                    let entries = self.library_entries.clone();
+                    let columns = ((ui.available_width() / 150.0).floor() as usize).max(1);
+                    egui::ScrollArea::vertical()
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            egui::Grid::new("library_thumbnail_grid")
+                                .num_columns(columns)
+                                .spacing([10.0, 8.0])
+                                .show(ui, |ui| {
+                                    for (index, entry) in entries.iter().enumerate() {
+                                        ui.vertical(|ui| {
+                                            let selected = self
+                                                .selected_entry
+                                                .as_ref()
+                                                .is_some_and(|item| item.id == entry.id);
+                                            let thumbnail_size = egui::vec2(132.0, 76.0);
+                                            let response = match self
+                                                .thumbnail_cache
+                                                .get(&entry.thumbnail_path)
+                                                .and_then(Option::as_ref)
+                                            {
+                                                Some(texture) => ui.add(
+                                                    egui::Image::new((texture.id(), thumbnail_size))
+                                                        .sense(egui::Sense::click()),
+                                                ),
+                                                None => {
+                                                    let (rect, response) = ui.allocate_exact_size(
+                                                        thumbnail_size,
+                                                        egui::Sense::click(),
+                                                    );
+                                                    ui.painter().rect_filled(
+                                                        rect,
+                                                        4.0,
+                                                        ui.visuals().faint_bg_color,
+                                                    );
+                                                    ui.painter().text(
+                                                        rect.center(),
+                                                        egui::Align2::CENTER_CENTER,
+                                                        "Preview unavailable",
+                                                        egui::FontId::proportional(10.0),
+                                                        ui.visuals().weak_text_color(),
+                                                    );
+                                                    response
+                                                }
+                                            };
+                                            if selected {
+                                                ui.painter().rect_stroke(
+                                                    response.rect.expand(2.0),
+                                                    4.0,
+                                                    egui::Stroke::new(
+                                                        2.0,
+                                                        ui.visuals().selection.stroke.color,
+                                                    ),
+                                                    egui::StrokeKind::Outside,
+                                                );
+                                            }
+                                            let label = truncate_name(&entry.original_name, 19);
+                                            if response.clicked()
+                                                || ui.selectable_label(selected, label).clicked()
+                                            {
+                                                self.select_library_entry(entry, context);
+                                            }
+                                            ui.label(format!("{} × {}", entry.width, entry.height));
+                                        });
+                                        if (index + 1) % columns == 0 {
+                                            ui.end_row();
+                                        }
+                                    }
+                                });
+                        });
+                }
+            });
 
         egui::TopBottomPanel::bottom("status").show(context, |ui| {
             ui.horizontal_wrapped(|ui| {
@@ -409,28 +537,7 @@ impl eframe::App for WustApp {
 
                     ui.add_space(10.0);
                     ui.heading(format!("Library ({})", self.library_entries.len()));
-                    if self.library_entries.is_empty() {
-                        ui.label("Your library is empty. Import some images to get started.");
-                    } else {
-                        let entries = self.library_entries.clone();
-                        egui::ScrollArea::vertical()
-                            .max_height(180.0)
-                            .show(ui, |ui| {
-                                for entry in &entries {
-                                    let label = format!(
-                                        "{} · {}×{}",
-                                        entry.original_name, entry.width, entry.height
-                                    );
-                                    let selected =
-                                        self.selected_path.as_ref().is_some_and(|path| {
-                                            path.file_name() == entry.image_path.file_name()
-                                        });
-                                    if ui.selectable_label(selected, label).clicked() {
-                                        self.select_library_entry(entry, context);
-                                    }
-                                }
-                            });
-                    }
+                    ui.label("Choose a wallpaper from the thumbnail gallery above.");
                     if self.selected_entry.is_some() {
                         if ui.button("Save placement for this image").clicked() {
                             self.save_selected_settings();
@@ -524,7 +631,23 @@ impl eframe::App for WustApp {
                     ui.add_space(8.0);
                     ui.heading("Image details");
 
-                    if let Some(info) = &self.image_info {
+                    if let Some(entry) = &self.selected_entry {
+                        ui.add_space(6.0);
+                        ui.label("File");
+                        ui.label(&entry.original_name);
+                        ui.add_space(6.0);
+                        ui.label("Dimensions");
+                        ui.label(format!("{} × {} px", entry.width, entry.height));
+                        ui.add_space(6.0);
+                        ui.label("Format");
+                        ui.label(&entry.format);
+                        ui.add_space(6.0);
+                        ui.label("File size");
+                        ui.label(format_bytes(entry.file_size_bytes));
+                        ui.add_space(6.0);
+                        ui.label("Imported");
+                        ui.label(&entry.imported_at);
+                    } else if let Some(info) = &self.image_info {
                         let file_name = info
                             .path
                             .file_name()
@@ -582,6 +705,16 @@ impl eframe::App for WustApp {
                     });
                 });
         }
+    }
+}
+
+fn truncate_name(name: &str, max_chars: usize) -> String {
+    let mut chars = name.chars();
+    let truncated: String = chars.by_ref().take(max_chars).collect();
+    if chars.next().is_some() {
+        format!("{truncated}…")
+    } else {
+        truncated
     }
 }
 
