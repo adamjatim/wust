@@ -510,10 +510,12 @@ mod tests {
             content_hash: "b".repeat(64),
             imported_at: "2026-12-24T00:00:00Z".to_owned(),
         };
-        store.save_manifest(&LibraryManifest {
-            schema_version: MANIFEST_SCHEMA_VERSION,
-            entries: vec![entry.clone()],
-        }).unwrap();
+        store
+            .save_manifest(&LibraryManifest {
+                schema_version: MANIFEST_SCHEMA_VERSION,
+                entries: vec![entry.clone()],
+            })
+            .unwrap();
 
         assert!(matches!(
             store.remove(entry.id),
