@@ -88,7 +88,7 @@ impl WustApp {
         let Some(store) = self.library.as_ref() else {
             return;
         };
-        let path = match store.resolve_managed_path("library", &entry.image_path) {
+        let path = match store.resolve_existing_managed_file("library", &entry.image_path) {
             Ok(path) => path,
             Err(error) => {
                 self.status = format!("Could not resolve library image: {error}");
