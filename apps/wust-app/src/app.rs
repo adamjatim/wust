@@ -23,7 +23,9 @@ impl WustApp {
     fn initialize_library(&mut self) {
         let root = std::env::var_os("LOCALAPPDATA")
             .map(PathBuf::from)
-            .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share")))
+            .or_else(|| {
+                std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share"))
+            })
             .unwrap_or_else(|| PathBuf::from("."));
         match LibraryStore::open(root.join("Wust")) {
             Ok(store) => {
@@ -166,7 +168,10 @@ impl WustApp {
                 self.selected_path = None;
                 self.image_info = None;
                 self.preview = None;
-                self.status = format!("Removed {} from Wust library. Original file was not touched.", entry.original_name);
+                self.status = format!(
+                    "Removed {} from Wust library. Original file was not touched.",
+                    entry.original_name
+                );
                 self.refresh_library();
             }
             Ok(false) => self.status = "The selected item no longer exists in the library.".to_owned(),
@@ -206,14 +211,16 @@ impl WustApp {
             WallpaperPlacement::Fill => {
                 let uv = if image_aspect > viewport_aspect {
                     let visible_width = viewport_aspect / image_aspect;
-                    let start = (self.focal_x - visible_width / 2.0).clamp(0.0, 1.0 - visible_width);
+                    let start =
+                        (self.focal_x - visible_width / 2.0).clamp(0.0, 1.0 - visible_width);
                     egui::Rect::from_min_max(
                         egui::pos2(start, 0.0),
                         egui::pos2(start + visible_width, 1.0),
                     )
                 } else {
                     let visible_height = image_aspect / viewport_aspect;
-                    let start = (self.focal_y - visible_height / 2.0).clamp(0.0, 1.0 - visible_height);
+                    let start =
+                        (self.focal_y - visible_height / 2.0).clamp(0.0, 1.0 - visible_height);
                     egui::Rect::from_min_max(
                         egui::pos2(0.0, start),
                         egui::pos2(1.0, start + visible_height),
@@ -238,7 +245,8 @@ impl WustApp {
             ),
         };
 
-        ui.painter().image(texture.id(), image_rect, uv, egui::Color32::WHITE);
+        ui.painter()
+            .image(texture.id(), image_rect, uv, egui::Color32::WHITE);
     }
 }
 
@@ -312,12 +320,10 @@ impl eframe::App for WustApp {
                                     "{} · {}×{}",
                                     entry.original_name, entry.width, entry.height
                                 );
-                                if ui.selectable_label(
-                                    self.selected_path.as_ref().is_some_and(|path| {
-                                        path.file_name() == entry.image_path.file_name()
-                                    }),
-                                    label,
-                                ).clicked() {
+                                let selected = self.selected_path.as_ref().is_some_and(|path| {
+                                    path.file_name() == entry.image_path.file_name()
+                                });
+                                if ui.selectable_label(selected, label).clicked() {
                                     self.select_library_entry(entry, context);
                                 }
                             }
@@ -360,10 +366,26 @@ impl eframe::App for WustApp {
                             WallpaperPlacement::Center => "Center",
                         })
                         .show_ui(ui, |ui| {
-                            ui.selectable_value(&mut self.placement, WallpaperPlacement::Fill, "Fill / crop");
-                            ui.selectable_value(&mut self.placement, WallpaperPlacement::Fit, "Fit");
-                            ui.selectable_value(&mut self.placement, WallpaperPlacement::Stretch, "Stretch");
-                            ui.selectable_value(&mut self.placement, WallpaperPlacement::Center, "Center");
+                            ui.selectable_value(
+                                &mut self.placement,
+                                WallpaperPlacement::Fill,
+                                "Fill / crop",
+                            );
+                            ui.selectable_value(
+                                &mut self.placement,
+                                WallpaperPlacement::Fit,
+                                "Fit",
+                            );
+                            ui.selectable_value(
+                                &mut self.placement,
+                                WallpaperPlacement::Stretch,
+                                "Stretch",
+                            );
+                            ui.selectable_value(
+                                &mut self.placement,
+                                WallpaperPlacement::Center,
+                                "Center",
+                            );
                         });
                     if self.placement == WallpaperPlacement::Fill {
                         ui.label("Focal point · horizontal");
@@ -423,7 +445,9 @@ impl eframe::App for WustApp {
                 .collapsible(false)
                 .resizable(false)
                 .show(context, |ui| {
-                    ui.label("Wust will delete its managed image and thumbnail. The original imported file will remain untouched.");
+                    ui.label(
+                        "Wust will delete its managed image and thumbnail. The original imported file will remain untouched.",
+                    );
                     ui.horizontal(|ui| {
                         if ui.button("Remove managed copy").clicked() {
                             self.remove_selected();
