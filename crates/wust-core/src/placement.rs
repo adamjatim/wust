@@ -265,7 +265,7 @@ mod tests {
             FocalPoint {
                 x: 0.0,
                 y: 1.0,
-                zoom: 1.0
+                zoom: 1.0,
             }
         );
     }
