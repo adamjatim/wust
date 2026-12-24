@@ -34,7 +34,7 @@ The library's image files remain ordinary files. The manifest stores metadata ra
 The application UI is split into three areas:
 
 - The header identifies Wust and the current milestone.
-- The control sidebar contains image selection, wallpaper application, preview mode, and image details.
+- The control sidebar contains library import and selection, wallpaper application, placement and focal-point controls, and image details.
 - The central area renders the selected image preview.
 
 Preview modes affect only how the image is displayed in the application. They do not modify the source image or the file applied as the desktop wallpaper.
