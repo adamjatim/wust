@@ -469,7 +469,31 @@ impl eframe::App for WustApp {
             ui.horizontal(|ui| {
                 ui.heading("Wust");
                 ui.separator();
-                ui.label("Static wallpaper");
+                ui.label("Wallpaper workspace");
+                ui.separator();
+                egui::ComboBox::from_id_salt("theme_preference")
+                    .selected_text(match self.theme_preference.as_str() {
+                        "light" => "Light theme",
+                        "dark" => "Dark theme",
+                        _ => "System theme",
+                    })
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(
+                            &mut self.theme_preference,
+                            "system".to_owned(),
+                            "System",
+                        );
+                        ui.selectable_value(
+                            &mut self.theme_preference,
+                            "light".to_owned(),
+                            "Light",
+                        );
+                        ui.selectable_value(
+                            &mut self.theme_preference,
+                            "dark".to_owned(),
+                            "Dark",
+                        );
+                    });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.label("v0.3 · Library & placement");
                 });
