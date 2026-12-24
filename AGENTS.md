@@ -25,7 +25,7 @@ Do not describe planned multimedia features as available. Do not claim performan
 - Persist placement/focal point per library entry.
 - Show a dashed, non-destructive Fill crop viewport. Crop zoom preserves the target display aspect ratio; the frame can be repositioned within the image.
 - Decode wallpaper previews in a worker thread and downscale preview images to a maximum 1280 px longest edge.
-- Decode/downscale library thumbnails in background workers (maximum two concurrent decoders); upload bounded 240 x 140 textures to egui.
+- Decode/downscale only visible library thumbnails in background workers (maximum two concurrent decoders); upload bounded 240 x 140 textures to egui and retain at most 256 thumbnail textures in the cache.
 - Run wallpaper rendering and apply in a worker thread.
 - Offer System, Light, and Dark UI themes.
 
