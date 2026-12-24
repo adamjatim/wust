@@ -22,15 +22,15 @@ pub struct WustApp {
     missing_image_ids: HashSet<String>,
     missing_thumbnail_ids: HashSet<String>,
     search_query: String,
-    library_filter: LibraryFilter,
     theme_preference: String,
+    active_page: AppPage,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum LibraryFilter {
-    All,
-    Available,
-    NeedsAttention,
+enum AppPage {
+    Wallpaper,
+    Library,
+    Settings,
 }
 
 impl Default for WustApp {
@@ -52,8 +52,8 @@ impl Default for WustApp {
             missing_image_ids: HashSet::new(),
             missing_thumbnail_ids: HashSet::new(),
             search_query: String::new(),
-            library_filter: LibraryFilter::All,
             theme_preference: "system".to_owned(),
+            active_page: AppPage::Wallpaper,
         }
     }
 }
@@ -154,7 +154,7 @@ impl WustApp {
                 .map(|image| {
                     let rgba = image.to_rgba8();
                     let size = [rgba.width() as usize, rgba.height() as usize];
-                    let color_image = egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
+                    let color_image = egui::ColorImage::from_rgba_unmultiplied(size, preview_image.as_raw());
                     context.load_texture(
                         format!("library-thumbnail-{}", entry.id),
                         color_image,
@@ -221,8 +221,8 @@ impl WustApp {
         };
         match load_image(&path) {
             Ok(loaded) => {
-                let rgba = loaded.image.to_rgba8();
-                let size = [rgba.width() as usize, rgba.height() as usize];
+                let preview_image = loaded.image.thumbnail(2560, 2560).to_rgba8();
+                let size = [preview_image.width() as usize, preview_image.height() as usize];
                 let color_image = egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
                 self.preview = Some(context.load_texture(
                     "wallpaper-preview",
@@ -469,433 +469,315 @@ impl eframe::App for WustApp {
             ui.horizontal(|ui| {
                 ui.heading("Wust");
                 ui.separator();
-                ui.label("Wallpaper workspace");
-                ui.separator();
-                egui::ComboBox::from_id_salt("theme_preference")
-                    .selected_text(match self.theme_preference.as_str() {
-                        "light" => "Light theme",
-                        "dark" => "Dark theme",
-                        _ => "System theme",
-                    })
-                    .show_ui(ui, |ui| {
-                        ui.selectable_value(
-                            &mut self.theme_preference,
-                            "system".to_owned(),
-                            "System",
-                        );
-                        ui.selectable_value(
-                            &mut self.theme_preference,
-                            "light".to_owned(),
-                            "Light",
-                        );
-                        ui.selectable_value(&mut self.theme_preference, "dark".to_owned(), "Dark");
-                    });
+                for (page, label) in [
+                    (AppPage::Wallpaper, "Wallpaper"),
+                    (AppPage::Library, "Library"),
+                    (AppPage::Settings, "Settings"),
+                ] {
+                    if ui.selectable_label(self.active_page == page, label).clicked() {
+                        self.active_page = page;
+                    }
+                }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label("v0.3 · Library & placement");
+                    ui.label("v0.3");
                 });
             });
         });
-
-        egui::TopBottomPanel::top("library_gallery")
-            .exact_height(222.0)
-            .show(context, |ui| {
-                ui.horizontal(|ui| {
-                    ui.heading(format!(
-                        "Wallpaper library · {}",
-                        self.library_entries.len()
-                    ));
-                    ui.add_space(12.0);
-                    ui.add(
-                        egui::TextEdit::singleline(&mut self.search_query)
-                            .hint_text("Search wallpapers…")
-                            .desired_width(220.0),
-                    );
-                    egui::ComboBox::from_id_salt("library_filter")
-                        .selected_text(match self.library_filter {
-                            LibraryFilter::All => "All items",
-                            LibraryFilter::Available => "Available",
-                            LibraryFilter::NeedsAttention => "Needs attention",
-                        })
-                        .show_ui(ui, |ui| {
-                            ui.selectable_value(
-                                &mut self.library_filter,
-                                LibraryFilter::All,
-                                "All items",
-                            );
-                            ui.selectable_value(
-                                &mut self.library_filter,
-                                LibraryFilter::Available,
-                                "Available",
-                            );
-                            ui.selectable_value(
-                                &mut self.library_filter,
-                                LibraryFilter::NeedsAttention,
-                                "Needs attention",
-                            );
-                        });
-                    if ui.button("Clear").clicked() {
-                        self.search_query.clear();
-                        self.library_filter = LibraryFilter::All;
-                    }
-                });
-                ui.add_space(4.0);
-                let query = self.search_query.trim().to_lowercase();
-                let entries: Vec<_> = self
-                    .library_entries
-                    .iter()
-                    .filter(|entry| {
-                        let matches_query = query.is_empty()
-                            || entry.original_name.to_lowercase().contains(&query)
-                            || entry.format.to_lowercase().contains(&query)
-                            || format!("{}x{}", entry.width, entry.height).contains(&query);
-                        let id = entry.id.to_string();
-                        let needs_attention = self.missing_image_ids.contains(&id)
-                            || self.missing_thumbnail_ids.contains(&id);
-                        let matches_filter = match self.library_filter {
-                            LibraryFilter::All => true,
-                            LibraryFilter::Available => !needs_attention,
-                            LibraryFilter::NeedsAttention => needs_attention,
-                        };
-                        matches_query && matches_filter
-                    })
-                    .cloned()
-                    .collect();
-
-                if self.library_entries.is_empty() {
-                    ui.centered_and_justified(|ui| {
-                        ui.label(
-                            "Your library is empty. Use “Import to library…” to add wallpapers.",
-                        );
-                    });
-                } else if entries.is_empty() {
-                    ui.centered_and_justified(|ui| {
-                        ui.label("No wallpapers match this search or filter.");
-                    });
-                } else {
-                    let columns = ((ui.available_width() / 150.0).floor() as usize).max(1);
-                    egui::ScrollArea::vertical()
-                        .auto_shrink([false, false])
-                        .show(ui, |ui| {
-                            egui::Grid::new("library_thumbnail_grid")
-                                .num_columns(columns)
-                                .spacing([10.0, 7.0])
-                                .show(ui, |ui| {
-                                    for (index, entry) in entries.iter().enumerate() {
-                                        ui.vertical(|ui| {
-                                            let id = entry.id.to_string();
-                                            let selected = self
-                                                .selected_entry
-                                                .as_ref()
-                                                .is_some_and(|item| item.id == entry.id);
-                                            let missing_image =
-                                                self.missing_image_ids.contains(&id);
-                                            let missing_thumbnail =
-                                                self.missing_thumbnail_ids.contains(&id);
-                                            let thumbnail_size = egui::vec2(132.0, 76.0);
-                                            let response = match self
-                                                .thumbnail_cache
-                                                .get(&entry.thumbnail_path)
-                                                .and_then(Option::as_ref)
-                                            {
-                                                Some(texture)
-                                                    if !missing_image && !missing_thumbnail =>
-                                                {
-                                                    ui.add(
-                                                        egui::Image::new((
-                                                            texture.id(),
-                                                            thumbnail_size,
-                                                        ))
-                                                        .sense(egui::Sense::click()),
-                                                    )
-                                                }
-                                                _ => {
-                                                    let (rect, response) = ui.allocate_exact_size(
-                                                        thumbnail_size,
-                                                        egui::Sense::click(),
-                                                    );
-                                                    ui.painter().rect_filled(
-                                                        rect,
-                                                        4.0,
-                                                        ui.visuals().faint_bg_color,
-                                                    );
-                                                    let label = if missing_image {
-                                                        "Image missing"
-                                                    } else if missing_thumbnail {
-                                                        "Thumbnail missing"
-                                                    } else {
-                                                        "Preview unavailable"
-                                                    };
-                                                    ui.painter().text(
-                                                        rect.center(),
-                                                        egui::Align2::CENTER_CENTER,
-                                                        label,
-                                                        egui::FontId::proportional(10.0),
-                                                        ui.visuals().weak_text_color(),
-                                                    );
-                                                    response
-                                                }
-                                            };
-                                            if selected {
-                                                ui.painter().rect_stroke(
-                                                    response.rect.expand(2.0),
-                                                    4.0,
-                                                    egui::Stroke::new(
-                                                        2.0,
-                                                        ui.visuals().selection.stroke.color,
-                                                    ),
-                                                    egui::StrokeKind::Outside,
-                                                );
-                                            }
-                                            let label = truncate_name(&entry.original_name, 19);
-                                            if response.clicked()
-                                                || ui.selectable_label(selected, label).clicked()
-                                            {
-                                                self.select_library_entry(entry, context);
-                                            }
-                                            let state = if missing_image {
-                                                "Missing image"
-                                            } else if missing_thumbnail {
-                                                "Missing thumbnail"
-                                            } else {
-                                                "Available"
-                                            };
-                                            ui.label(format!(
-                                                "{} × {} · {state}",
-                                                entry.width, entry.height
-                                            ));
-                                        });
-                                        if (index + 1) % columns == 0 {
-                                            ui.end_row();
-                                        }
-                                    }
-                                });
-                        });
-                }
-            });
 
         egui::TopBottomPanel::bottom("status").show(context, |ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.label("Status");
                 ui.separator();
                 ui.label(if self.status.is_empty() {
-                    "Choose an image to get started."
+                    "Choose a wallpaper to get started."
                 } else {
                     &self.status
                 });
             });
         });
 
-        egui::SidePanel::left("controls")
-            .resizable(false)
-            .default_width(260.0)
-            .show(context, |ui| {
-                egui::ScrollArea::vertical().show(ui, |ui| {
-                    ui.heading("Wallpaper");
-                    ui.add_space(4.0);
-                    ui.label("Choose an image and review it before applying it to your desktop.");
-                    ui.add_space(12.0);
-
-                    if ui
-                        .add_sized(
-                            [ui.available_width(), 36.0],
-                            egui::Button::new("Import to library…"),
-                        )
-                        .clicked()
-                    {
-                        self.import_to_library(context);
-                    }
-                    if ui
-                        .add_sized(
-                            [ui.available_width(), 30.0],
-                            egui::Button::new("Choose image…"),
-                        )
-                        .clicked()
-                    {
-                        self.choose_image(context);
-                    }
-
-                    ui.add_space(10.0);
-                    ui.heading(format!("Library ({})", self.library_entries.len()));
-                    ui.label(format!(
-                        "{} items need attention",
-                        self.library_entries
-                            .iter()
-                            .filter(|entry| {
-                                let id = entry.id.to_string();
-                                self.missing_image_ids.contains(&id)
-                                    || self.missing_thumbnail_ids.contains(&id)
-                            })
-                            .count()
-                    ));
-                    ui.label("Search and filter items in the gallery above.");
-                    if self.selected_entry.is_some() {
-                        if ui.button("Save placement for this image").clicked() {
-                            self.save_selected_settings();
+        match self.active_page {
+            AppPage::Library => {
+                egui::CentralPanel::default().show(context, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.heading("Wallpaper library");
+                        ui.label(format!("{} items", self.library_entries.len()));
+                        if ui.button("＋ Import wallpapers").clicked() {
+                            self.import_to_library(context);
                         }
-                        if ui.button("Remove selected from library…").clicked() {
-                            self.confirm_remove = true;
-                        }
-                    }
-
-                    let can_apply = self.selected_path.is_some();
-                    if ui
-                        .add_enabled(
-                            can_apply,
-                            egui::Button::new("Apply wallpaper")
-                                .min_size(egui::vec2(ui.available_width(), 36.0)),
-                        )
-                        .clicked()
-                    {
-                        self.apply_wallpaper();
-                    }
-
-                    ui.add_space(16.0);
-                    ui.separator();
-                    ui.add_space(8.0);
-
-                    ui.heading("Preview");
-                    ui.label("The preview follows the selected wallpaper placement.");
-
-                    ui.add_space(12.0);
-                    ui.separator();
-                    ui.add_space(8.0);
-                    ui.heading("Wallpaper placement");
-                    egui::ComboBox::from_label("Scaling mode")
-                        .selected_text(match self.placement {
-                            WallpaperPlacement::Fill => "Fill / crop",
-                            WallpaperPlacement::Fit => "Fit",
-                            WallpaperPlacement::Stretch => "Stretch",
-                            WallpaperPlacement::Center => "Center",
-                        })
-                        .show_ui(ui, |ui| {
-                            ui.selectable_value(
-                                &mut self.placement,
-                                WallpaperPlacement::Fill,
-                                "Fill / crop",
-                            );
-                            ui.selectable_value(
-                                &mut self.placement,
-                                WallpaperPlacement::Fit,
-                                "Fit",
-                            );
-                            ui.selectable_value(
-                                &mut self.placement,
-                                WallpaperPlacement::Stretch,
-                                "Stretch",
-                            );
-                            ui.selectable_value(
-                                &mut self.placement,
-                                WallpaperPlacement::Center,
-                                "Center",
-                            );
-                        });
-                    if self.placement == WallpaperPlacement::Fill {
-                        if let Some(info) = &self.image_info {
-                            let target_aspect = wust_platform_windows::primary_display_size()
-                                .map(|(width, height)| width as f32 / height as f32)
-                                .unwrap_or(16.0 / 9.0);
-                            let source_aspect = info.width as f32 / info.height as f32;
-                            if source_aspect > target_aspect + 0.001 {
-                                ui.label("Horizontal crop focus");
-                                ui.add(
-                                    egui::Slider::new(&mut self.focal_x, 0.0..=1.0)
-                                        .show_value(false),
-                                );
-                            } else if source_aspect < target_aspect - 0.001 {
-                                ui.label("Vertical crop focus");
-                                ui.add(
-                                    egui::Slider::new(&mut self.focal_y, 0.0..=1.0)
-                                        .show_value(false),
-                                );
-                            } else {
-                                ui.label("Image ratio matches the display; no crop is needed.");
-                            }
-                        }
-                        ui.label(
-                            "You can also click or drag on the preview to reposition the crop.",
-                        );
-                    }
-
-                    ui.add_space(12.0);
-                    ui.separator();
-                    ui.add_space(8.0);
-                    ui.heading("Image details");
-
-                    if let Some(entry) = &self.selected_entry {
-                        ui.add_space(6.0);
-                        ui.label("File");
-                        ui.label(&entry.original_name);
-                        if self.missing_image_ids.contains(&entry.id.to_string()) {
-                            ui.colored_label(
-                                ui.visuals().error_fg_color,
-                                "Managed image is missing or inaccessible.",
-                            );
-                        } else if self.missing_thumbnail_ids.contains(&entry.id.to_string()) {
-                            ui.colored_label(
-                                ui.visuals().warn_fg_color,
-                                "Thumbnail is missing or inaccessible.",
-                            );
-                        }
-                        ui.add_space(6.0);
-                        ui.label("Dimensions");
-                        ui.label(format!("{} × {} px", entry.width, entry.height));
-                        ui.add_space(6.0);
-                        ui.label("Format");
-                        ui.label(&entry.format);
-                        ui.add_space(6.0);
-                        ui.label("File size");
-                        ui.label(format_bytes(entry.file_size_bytes));
-                        ui.add_space(6.0);
-                        ui.label("Imported");
-                        ui.label(&entry.imported_at);
-                    } else if let Some(info) = &self.image_info {
-                        let file_name = info
-                            .path
-                            .file_name()
-                            .and_then(|name| name.to_str())
-                            .unwrap_or("Unknown");
-
-                        ui.add_space(6.0);
-                        ui.label("File");
-                        ui.label(file_name);
-                        ui.add_space(6.0);
-                        ui.label("Dimensions");
-                        ui.label(format!("{} × {} px", info.width, info.height));
-                        ui.add_space(6.0);
-                        ui.label("Format");
-                        ui.label(&info.format);
-                        ui.add_space(6.0);
-                        ui.label("File size");
-                        ui.label(format_bytes(info.file_size_bytes));
-                    } else {
-                        ui.add_space(6.0);
-                        ui.label("No image selected.");
-                    }
-                });
-            });
-
-        egui::CentralPanel::default().show(context, |ui| {
-            ui.add_space(4.0);
-            if let Some(texture) = self.preview.clone() {
-                self.draw_preview(ui, &texture);
-            } else {
-                ui.centered_and_justified(|ui| {
-                    ui.vertical_centered(|ui| {
-                        ui.heading("Your wallpaper preview");
-                        ui.add_space(6.0);
-                        ui.label("Choose an image to see how it looks.");
                     });
+                    ui.add_space(8.0);
+                    ui.horizontal(|ui| {
+                        ui.add(
+                            egui::TextEdit::singleline(&mut self.search_query)
+                                .hint_text("Search by filename, format, or resolution…")
+                                .desired_width(320.0),
+                        );
+                        if ui.button("Clear").clicked() {
+                            self.search_query.clear();
+                        }
+                        let favorites = self.library_entries.iter().filter(|entry| entry.favorite).count();
+                        ui.label(format!("★ {favorites} favorites"));
+                        let attention = self.library_entries.iter().filter(|entry| {
+                            let id = entry.id.to_string();
+                            self.missing_image_ids.contains(&id) || self.missing_thumbnail_ids.contains(&id)
+                        }).count();
+                        if attention > 0 {
+                            ui.colored_label(ui.visuals().warn_fg_color, format!("{attention} items need attention"));
+                        }
+                    });
+                    ui.separator();
+
+                    let query = self.search_query.trim().to_lowercase();
+                    let entries: Vec<_> = self.library_entries.iter().filter(|entry| {
+                        query.is_empty()
+                            || entry.original_name.to_lowercase().contains(&query)
+                            || entry.format.to_lowercase().contains(&query)
+                            || format!("{}x{}", entry.width, entry.height).contains(&query)
+                    }).cloned().collect();
+
+                    if entries.is_empty() {
+                        ui.centered_and_justified(|ui| {
+                            if self.library_entries.is_empty() {
+                                ui.label("Your library is empty. Import wallpapers to build your collection.");
+                            } else {
+                                ui.label("No wallpapers match your search.");
+                            }
+                        });
+                    } else {
+                        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                            let available_width = ui.available_width();
+                            let columns = ((available_width / 174.0).floor() as usize).max(1);
+                            egui::Grid::new("library_thumbnail_grid")
+                                .num_columns(columns)
+                                .spacing([12.0, 12.0])
+                                .show(ui, |ui| {
+                                    for (index, entry) in entries.iter().enumerate() {
+                                        let tile_size = egui::vec2(158.0, 132.0);
+                                        let (tile_rect, tile_response) =
+                                            ui.allocate_exact_size(tile_size, egui::Sense::click());
+                                        let id = entry.id.to_string();
+                                        let selected = self.selected_entry.as_ref().is_some_and(|item| item.id == entry.id);
+                                        let missing_image = self.missing_image_ids.contains(&id);
+                                        let missing_thumbnail = self.missing_thumbnail_ids.contains(&id);
+                                        let image_rect = egui::Rect::from_min_size(
+                                            tile_rect.min,
+                                            egui::vec2(158.0, 88.0),
+                                        );
+                                        let visuals = ui.visuals();
+                                        ui.painter().rect_filled(
+                                            tile_rect,
+                                            6.0,
+                                            if selected { visuals.selection.bg_fill } else { visuals.widgets.inactive.bg_fill },
+                                        );
+                                        if let Some(texture) = self.thumbnail_cache
+                                            .get(&entry.thumbnail_path)
+                                            .and_then(Option::as_ref)
+                                            .filter(|_| !missing_image && !missing_thumbnail)
+                                        {
+                                            ui.painter().image(
+                                                texture.id(),
+                                                image_rect.shrink(2.0),
+                                                egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0)),
+                                                egui::Color32::WHITE,
+                                            );
+                                        } else {
+                                            ui.painter().rect_filled(image_rect.shrink(2.0), 4.0, visuals.faint_bg_color);
+                                            let message = if missing_image { "Image missing" } else if missing_thumbnail { "Thumbnail missing" } else { "Preview unavailable" };
+                                            ui.painter().text(image_rect.center(), egui::Align2::CENTER_CENTER, message, egui::FontId::proportional(11.0), visuals.weak_text_color());
+                                        }
+                                        let star_rect = egui::Rect::from_min_size(
+                                            image_rect.right_top() - egui::vec2(30.0, 0.0),
+                                            egui::vec2(28.0, 26.0),
+                                        );
+                                        let star_response = ui.interact(
+                                            star_rect,
+                                            ui.id().with(("favorite", entry.id)),
+                                            egui::Sense::click(),
+                                        );
+                                        let star_color = if entry.favorite || star_response.hovered() {
+                                            visuals.warn_fg_color
+                                        } else {
+                                            visuals.weak_text_color()
+                                        };
+                                        ui.painter().text(
+                                            star_rect.center(),
+                                            egui::Align2::CENTER_CENTER,
+                                            if entry.favorite { "★" } else { "☆" },
+                                            egui::FontId::proportional(21.0),
+                                            star_color,
+                                        );
+                                        if star_response.hovered() {
+                                            egui::show_tooltip_text(
+                                                context,
+                                                ui.layer_id(),
+                                                ui.id().with(("favorite-tooltip", entry.id)),
+                                                if entry.favorite { "Remove bookmark" } else { "Bookmark" },
+                                            );
+                                        }
+                                        if star_response.clicked() {
+                                            if let Some(store) = self.library.as_ref() {
+                                                match store.update_favorite(entry.id, !entry.favorite) {
+                                                    Ok(true) => {
+                                                        if let Some(item) = self.library_entries.iter_mut().find(|item| item.id == entry.id) {
+                                                            item.favorite = !item.favorite;
+                                                        }
+                                                        if let Some(item) = self.selected_entry.as_mut().filter(|item| item.id == entry.id) {
+                                                            item.favorite = !item.favorite;
+                                                        }
+                                                    }
+                                                    Ok(false) => self.status = "Library item no longer exists.".to_owned(),
+                                                    Err(error) => self.status = format!("Could not update bookmark: {error}"),
+                                                }
+                                            }
+                                        }
+                                        ui.painter().text(
+                                            egui::pos2(tile_rect.left() + 6.0, image_rect.bottom() + 13.0),
+                                            egui::Align2::LEFT_CENTER,
+                                            truncate_name(&entry.original_name, 21),
+                                            egui::FontId::proportional(13.0),
+                                            visuals.text_color(),
+                                        );
+                                        ui.painter().text(
+                                            egui::pos2(tile_rect.left() + 6.0, image_rect.bottom() + 29.0),
+                                            egui::Align2::LEFT_CENTER,
+                                            format!("{} × {} · {}", entry.width, entry.height, entry.format),
+                                            egui::FontId::proportional(10.0),
+                                            visuals.weak_text_color(),
+                                        );
+                                        if selected {
+                                            ui.painter().rect_stroke(
+                                                tile_rect,
+                                                6.0,
+                                                egui::Stroke::new(2.0_f32, visuals.selection.stroke.color),
+                                                egui::StrokeKind::Outside,
+                                            );
+                                        }
+                                        if tile_response.clicked() && !star_response.clicked() {
+                                            self.select_library_entry(entry, context);
+                                            self.active_page = AppPage::Wallpaper;
+                                        }
+                                        if (index + 1) % columns == 0 {
+                                            ui.end_row();
+                                        }
+                                    }
+                                });
+                        });
+                    }
                 });
             }
-        });
+            AppPage::Wallpaper => {
+                egui::SidePanel::left("wallpaper_controls")
+                    .resizable(false)
+                    .default_width(290.0)
+                    .show(context, |ui| {
+                        egui::ScrollArea::vertical().show(ui, |ui| {
+                            ui.heading("Wallpaper");
+                            if ui.button("Choose image from computer…").clicked() {
+                                self.choose_image(context);
+                            }
+                            if ui.button("Browse library…").clicked() {
+                                self.active_page = AppPage::Library;
+                            }
+                            if self.selected_entry.is_some() {
+                                if ui.button("Save placement").clicked() {
+                                    self.save_selected_settings();
+                                }
+                                if ui.button("Remove from library…").clicked() {
+                                    self.confirm_remove = true;
+                                }
+                            }
+                            ui.add_space(10.0);
+                            ui.separator();
+                            ui.heading("Placement");
+                            egui::ComboBox::from_label("Scaling mode")
+                                .selected_text(match self.placement {
+                                    WallpaperPlacement::Fill => "Fill / crop",
+                                    WallpaperPlacement::Fit => "Fit",
+                                    WallpaperPlacement::Stretch => "Stretch",
+                                    WallpaperPlacement::Center => "Center",
+                                })
+                                .show_ui(ui, |ui| {
+                                    ui.selectable_value(&mut self.placement, WallpaperPlacement::Fill, "Fill / crop");
+                                    ui.selectable_value(&mut self.placement, WallpaperPlacement::Fit, "Fit");
+                                    ui.selectable_value(&mut self.placement, WallpaperPlacement::Stretch, "Stretch");
+                                    ui.selectable_value(&mut self.placement, WallpaperPlacement::Center, "Center");
+                                });
+                            if self.placement == WallpaperPlacement::Fill {
+                                ui.label("Crop position");
+                                ui.label("Horizontal · X");
+                                ui.add(egui::Slider::new(&mut self.focal_x, 0.0..=1.0).show_value(true));
+                                ui.label("Vertical · Y");
+                                ui.add(egui::Slider::new(&mut self.focal_y, 0.0..=1.0).show_value(true));
+                                ui.label("Drag anywhere on the preview to adjust both axes.");
+                            }
+                            ui.add_space(10.0);
+                            ui.separator();
+                            ui.heading("Image details");
+                            if let Some(entry) = &self.selected_entry {
+                                ui.label(&entry.original_name);
+                                ui.label(format!("{} × {} px", entry.width, entry.height));
+                                ui.label(format!("{} · {}", entry.format, format_bytes(entry.file_size_bytes)));
+                                if self.missing_image_ids.contains(&entry.id.to_string()) {
+                                    ui.colored_label(ui.visuals().error_fg_color, "Managed image is missing.");
+                                }
+                            } else if let Some(info) = &self.image_info {
+                                ui.label(info.path.file_name().and_then(|name| name.to_str()).unwrap_or("Unknown"));
+                                ui.label(format!("{} × {} px", info.width, info.height));
+                                ui.label(format!("{} · {}", info.format, format_bytes(info.file_size_bytes)));
+                            } else {
+                                ui.label("No image selected.");
+                            }
+                            ui.add_space(12.0);
+                            let can_apply = self.selected_path.is_some();
+                            if ui.add_enabled(
+                                can_apply,
+                                egui::Button::new("Apply wallpaper").min_size(egui::vec2(ui.available_width(), 38.0)),
+                            ).clicked() {
+                                self.apply_wallpaper();
+                            }
+                        });
+                    });
+                egui::CentralPanel::default().show(context, |ui| {
+                    if let Some(texture) = self.preview.clone() {
+                        self.draw_preview(ui, &texture);
+                    } else {
+                        ui.centered_and_justified(|ui| {
+                            ui.vertical_centered(|ui| {
+                                ui.heading("Your wallpaper preview");
+                                ui.label("Choose an image or select one from your library.");
+                            });
+                        });
+                    }
+                });
+            }
+            AppPage::Settings => {
+                egui::CentralPanel::default().show(context, |ui| {
+                    ui.heading("Settings");
+                    ui.add_space(12.0);
+                    ui.label("Appearance");
+                    egui::ComboBox::from_label("Theme")
+                        .selected_text(match self.theme_preference.as_str() {
+                            "light" => "Light",
+                            "dark" => "Dark",
+                            _ => "System",
+                        })
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(&mut self.theme_preference, "system".to_owned(), "System");
+                            ui.selectable_value(&mut self.theme_preference, "light".to_owned(), "Light");
+                            ui.selectable_value(&mut self.theme_preference, "dark".to_owned(), "Dark");
+                        });
+                    ui.label("System follows the Windows appearance preference.");
+                });
+            }
+        }
+
         if self.confirm_remove {
             egui::Window::new("Remove wallpaper from library?")
                 .collapsible(false)
                 .resizable(false)
                 .show(context, |ui| {
-                    ui.label(
-                        "Wust will delete its managed image and thumbnail. The original imported file will remain untouched.",
-                    );
+                    ui.label("Wust removes only its managed image and thumbnail. The original imported file remains untouched.");
                     ui.horizontal(|ui| {
                         if ui.button("Remove managed copy").clicked() {
                             self.remove_selected();
