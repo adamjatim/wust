@@ -19,7 +19,6 @@ pub enum WallpaperError {
 /// Converts an image to a persistent BMP cache and applies it as the Windows wallpaper.
 #[cfg(windows)]
 pub fn apply_static_wallpaper(source: &Path) -> Result<PathBuf, WallpaperError> {
-    use std::ffi::OsStr;
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         SystemParametersInfoW, SPI_SETDESKWALLPAPER, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE,
@@ -33,12 +32,12 @@ pub fn apply_static_wallpaper(source: &Path) -> Result<PathBuf, WallpaperError> 
     let cached_path = cache_dir.join("wallpaper.bmp");
     image::open(source)?.save_with_format(&cached_path, image::ImageFormat::Bmp)?;
 
-    let wide_path: Vec<u16> = OsStr::new(&cached_path).encode_wide().chain(Some(0)).collect();
+    let wide_path: Vec<u16> = cached_path.as_os_str().encode_wide().chain(Some(0)).collect();
     let result = unsafe {
         SystemParametersInfoW(
             SPI_SETDESKWALLPAPER,
             0,
-            wide_path.as_ptr(),
+            wide_path.as_ptr().cast_mut().cast(),
             SPIF_UPDATEINIFILE | SPIF_SENDCHANGE,
         )
     };
