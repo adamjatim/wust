@@ -217,7 +217,12 @@ impl WustApp {
         let worker_path = path.clone();
         let (sender, receiver) = mpsc::channel();
         std::thread::spawn(move || {
-            let result = load_image(&worker_path).map_err(|error| error.to_string());
+            let result = load_image(&worker_path)
+                .map(|mut loaded| {
+                    loaded.image = loaded.image.thumbnail(2560, 2560);
+                    loaded
+                })
+                .map_err(|error| error.to_string());
             let _ = sender.send(result);
         });
         self.pending_image = Some(PendingImageLoad {
@@ -239,7 +244,7 @@ impl WustApp {
         } = pending;
         match receiver.try_recv() {
             Ok(Ok(loaded)) => {
-                let preview_image = loaded.image.thumbnail(2560, 2560).to_rgba8();
+                let preview_image = loaded.image.to_rgba8();
                 let size = [
                     preview_image.width() as usize,
                     preview_image.height() as usize,
