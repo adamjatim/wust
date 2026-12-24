@@ -318,8 +318,12 @@ impl LibraryStore {
         relative: &Path,
     ) -> Result<PathBuf, StorageError> {
         let candidate = self.resolve_managed_path(directory, relative)?;
-        if !candidate.exists() {
-            return Ok(candidate);
+        match fs::symlink_metadata(&candidate) {
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                return Ok(candidate);
+            }
+            Err(error) => return Err(StorageError::Io(error)),
         }
         let base = match directory {
             "library" => self.library_dir(),
@@ -388,6 +392,22 @@ mod tests {
                 .entries,
             vec![entry]
         );
+    }
+
+    #[test]
+    fn old_manifest_without_placement_fields_loads_with_defaults() {
+        let temp = tempdir().unwrap();
+        let store = LibraryStore::open(temp.path()).unwrap();
+        let id = Uuid::new_v4();
+        let manifest = format!(
+            r#"{{"schema_version":1,"entries":[{{"id":"{id}","original_name":"old.png","image_path":"old.png","thumbnail_path":"old.jpg","format":"Png","width":1,"height":1,"file_size_bytes":1,"content_hash":"{}","imported_at":"2026-12-24T00:00:00Z"}}]}}"#,
+            "a".repeat(64)
+        );
+        fs::write(store.manifest_path(), manifest).unwrap();
+
+        let loaded = store.load_manifest().unwrap();
+        assert_eq!(loaded.entries[0].placement, WallpaperPlacement::default());
+        assert_eq!(loaded.entries[0].focal_point, FocalPoint::default());
     }
 
     #[test]
