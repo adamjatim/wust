@@ -58,13 +58,12 @@ Use the per-user local application data directory:
 ├── thumbnails/
 │   └── <managed-id>.jpg
 ├── manifest.json
-├── manifest.json.tmp
 └── wallpaper.bmp
 ```
 
 - `library/` contains copies owned and managed by Wust.
 - `thumbnails/` contains generated JPEG previews, not replacements for source images.
-- `manifest.json` is the authoritative index.
+- `manifest.json` is the authoritative index. Manifest writes use a uniquely named temporary sibling file, which is removed after replacement.
 - `wallpaper.bmp` remains the existing Windows platform cache and is not part of the library.
 - Managed filenames use generated UUIDs; never use an imported filename as a storage path.
 - Preserve the original filename for display and metadata.
