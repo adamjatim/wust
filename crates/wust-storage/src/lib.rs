@@ -294,7 +294,7 @@ impl LibraryStore {
             return Ok(false);
         };
         entry.placement = placement;
-        entry.focal_point = FocalPoint::new(focal_point.x, focal_point.y);
+        entry.focal_point = FocalPoint::new(focal_point.x, focal_point.y).with_zoom(focal_point.zoom);
         self.save_manifest(&manifest)?;
         Ok(true)
     }
@@ -605,7 +605,7 @@ mod tests {
             panic!("expected import")
         };
 
-        let focal = FocalPoint::new(0.25, 0.8);
+        let focal = FocalPoint::new(0.25, 0.8).with_zoom(2.25);
         assert!(store
             .update_placement(entry.id, WallpaperPlacement::Fit, focal)
             .unwrap());
