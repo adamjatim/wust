@@ -13,7 +13,7 @@ Wust is in active pre-release development. The current focus is the static wallp
 - Browse/search library entries, inspect metadata, bookmark favorites, rescan missing files, and remove Wust-managed copies.
 - Persist library metadata and placement in an atomic, versioned JSON manifest.
 - Use System, Light, or Dark theme.
-- Keep expensive preview decoding, thumbnail decoding, and wallpaper Apply work off the UI thread. Gallery thumbnail decoding is limited to two workers and bounded to 240 x 140 pixels.
+- Keep expensive preview decoding, thumbnail decoding, and wallpaper Apply work off the UI thread. Gallery thumbnail decoding is lazy (visible tiles only), limited to two workers, bounded to 240 x 140 pixels, and retained in a 256-entry texture cache.
 
 Import currently remains synchronous and is a known profiling target.
 
