@@ -1,5 +1,16 @@
 # Wust thumbnail benchmark log
 
-No benchmark result has been recorded in this repository yet.
+## Historical CI measurement — 2026-12-24
+
+- Environment: GitHub Actions Windows runner; exact CPU/RAM were not captured in this run.
+- Build profile: Cargo test (unoptimized + debuginfo).
+- Scenario: 32 synthetic 1600 x 900 JPEGs (oversized stress case from the first benchmark revision).
+- Compressed input bytes: 4434777.
+- Output pixels after 240 x 140 bounding-box downscale: 1036800.
+- Decode/downscale elapsed time: 11761 ms.
+- Test duration including fixture creation: 25.71 s.
+
+This is a historical stress measurement, not a production performance target. Hardware metadata was not captured, so do not compare it directly with a local machine or the newer split gallery/oversized scenarios.
+
 Run powershell -ExecutionPolicy Bypass -File scripts/benchmark-thumbnails.ps1 on a Windows development machine.
 The script appends timestamped results to this file. Keep historical entries; do not replace old measurements.
