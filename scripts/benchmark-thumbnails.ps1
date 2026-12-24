@@ -20,13 +20,50 @@ Write-LogLine "host=$env:COMPUTERNAME os=$([System.Environment]::OSVersion.Versi
 Write-LogLine "cpu=$cpu ram_gb=$ramGb build_profile=test"
 Write-LogLine "rustc=$(& rustc --version)"
 
-$benchmarkOutput = & cargo test -p wust-app thumbnail_decode_benchmark -- --ignored --nocapture 2>&1
-$benchmarkExitCode = $LASTEXITCODE
-foreach ($line in $benchmarkOutput) {
-    Write-LogLine $line.ToString()
+$tempPrefix = Join-Path ([System.IO.Path]::GetTempPath()) ("wust-benchmark-" + [guid]::NewGuid().ToString("N"))
+$stdoutPath = "$tempPrefix.stdout"
+$stderrPath = "$tempPrefix.stderr"
+$cargoPath = (Get-Command cargo -ErrorAction Stop).Source
+
+try {
+    # Start-Process keeps native stderr separate from PowerShell's error stream.
+    # This prevents normal Cargo progress output from becoming NativeCommandError
+    # when ErrorActionPreference is set to Stop.
+    $process = Start-Process -FilePath $cargoPath -ArgumentList @(
+        "test",
+        "-p",
+        "wust-app",
+        "thumbnail_decode_benchmark",
+        "--",
+        "--ignored",
+        "--nocapture"
+    ) -WorkingDirectory $repoRoot -NoNewWindow -Wait -PassThru -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
+
+    if (Test-Path -LiteralPath $stdoutPath) {
+        $stdout = [System.IO.File]::ReadAllText($stdoutPath, [System.Text.Encoding]::UTF8)
+        foreach ($line in ($stdout -split '\r?\n')) {
+            if ($line.Length -gt 0) {
+                Write-LogLine $line
+            }
+        }
+    }
+
+    if (Test-Path -LiteralPath $stderrPath) {
+        $stderr = [System.IO.File]::ReadAllText($stderrPath, [System.Text.Encoding]::UTF8)
+        foreach ($line in ($stderr -split '\r?\n')) {
+            if ($line.Length -gt 0) {
+                Write-LogLine "[stderr] $line"
+            }
+        }
+    }
+
+    if ($process.ExitCode -ne 0) {
+        throw "Thumbnail benchmark failed with exit code $($process.ExitCode)"
+    }
 }
-if ($benchmarkExitCode -ne 0) {
-    throw "Thumbnail benchmark failed with exit code $benchmarkExitCode"
+finally {
+    Remove-Item -LiteralPath $stdoutPath, $stderrPath -Force -ErrorAction SilentlyContinue
 }
+
 Write-LogLine "benchmark_finished=$((Get-Date).ToString('o'))"
 Write-Host "Log saved to $logPath"
