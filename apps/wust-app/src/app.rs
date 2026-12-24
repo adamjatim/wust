@@ -15,6 +15,8 @@ pub struct WustApp {
     status: String,
     library: Option<LibraryStore>,
     library_entries: Vec<LibraryEntry>,
+    selected_entry: Option<LibraryEntry>,
+    confirm_remove: bool,
 }
 
 impl WustApp {
@@ -101,6 +103,7 @@ impl WustApp {
                     egui::TextureOptions::LINEAR,
                 ));
                 self.selected_path = Some(path);
+                self.selected_entry = Some(entry.clone());
                 self.image_info = Some(loaded.info);
                 self.status = format!("Selected from library · {}", entry.original_name);
             }
@@ -128,6 +131,7 @@ impl WustApp {
                     egui::TextureOptions::LINEAR,
                 ));
                 self.selected_path = Some(path);
+                self.selected_entry = None;
                 self.status = format!(
                     "Image ready · {} × {} · {}",
                     loaded.info.width, loaded.info.height, loaded.info.format
@@ -144,6 +148,31 @@ impl WustApp {
                 };
             }
         }
+    }
+
+    fn remove_selected(&mut self) {
+        let Some(entry) = self.selected_entry.clone() else {
+            self.confirm_remove = false;
+            return;
+        };
+        let Some(store) = self.library.as_ref() else {
+            self.status = "Wallpaper library is unavailable.".to_owned();
+            self.confirm_remove = false;
+            return;
+        };
+        match store.remove(entry.id) {
+            Ok(true) => {
+                self.selected_entry = None;
+                self.selected_path = None;
+                self.image_info = None;
+                self.preview = None;
+                self.status = format!("Removed {} from Wust library. Original file was not touched.", entry.original_name);
+                self.refresh_library();
+            }
+            Ok(false) => self.status = "The selected item no longer exists in the library.".to_owned(),
+            Err(error) => self.status = format!("Could not remove library item: {error}"),
+        }
+        self.confirm_remove = false;
     }
 
     fn apply_wallpaper(&mut self) {
@@ -294,6 +323,11 @@ impl eframe::App for WustApp {
                             }
                         });
                     }
+                    if self.selected_entry.is_some()
+                        && ui.button("Remove selected from library…").clicked()
+                    {
+                        self.confirm_remove = true;
+                    }
 
                     let can_apply = self.selected_path.is_some();
                     if ui
@@ -384,6 +418,22 @@ impl eframe::App for WustApp {
                 });
             }
         });
+        if self.confirm_remove {
+            egui::Window::new("Remove wallpaper from library?")
+                .collapsible(false)
+                .resizable(false)
+                .show(context, |ui| {
+                    ui.label("Wust will delete its managed image and thumbnail. The original imported file will remain untouched.");
+                    ui.horizontal(|ui| {
+                        if ui.button("Remove managed copy").clicked() {
+                            self.remove_selected();
+                        }
+                        if ui.button("Cancel").clicked() {
+                            self.confirm_remove = false;
+                        }
+                    });
+                });
+        }
     }
 }
 
