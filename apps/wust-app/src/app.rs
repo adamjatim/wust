@@ -531,7 +531,7 @@ impl eframe::App for WustApp {
                     });
                 } else {
                     let columns = ((ui.available_width() / 150.0).floor() as usize).max(1);
-                    egui::ScrollArea::horizontal()
+                    egui::ScrollArea::vertical()
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
                             egui::Grid::new("library_thumbnail_grid")
