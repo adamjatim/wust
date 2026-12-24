@@ -67,7 +67,7 @@ impl WustApp {
             Ok(manifest) => {
                 self.library_entries = manifest.entries;
                 self.thumbnail_cache.clear();
-            },
+            }
             Err(error) => self.status = format!("Could not read wallpaper library: {error}"),
         }
     }
@@ -93,8 +93,7 @@ impl WustApp {
                 .map(|image| {
                     let rgba = image.to_rgba8();
                     let size = [rgba.width() as usize, rgba.height() as usize];
-                    let color_image =
-                        egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
+                    let color_image = egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
                     context.load_texture(
                         format!("library-thumbnail-{}", entry.id),
                         color_image,
@@ -411,14 +410,19 @@ impl eframe::App for WustApp {
             .exact_height(190.0)
             .show(context, |ui| {
                 ui.horizontal(|ui| {
-                    ui.heading(format!("Wallpaper library · {}", self.library_entries.len()));
+                    ui.heading(format!(
+                        "Wallpaper library · {}",
+                        self.library_entries.len()
+                    ));
                     ui.label("Select a thumbnail to preview it.");
                 });
                 ui.add_space(4.0);
 
                 if self.library_entries.is_empty() {
                     ui.centered_and_justified(|ui| {
-                        ui.label("Your library is empty. Use “Import to library…” to add wallpapers.");
+                        ui.label(
+                            "Your library is empty. Use “Import to library…” to add wallpapers.",
+                        );
                     });
                 } else {
                     let entries = self.library_entries.clone();
@@ -443,8 +447,11 @@ impl eframe::App for WustApp {
                                                 .and_then(Option::as_ref)
                                             {
                                                 Some(texture) => ui.add(
-                                                    egui::Image::new((texture.id(), thumbnail_size))
-                                                        .sense(egui::Sense::click()),
+                                                    egui::Image::new((
+                                                        texture.id(),
+                                                        thumbnail_size,
+                                                    ))
+                                                    .sense(egui::Sense::click()),
                                                 ),
                                                 None => {
                                                     let (rect, response) = ui.allocate_exact_size(
