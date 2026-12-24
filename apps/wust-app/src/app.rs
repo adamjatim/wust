@@ -211,7 +211,7 @@ impl WustApp {
             egui::vec2(available.x, available.x / target_aspect)
         };
         let (allocated, response) =
-            ui.allocate_exact_size(available, egui::Sense::hover());
+            ui.allocate_exact_size(available, egui::Sense::click_and_drag());
         let viewport = egui::Rect::from_center_size(allocated.center(), preview_size);
         let image_size = texture.size_vec2().max(egui::vec2(1.0, 1.0));
         let image_aspect = image_size.x / image_size.y;
