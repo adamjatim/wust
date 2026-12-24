@@ -160,14 +160,13 @@ impl WustApp {
         }
     }
 
-        fn load_missing_thumbnails(&mut self, context: &egui::Context) {
+    fn load_missing_thumbnails(&mut self, context: &egui::Context) {
         let mut waiting = VecDeque::new();
         while let Some(pending) = self.pending_thumbnails.pop_front() {
             match pending.receiver.try_recv() {
                 Ok(Ok(rgba)) => {
                     let size = [rgba.width() as usize, rgba.height() as usize];
-                    let color_image =
-                        egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
+                    let color_image = egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
                     let texture = context.load_texture(
                         format!("library-thumbnail-{}", pending.thumbnail_path.display()),
                         color_image,
@@ -190,9 +189,10 @@ impl WustApp {
                 .iter()
                 .find(|entry| {
                     !self.thumbnail_cache.contains_key(&entry.thumbnail_path)
-                        && !self.pending_thumbnails.iter().any(|pending| {
-                            pending.thumbnail_path == entry.thumbnail_path
-                        })
+                        && !self
+                            .pending_thumbnails
+                            .iter()
+                            .any(|pending| pending.thumbnail_path == entry.thumbnail_path)
                 })
                 .cloned()
             else {
@@ -219,9 +219,10 @@ impl WustApp {
 
         let has_more = self.library_entries.iter().any(|entry| {
             !self.thumbnail_cache.contains_key(&entry.thumbnail_path)
-                && !self.pending_thumbnails.iter().any(|pending| {
-                    pending.thumbnail_path == entry.thumbnail_path
-                })
+                && !self
+                    .pending_thumbnails
+                    .iter()
+                    .any(|pending| pending.thumbnail_path == entry.thumbnail_path)
         });
         if has_more || !self.pending_thumbnails.is_empty() {
             context.request_repaint_after(std::time::Duration::from_millis(16));
@@ -966,7 +967,11 @@ impl eframe::App for WustApp {
                                         .show_value(true),
                                 );
                                 ui.label("Crop zoom");
-                                ui.add(egui::Slider::new(&mut self.crop_zoom, 1.0..=4.0).text("Zoom").show_value(true));
+                                ui.add(
+                                    egui::Slider::new(&mut self.crop_zoom, 1.0..=4.0)
+                                        .text("Zoom")
+                                        .show_value(true),
+                                );
                                 ui.label("Drag the crop frame to reposition it on both axes.");
                             }
                             ui.add_space(10.0);
