@@ -1,132 +1,204 @@
-# v0.3.0 design draft — Wallpaper Management
+# v0.3.0 design — Local Wallpaper Library
 
 **Milestone:** v0.3.0  
-**Status:** proposal for discussion; not an implementation contract.
+**Status:** implementation baseline  
+**Target branch:** `dev`
 
-## 1. Goal
+## 1. Goal and scope
 
-Introduce a local wallpaper library so users can import images into Wust, browse the collection, inspect image details, and apply an item without repeatedly locating the original file.
+Introduce a dependable local wallpaper library. Users can import supported images, browse the collection, inspect metadata, apply an item as the Windows desktop wallpaper, and remove an item managed by Wust.
 
-The v0.3 milestone should build on the existing static-wallpaper workflow. Animated playback remains out of scope and belongs to the later research milestone.
+The milestone is deliberately limited to a safe local import/apply/remove lifecycle. It does not attempt to become a full image organizer.
 
-## 2. Proposed user experience
+### In scope
 
-### Library view
+- Import one or multiple PNG, JPEG, WebP, and BMP files.
+- Copy imported files into Wust-managed storage; never move or alter originals.
+- Persist a library index across application restarts.
+- Generate and cache gallery thumbnails during import.
+- Browse a simple gallery and inspect basic metadata.
+- Apply a library item through the existing Windows platform integration.
+- Remove a managed library item with explicit confirmation.
+- Detect missing or damaged managed files and report recoverable errors.
 
-- Show imported wallpapers in a simple gallery.
-- Display a thumbnail, filename, dimensions, and format where available.
-- Provide an empty state with a clear Import action.
-- Allow selecting an item to inspect details and apply it.
+### Explicitly out of scope
 
-### Import flow
+- Animated wallpapers, cloud sync, accounts, remote discovery.
+- Automatic scanning or watching of arbitrary folders.
+- Editing, transcoding, or modifying source images.
+- Folders, tags, favorites, smart collections, and advanced search.
+- User-configurable library locations.
+- Importing directories recursively.
 
-1. User chooses one or more image files.
-2. Wust validates supported formats using wust-core.
-3. Wust copies accepted files into an application-managed library directory.
-4. Wust records metadata for each imported item.
-5. The gallery refreshes and shows the imported wallpaper.
+## 2. Product decisions
 
-The initial design should prefer **copy into the Wust library**, not moving or deleting the user's original file. This keeps source data safe and makes ownership semantics predictable.
+The following choices resolve the initial design questions and form the v0.3 implementation baseline.
 
-### Apply flow
+| Question | Decision | Reason |
+|---|---|---|
+| Multiple import | Yes; allow selecting multiple files in one operation | A library is much more useful when users can seed it in one pass. |
+| Duplicate detection | SHA-256 content hash | Detects identical content even when filenames or source paths differ. |
+| Metadata persistence | Versioned JSON manifest | The first library is small and single-user. JSON avoids introducing a database engine and keeps backup/recovery transparent. |
+| Thumbnail generation | At import time | Gallery rendering stays predictable and does not repeatedly decode full-resolution images. |
+| Organization features | Defer folders, tags, favorites, and advanced search | Keep the first library iteration small and testable. |
+| Library location | Default per-user local application data directory | Avoid adding relocation and permission edge cases before the basic lifecycle is stable. |
 
-- Applying an item from the library uses its managed file path.
-- The Windows platform crate remains responsible for applying a static wallpaper.
-- The UI reports success or failure through the existing status mechanism.
-- The library entry remains available after applying it.
+If manifest size, concurrent access, or migration requirements grow materially, SQLite can be reconsidered in a later milestone. Do not add SQLite pre-emptively.
 
-### Remove flow
+## 3. Storage contract
 
-- Removing an item removes it from the Wust library and its index.
-- It must never delete the original source file that was imported.
-- The UI should clearly communicate that the managed library copy will be removed.
-- Confirmation is recommended before permanent deletion.
+Use the per-user local application data directory:
 
-## 3. Proposed storage layout
+```text
+%LOCALAPPDATA%/Wust/
+├── library/
+│   └── <managed-id>.<ext>
+├── thumbnails/
+│   └── <managed-id>.jpg
+├── manifest.json
+├── manifest.json.tmp
+└── wallpaper.bmp
+```
 
-A possible Windows layout:
+- `library/` contains copies owned and managed by Wust.
+- `thumbnails/` contains generated JPEG previews, not replacements for source images.
+- `manifest.json` is the authoritative index.
+- `wallpaper.bmp` remains the existing Windows platform cache and is not part of the library.
+- Managed filenames use generated UUIDs; never use an imported filename as a storage path.
+- Preserve the original filename for display and metadata.
+- Store relative managed paths in the manifest; resolve them under the Wust data directory.
+- Reject manifest paths that escape their expected managed subdirectories.
 
-    %LOCALAPPDATA%/Wust/
-    ├── library/
-    │   ├── <managed-id>.<ext>
-    │   └── ...
-    ├── thumbnails/
-    │   ├── <managed-id>.jpg
-    │   └── ...
-    └── wallpaper.bmp
+### Manifest schema
 
-The existing wallpaper.bmp cache remains a platform-application artifact. Library originals and thumbnails should be separate from this cache.
+The manifest must have an explicit schema version and a list of entries. Each entry stores:
 
-Use generated stable IDs for managed filenames rather than trusting imported filenames as unique paths. Preserve the original display filename as metadata.
-
-## 4. Metadata and persistence
-
-The library needs to persist at least:
-
-- Stable item ID.
+- Stable UUID.
 - Original display filename.
-- Managed file path or relative storage key.
-- Image format.
-- Width and height.
-- File size.
-- Import timestamp.
+- Relative managed image path.
+- Relative thumbnail path.
+- Detected image format.
+- Width and height in pixels.
+- File size in bytes.
+- SHA-256 content hash.
+- Import timestamp in UTC.
 
-A small SQLite database is a reasonable candidate for the metadata index, but this is a design option, not a decision already made. Before implementation, compare SQLite with a simpler manifest format against migration needs, corruption recovery, concurrency, and dependency cost.
+Use serde serialization. Unknown future schema versions must produce a clear unsupported-version error; do not silently overwrite them. Missing optional files should be surfaced as broken/missing entries rather than crashing the application.
 
-The image file itself should remain an ordinary file in the managed library; avoid storing full image blobs in the metadata database.
+### Atomic manifest writes
 
-## 5. Architecture direction
+Write the complete new manifest to a temporary file in the same directory, flush it, then replace the old manifest. Never truncate the only valid manifest before the replacement is ready. Keep the operation single-process for v0.3; cross-process locking is out of scope.
 
-Keep current crate boundaries unless implementation complexity justifies a new crate:
+## 4. Import lifecycle and failure handling
 
-- wust-app: gallery, import interaction, selection, confirmation, and status UI.
-- wust-core: image validation and reusable library-domain types/rules.
-- wust-platform-windows: Windows-specific wallpaper application only.
-- Optional future wust-storage crate: filesystem and metadata persistence if storage logic grows beyond a small, testable module.
+For each selected file:
 
-Do not make wust-core depend on egui or Windows APIs. Storage behavior should be testable without launching the desktop UI.
+1. Validate and decode using the existing `wust-core` image support.
+2. Calculate SHA-256 from the source bytes.
+3. Check the manifest for an existing content hash. If found, report it as a duplicate and do not create another entry.
+4. Generate a UUID and copy the source into a temporary managed file.
+5. Generate a bounded JPEG thumbnail into a temporary thumbnail file.
+6. Move the completed temporary files into their final managed paths.
+7. Add the metadata entry and atomically persist the manifest.
+8. Refresh the gallery.
 
-## 6. Suggested implementation slices
+The source file must never be renamed, modified, or deleted. A failed import must not leave a visible manifest entry. Clean up temporary or newly-created managed files when a later step fails. For multi-file imports, report per-file outcomes; one invalid file must not cancel successful independent imports.
 
-1. **Storage contract:** define library item metadata, managed directory, stable IDs, and import-copy semantics.
-2. **Persistence:** implement metadata create/list/remove and tests for missing files or stale records.
-3. **Import:** support one or multiple images, validation, duplicate handling, and safe copy behavior.
-4. **Gallery:** render imported entries and empty/loading/error states.
-5. **Apply from library:** connect selected entries to the existing platform API.
-6. **Remove:** remove only the managed copy and its metadata, with confirmation.
-7. **Documentation:** explain library location, backup implications, and recovery from a missing or moved managed file.
+Use a maximum thumbnail dimension of 480 pixels while preserving aspect ratio. Do not upscale small images. Thumbnail generation must not replace or recompress the managed original.
 
-## 7. Acceptance criteria proposal
+## 5. Apply and remove lifecycle
 
-- [ ] User can import supported PNG, JPEG, WebP, and BMP images.
-- [ ] Invalid files are rejected with a useful error and do not create broken library entries.
-- [ ] Importing never modifies or deletes the source file.
-- [ ] Imported entries persist after restarting Wust.
-- [ ] Gallery displays imported items and their basic metadata.
-- [ ] A library item can be applied as the Windows desktop wallpaper.
-- [ ] Removing an item deletes only the Wust-managed copy and its metadata.
+### Apply
+
+- Resolve the selected entry's managed image path.
+- Verify that the file still exists and can be read.
+- Pass the path to the existing Windows platform wallpaper function.
+- Keep the library entry after applying it.
+- Report platform errors through the existing UI status mechanism.
+
+### Remove
+
+- Show a confirmation that explicitly says Wust's managed copy will be deleted and the original imported file will remain untouched.
+- Delete only paths resolved and verified beneath Wust's managed `library/` and `thumbnails/` directories.
+- Never accept an arbitrary path from the manifest as a deletion target.
+- Persist the updated manifest and clean up the managed files with recoverable error handling.
+- If deletion or manifest persistence fails, retain enough state to report the problem; do not claim successful removal.
+- Removing an item must not change the currently applied desktop wallpaper.
+
+## 6. Architecture and crate responsibilities
+
+Keep the existing separation of concerns and add a storage crate because persistence, import transactions, and filesystem safety are now substantial independently testable responsibilities.
+
+- **wust-app:** gallery, file picker, selection, confirmation dialogs, and status presentation.
+- **wust-core:** image validation/decoding and reusable image metadata; no egui, storage manifest, or Windows API dependency.
+- **wust-storage (new):** managed library paths, manifest schema and persistence, duplicate detection, import/copy lifecycle, thumbnail generation, list and remove operations.
+- **wust-platform-windows:** Windows-specific wallpaper application only.
+
+Dependency direction:
+
+```text
+wust-app
+  ├── wust-core
+  ├── wust-storage ──> wust-core
+  └── wust-platform-windows
+```
+
+Do not make `wust-core` depend on `wust-storage`, egui, or Windows APIs. Storage tests must run without launching the desktop UI. Keep the new crate focused; do not introduce an abstraction-heavy repository/service framework.
+
+## 7. Suggested implementation sequence
+
+1. **Storage foundation:** add `wust-storage`, storage directory resolution, manifest types, schema versioning, and atomic writes.
+2. **Import engine:** safe copy, SHA-256 duplicate detection, thumbnail generation, rollback/cleanup, and multi-file outcomes.
+3. **Library queries:** list entries, detect missing files, and remove managed entries safely.
+4. **UI gallery:** empty state, import action, thumbnail grid, selection, metadata details, and per-file import feedback.
+5. **Apply integration:** apply selected managed file using the existing platform crate.
+6. **Removal UX:** confirmation and clear success/failure reporting.
+7. **Hardening:** regression tests, Windows manual testing, documentation, and release audit.
+
+Keep commits small and independently testable. Preserve `dev` as the integration branch; use short-lived feature branches only when they materially help isolate work.
+
+## 8. Acceptance criteria
+
+- [ ] Import one or multiple supported image files.
+- [ ] Invalid/corrupt/unsupported files produce useful per-file errors.
+- [ ] Import never modifies, moves, or deletes source files.
+- [ ] Identical content is detected by SHA-256, regardless of filename.
+- [ ] Imported files and manifest entries survive application restarts.
+- [ ] Manifest writes are atomic and schema-versioned.
+- [ ] Thumbnails are generated without modifying managed originals.
+- [ ] Gallery displays imported items and basic metadata.
 - [ ] Missing managed files are detected and reported without crashing.
-- [ ] Storage logic has automated tests that do not require the GUI.
-- [ ] Existing v0.2 static wallpaper behavior remains functional.
+- [ ] A library item can be applied as the Windows desktop wallpaper.
+- [ ] Removing an item deletes only Wust-managed files and its manifest entry.
+- [ ] Removal does not delete or modify the original source file.
+- [ ] Storage operations have automated tests independent of the GUI.
+- [ ] Existing v0.2 image preview and wallpaper application behavior remains functional.
 
-## 8. Open design questions
+## 9. Required test coverage
 
-Resolve these before implementation begins:
+At minimum, cover:
 
-1. Should v0.3 support importing multiple files in one operation?
-2. Should duplicate detection use file hashes, canonical paths, or only user-visible filename checks?
-3. Is SQLite justified for the first library iteration, or should the first version use a simpler manifest?
-4. Should thumbnails be generated at import time or lazily when the gallery needs them?
-5. Should the library support folders, tags, favorites, or search in v0.3, or should those wait for a later milestone?
-6. Should users be able to choose a custom library directory, or should v0.3 use the default application data directory only?
+- Manifest creation, load, schema-version rejection, and atomic replacement.
+- Empty library and listing multiple entries.
+- Successful import and persistence after reopening the store.
+- Invalid image and unreadable source handling.
+- Duplicate content under different filenames.
+- Thumbnail dimensions, aspect ratio, and no-upscale behavior.
+- Failure cleanup at each import stage.
+- Missing image and missing thumbnail behavior.
+- Remove success, remove failure, and path traversal attempts.
+- Source file remains byte-for-byte unchanged after import and remove.
 
-## 9. Explicit non-goals
+Use temporary directories in tests. Never write test data into the real user application-data directory.
 
-- Animated wallpaper playback.
-- Cloud synchronization or account-based libraries.
-- Automatic scanning of arbitrary user folders.
-- Editing or transforming source images.
-- Deleting or moving original imported files.
-- Advanced tagging, smart collections, and remote wallpaper discovery.
+## 10. Documentation requirements
 
-Keep v0.3 focused on a dependable local library and a safe import/apply/remove lifecycle.
+Update README and user documentation to explain:
+
+- Supported image formats.
+- Where Wust stores the managed library and manifest.
+- That importing copies files and leaves originals untouched.
+- That removing an entry deletes only Wust's managed copy.
+- How to back up and restore the library directory.
+- What happens when a managed file is manually moved or deleted.
+
