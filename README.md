@@ -1,29 +1,54 @@
 # Wust
 
-A lightweight desktop wallpaper application for Windows, built with Rust.
+A lightweight desktop wallpaper manager for Windows, built with Rust.
 
-Wust is in early development. The first milestone focuses on a reliable static-wallpaper foundation; animated wallpaper support is a later research milestone.
+Wust is in active pre-release development. The current focus is the static wallpaper and local-library foundation (v0.3 work in progress). Animated wallpaper is planned research, not an available feature.
 
-## Project status
+## Current capabilities
 
-Pre-release development. APIs and project structure may change.
+- Select, validate, preview, and apply static PNG, JPEG, WebP, and BMP wallpapers.
+- Fill, Fit, Stretch, and Center placement with a non-destructive crop viewport, focal position, and aspect-preserving crop zoom.
+- Apply wallpapers at the primary display resolution through the Windows wallpaper API.
+- Import multiple images into a local library, with SHA-256 duplicate detection.
+- Browse/search library entries, inspect metadata, bookmark favorites, rescan missing files, and remove Wust-managed copies.
+- Persist library metadata and placement in an atomic, versioned JSON manifest.
+- Use System, Light, or Dark theme.
+- Keep expensive preview decoding, thumbnail decoding, and wallpaper Apply work off the UI thread. Gallery thumbnail decoding is limited to two workers and bounded to 240 x 140 pixels.
 
-## Roadmap
+Import currently remains synchronous and is a known profiling target.
 
-- **v0.1.0 — Static Wallpaper Foundation:** workspace, basic desktop UI, image selection and validation, and Windows static wallpaper integration.
-- **v0.2.0 — UI Refinement:** improved layout, preview modes, and image metadata. See the [v0.2 testing guide](docs/testing.md) and [release-readiness audit](docs/release-readiness-v0.2.md).
-- **v0.3.0 — Wallpaper Management:** local library, multi-file import, duplicate detection, thumbnails, safe managed removal, and aspect-aware wallpaper placement. Implementation and verification are in progress; see the [v0.3 roadmap](docs/roadmap-v0.3.md).
-- **v0.4.0 — Animated Wallpaper Research:** WorkerW and libmpv proof of concept.
+## Project status and roadmap
 
-## Local wallpaper library
+- **v0.1 — Static wallpaper foundation:** implemented.
+- **v0.2 — UI refinement and metadata:** implemented; see [testing guide](docs/testing.md) and [release-readiness audit](docs/release-readiness-v0.2.md).
+- **v0.3 — Wallpaper management:** local library, import, duplicate detection, thumbnails, favorites, safe removal, and crop placement are implemented in the dev branch; validation and Windows acceptance work continue. See [v0.3 roadmap](docs/roadmap-v0.3.md).
+- **v0.4 — Multimedia research:** planned WorkerW/Progman desktop hosting and libmpv proof of concept. GIF, video, audio, pause/resume, seeking, and FPS controls are not implemented yet.
 
-The v0.3 library stores imported copies under `%LOCALAPPDATA%/Wust/` on Windows. Importing never moves or modifies the original file. Wust keeps a versioned JSON manifest, SHA-256 content hashes, and JPEG gallery thumbnails (maximum dimension 480 px). Removing a library item deletes only Wust-managed copies.
+## Data and safety
 
-Wallpaper placement supports Fill, Fit, Stretch, and Center. Fill supports a focal point that can be adjusted with the preview or sliders so portrait and off-ratio images retain the intended subject. Placement and focal-point choices are saved with each library item.
+On Windows, the managed library is stored under the user's LocalAppData Wust directory. Importing copies files into Wust storage and never moves, modifies, or deletes the original source. Removing an entry deletes only Wust-managed copies. The manifest stores metadata and relative paths; generated JPEG thumbnails have a maximum dimension of 480 px.
 
-## Development
+## Documentation
 
-See [docs/development.md](docs/development.md) for setup and contribution guidance.
+- [Agent handoff and project operating guide](AGENTS.md) — current capabilities, architecture, workflow, and next steps for coding agents.
+- [Architecture](docs/architecture.md)
+- [Development guide](docs/development.md)
+- [v0.3 roadmap](docs/roadmap-v0.3.md)
+- [Performance profiling and benchmark instructions](docs/performance/profiling.md)
+- [Thumbnail benchmark log](docs/performance/thumbnail-benchmark.log)
+- [Multimedia engine / libmpv proposal](docs/multimedia-engine.md)
+
+## Performance validation
+
+Run the repeatable thumbnail benchmark on Windows:
+
+    powershell -ExecutionPolicy Bypass -File scripts/benchmark-thumbnails.ps1
+
+For CPU and memory samples, start Wust with a representative library loaded and run:
+
+    powershell -ExecutionPolicy Bypass -File scripts/profile-windows.ps1 -DurationSeconds 120
+
+No numeric performance budget is accepted until representative measurements are recorded. See [profiling documentation](docs/performance/profiling.md).
 
 ## License
 
