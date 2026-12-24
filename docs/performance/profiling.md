@@ -6,6 +6,8 @@
 - Preview texture dimensions are capped at 1280 px on the longest edge.
 - Library thumbnail decoding/downscaling runs in background workers with a maximum of two concurrent decoders.
 - UI textures are created from bounded 240 x 140 thumbnail images.
+- Only visible gallery tiles are queued for decode.
+- The texture cache is capped at 256 entries; older entries are evicted and can be reloaded when they become visible again.
 - Apply rendering and Windows wallpaper update run in a background worker.
 - Import is still synchronous and is a known profiling target.
 
