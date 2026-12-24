@@ -181,11 +181,11 @@ Keep commits small and independently testable. Preserve `dev` as the integration
 - [x] Imported files and manifest entries survive application restarts.
 - [x] Manifest writes are atomic and schema-versioned.
 - [x] Thumbnails are generated without modifying managed originals.
-- [ ] Gallery displays imported items and basic metadata.
+- [x] Gallery list displays imported items and basic metadata.
 - [ ] Missing managed files are detected and reported without crashing.
 - [x] A library item can be selected and applied with placement options.
 - [x] Removing an item deletes only Wust-managed files and its manifest entry.
-- [ ] Removal does not delete or modify the original source file.
+- [x] Removal does not delete or modify the original source file.
 - [x] Storage operations have automated tests independent of the GUI.
 - [ ] Existing v0.2 image preview and wallpaper application behavior remains functional.
 
