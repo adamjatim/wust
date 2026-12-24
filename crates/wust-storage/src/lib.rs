@@ -50,9 +50,13 @@ pub enum StorageError {
     Io(#[from] std::io::Error),
     #[error("Could not read or write the library manifest: {0}")]
     Serialization(#[from] serde_json::Error),
-    #[error("Unsupported library manifest schema version {found}; this version supports {supported}.")]
+    #[error(
+        "Unsupported library manifest schema version {found}; this version supports {supported}."
+    )]
     UnsupportedSchema { found: u32, supported: u32 },
-    #[error("The managed path must be a non-empty relative path without parent or root components.")]
+    #[error(
+        "The managed path must be a non-empty relative path without parent or root components."
+    )]
     InvalidManagedPath,
     #[error("Image import failed: {0}")]
     Image(#[from] wust_core::ImageValidationError),
@@ -123,7 +127,9 @@ impl LibraryStore {
         let mut temporary = NamedTempFile::new_in(&self.root)?;
         temporary.write_all(&serialized)?;
         temporary.as_file().sync_all()?;
-        temporary.persist(self.manifest_path()).map_err(|error| error.error)?;
+        temporary
+            .persist(self.manifest_path())
+            .map_err(|error| error.error)?;
         Ok(())
     }
 
@@ -208,7 +214,9 @@ impl LibraryStore {
         drop(thumbnail_writer);
         thumbnail_temp.as_file().sync_all()?;
 
-        image_temp.persist(&image_path).map_err(|error| error.error)?;
+        image_temp
+            .persist(&image_path)
+            .map_err(|error| error.error)?;
         if let Err(error) = thumbnail_temp.persist(&thumbnail_path) {
             let _ = fs::remove_file(&image_path);
             return Err(StorageError::Io(error.error));
@@ -356,7 +364,11 @@ mod tests {
     fn rejects_unknown_manifest_schema() {
         let temp = tempdir().unwrap();
         let store = LibraryStore::open(temp.path()).unwrap();
-        fs::write(store.manifest_path(), r#"{"schema_version":99,"entries":[]}"#).unwrap();
+        fs::write(
+            store.manifest_path(),
+            r#"{"schema_version":99,"entries":[]}"#,
+        )
+        .unwrap();
         assert!(matches!(
             LibraryStore::open(temp.path()),
             Err(StorageError::UnsupportedSchema { found: 99, .. })
