@@ -10,6 +10,8 @@ struct PendingApply {
     receiver: Receiver<Result<PathBuf, String>>,
 }
 
+const MAX_CACHED_THUMBNAILS: usize = 256;
+
 struct PendingThumbnailLoad {
     receiver: Receiver<Result<image::RgbaImage, String>>,
     thumbnail_path: PathBuf,
@@ -36,6 +38,9 @@ pub struct WustApp {
     library_entries: Vec<LibraryEntry>,
     thumbnail_cache: HashMap<PathBuf, Option<egui::TextureHandle>>,
     pending_thumbnails: VecDeque<PendingThumbnailLoad>,
+    thumbnail_requests: VecDeque<LibraryEntry>,
+    requested_thumbnails: HashSet<PathBuf>,
+    thumbnail_order: VecDeque<PathBuf>,
     selected_entry: Option<LibraryEntry>,
     confirm_remove: bool,
     missing_image_ids: HashSet<String>,
@@ -71,6 +76,9 @@ impl Default for WustApp {
             library_entries: Vec::new(),
             thumbnail_cache: HashMap::new(),
             pending_thumbnails: VecDeque::new(),
+            thumbnail_requests: VecDeque::new(),
+            requested_thumbnails: HashSet::new(),
+            thumbnail_order: VecDeque::new(),
             selected_entry: None,
             confirm_remove: false,
             missing_image_ids: HashSet::new(),
@@ -153,13 +161,20 @@ impl WustApp {
             Ok(manifest) => {
                 self.library_entries = manifest.entries;
                 self.thumbnail_cache.clear();
+                self.thumbnail_order.clear();
+                self.thumbnail_requests.clear();
+                self.requested_thumbnails = self
+                    .pending_thumbnails
+                    .iter()
+                    .map(|pending| pending.thumbnail_path.clone())
+                    .collect();
                 self.refresh_integrity_status();
             }
             Err(error) => self.status = format!("Could not read wallpaper library: {error}"),
         }
     }
 
-    fn load_missing_thumbnails(&mut self, context: &egui::Context) {
+        fn load_missing_thumbnails(&mut self, context: &egui::Context) {
         let mut waiting = VecDeque::new();
         while let Some(pending) = self.pending_thumbnails.pop_front() {
             match pending.receiver.try_recv() {
@@ -172,29 +187,31 @@ impl WustApp {
                         egui::TextureOptions::LINEAR,
                     );
                     self.thumbnail_cache
-                        .insert(pending.thumbnail_path, Some(texture));
+                        .insert(pending.thumbnail_path.clone(), Some(texture));
+                    self.thumbnail_order
+                        .push_back(pending.thumbnail_path.clone());
                 }
                 Ok(Err(_)) | Err(TryRecvError::Disconnected) => {
-                    self.thumbnail_cache.insert(pending.thumbnail_path, None);
+                    self.thumbnail_cache
+                        .insert(pending.thumbnail_path.clone(), None);
+                    self.thumbnail_order
+                        .push_back(pending.thumbnail_path.clone());
                 }
                 Err(TryRecvError::Empty) => waiting.push_back(pending),
             }
         }
         self.pending_thumbnails = waiting;
 
+        while self.thumbnail_cache.len() > MAX_CACHED_THUMBNAILS {
+            let Some(evicted_path) = self.thumbnail_order.pop_front() else {
+                break;
+            };
+            self.thumbnail_cache.remove(&evicted_path);
+            self.requested_thumbnails.remove(&evicted_path);
+        }
+
         while self.pending_thumbnails.len() < 2 {
-            let Some(entry) = self
-                .library_entries
-                .iter()
-                .find(|entry| {
-                    !self.thumbnail_cache.contains_key(&entry.thumbnail_path)
-                        && !self
-                            .pending_thumbnails
-                            .iter()
-                            .any(|pending| pending.thumbnail_path == entry.thumbnail_path)
-                })
-                .cloned()
-            else {
+            let Some(entry) = self.thumbnail_requests.pop_front() else {
                 break;
             };
             let Some(store) = self.library.clone() else {
@@ -216,14 +233,7 @@ impl WustApp {
             });
         }
 
-        let has_more = self.library_entries.iter().any(|entry| {
-            !self.thumbnail_cache.contains_key(&entry.thumbnail_path)
-                && !self
-                    .pending_thumbnails
-                    .iter()
-                    .any(|pending| pending.thumbnail_path == entry.thumbnail_path)
-        });
-        if has_more || !self.pending_thumbnails.is_empty() {
+        if !self.thumbnail_requests.is_empty() || !self.pending_thumbnails.is_empty() {
             context.request_repaint_after(std::time::Duration::from_millis(16));
         }
     }
@@ -784,6 +794,12 @@ impl eframe::App for WustApp {
                                             tile_rect.min,
                                             egui::vec2(158.0, 88.0),
                                         );
+                                        if ui.is_rect_visible(image_rect)
+                                            && !self.thumbnail_cache.contains_key(&entry.thumbnail_path)
+                                            && self.requested_thumbnails.insert(entry.thumbnail_path.clone())
+                                        {
+                                            self.thumbnail_requests.push_back(entry.clone());
+                                        }
                                         let visuals = ui.visuals();
                                         ui.painter().rect_filled(
                                             tile_rect,
