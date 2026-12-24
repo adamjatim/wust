@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use eframe::egui;
-use wust_core::{load_image, ImageInfo};
+use wust_core::{load_image, FocalPoint, ImageInfo, WallpaperPlacement};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 enum PreviewMode {
@@ -27,6 +27,9 @@ pub struct WustApp {
     image_info: Option<ImageInfo>,
     preview: Option<egui::TextureHandle>,
     preview_mode: PreviewMode,
+    placement: WallpaperPlacement,
+    focal_x: f32,
+    focal_y: f32,
     status: String,
 }
 
@@ -76,7 +79,11 @@ impl WustApp {
             return;
         };
 
-        match wust_platform_windows::apply_static_wallpaper(path) {
+        match wust_platform_windows::apply_static_wallpaper_with_placement(
+            path,
+            self.placement,
+            FocalPoint::new(self.focal_x, self.focal_y),
+        ) {
             Ok(saved_path) => {
                 self.status = format!("Wallpaper applied · {}", saved_path.display());
             }
@@ -132,7 +139,7 @@ impl eframe::App for WustApp {
                 ui.separator();
                 ui.label("Static wallpaper");
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label("v0.2 · UI refinement");
+                    ui.label("v0.3 · Library & placement");
                 });
             });
         });
@@ -197,6 +204,31 @@ impl eframe::App for WustApp {
                                 "Actual size",
                             );
                         });
+
+                    ui.add_space(12.0);
+                    ui.separator();
+                    ui.add_space(8.0);
+                    ui.heading("Wallpaper placement");
+                    egui::ComboBox::from_label("Scaling mode")
+                        .selected_text(match self.placement {
+                            WallpaperPlacement::Fill => "Fill / crop",
+                            WallpaperPlacement::Fit => "Fit",
+                            WallpaperPlacement::Stretch => "Stretch",
+                            WallpaperPlacement::Center => "Center",
+                        })
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(&mut self.placement, WallpaperPlacement::Fill, "Fill / crop");
+                            ui.selectable_value(&mut self.placement, WallpaperPlacement::Fit, "Fit");
+                            ui.selectable_value(&mut self.placement, WallpaperPlacement::Stretch, "Stretch");
+                            ui.selectable_value(&mut self.placement, WallpaperPlacement::Center, "Center");
+                        });
+                    if self.placement == WallpaperPlacement::Fill {
+                        ui.label("Focal point · horizontal");
+                        ui.add(egui::Slider::new(&mut self.focal_x, 0.0..=1.0).show_value(false));
+                        ui.label("Focal point · vertical");
+                        ui.add(egui::Slider::new(&mut self.focal_y, 0.0..=1.0).show_value(false));
+                        ui.label("Move the focus toward the subject you want to keep visible.");
+                    }
 
                     ui.add_space(12.0);
                     ui.separator();
