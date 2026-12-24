@@ -6,7 +6,7 @@ use eframe::egui;
 use wust_core::{load_image, FocalPoint, ImageInfo, WallpaperPlacement};
 use wust_storage::{ImportOutcome, LibraryEntry, LibraryStore};
 
-struct PendingImageLoad {
+struct PendingApply { receiver: Receiver<Result<PathBuf, String>> }\n\nstruct PendingImageLoad {
     receiver: Receiver<Result<wust_core::LoadedImage, String>>,
     path: PathBuf,
     entry: Option<LibraryEntry>,
@@ -31,7 +31,7 @@ pub struct WustApp {
     search_query: String,
     theme_preference: String,
     active_page: AppPage,
-    pending_image: Option<PendingImageLoad>,
+    pending_image: Option<PendingImageLoad>,\n    pending_apply: Option<PendingApply>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -62,7 +62,7 @@ impl Default for WustApp {
             search_query: String::new(),
             theme_preference: "system".to_owned(),
             active_page: AppPage::Wallpaper,
-            pending_image: None,
+            pending_image: None,\n            pending_apply: None,
         }
     }
 }
@@ -219,7 +219,7 @@ impl WustApp {
         std::thread::spawn(move || {
             let result = load_image(&worker_path)
                 .map(|mut loaded| {
-                    loaded.image = loaded.image.thumbnail(2560, 2560);
+                    loaded.image = loaded.image.thumbnail(1280, 1280);
                     loaded
                 })
                 .map_err(|error| error.to_string());
@@ -386,28 +386,28 @@ impl WustApp {
     }
 
     fn apply_wallpaper(&mut self) {
-        if !self.save_selected_settings() {
-            return;
-        }
-        let Some(path) = self.selected_path.as_deref() else {
-            self.status = "Choose an image first.".to_owned();
-            return;
-        };
-
-        match wust_platform_windows::apply_static_wallpaper_with_placement(
-            path,
-            self.placement,
-            FocalPoint::new(self.focal_x, self.focal_y),
-        ) {
-            Ok(saved_path) => {
-                self.status = format!("Wallpaper applied · {}", saved_path.display());
-            }
-            Err(error) => {
-                self.status = format!("Could not apply wallpaper: {error}");
-            }
-        }
+        if self.pending_apply.is_some() || !self.save_selected_settings() { return; }
+        let Some(path) = self.selected_path.clone() else { self.status = "Choose a wallpaper first.".to_owned(); return; };
+        let placement = self.placement;
+        let focal = FocalPoint::new(self.focal_x, self.focal_y);
+        let (sender, receiver) = mpsc::channel();
+        std::thread::spawn(move || {
+            let result = wust_platform_windows::apply_static_wallpaper_with_placement(&path, placement, focal).map_err(|error| error.to_string());
+            let _ = sender.send(result);
+        });
+        self.pending_apply = Some(PendingApply { receiver });
+        self.status = "Applying wallpaper in background…".to_owned();
     }
 
+    fn poll_pending_apply(&mut self, context: &egui::Context) {
+        let Some(pending) = self.pending_apply.take() else { return; };
+        match pending.receiver.try_recv() {
+            Ok(Ok(saved_path)) => self.status = format!("Wallpaper applied · {}", saved_path.display()),
+            Ok(Err(error)) => self.status = format!("Could not apply wallpaper: {error}"),
+            Err(TryRecvError::Empty) => { self.pending_apply = Some(pending); context.request_repaint_after(std::time::Duration::from_millis(30)); }
+            Err(TryRecvError::Disconnected) => self.status = "Wallpaper apply worker stopped unexpectedly.".to_owned(),
+        }
+    }
     fn draw_preview(&mut self, ui: &mut egui::Ui, texture: &egui::TextureHandle) {
         let available = ui.available_size().max(egui::vec2(1.0, 1.0));
         let display_size = wust_platform_windows::primary_display_size().unwrap_or((1920, 1080));
@@ -499,8 +499,8 @@ impl eframe::App for WustApp {
             self.initialize_library();
         }
         self.apply_theme_preference(context);
-        self.load_missing_thumbnails(context);
-        self.poll_pending_image(context);
+        if self.active_page == AppPage::Library { self.load_missing_thumbnails(context); }
+        self.poll_pending_image(context);\n        self.poll_pending_apply(context);
 
         egui::TopBottomPanel::top("header").show(context, |ui| {
             ui.horizontal(|ui| {
