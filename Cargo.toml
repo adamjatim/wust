@@ -3,6 +3,7 @@ members = [
     "apps/wust-app",
     "crates/wust-core",
     "crates/wust-platform-windows",
+    "crates/wust-storage",
 ]
 resolver = "2"
 
@@ -16,4 +17,8 @@ repository = "https://github.com/adamjatim/wust"
 eframe = "0.31"
 image = { version = "0.25", default-features = false, features = ["bmp", "jpeg", "png", "webp"] }
 rfd = "0.15"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
 thiserror = "2"
+uuid = { version = "1", features = ["v4", "serde"] }
