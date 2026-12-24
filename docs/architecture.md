@@ -1,12 +1,13 @@
 # Architecture
 
-Wust uses a small Cargo workspace with three responsibilities:
+Wust uses a small Cargo workspace with four responsibilities:
 
 1. **wust-app** owns the desktop UI and user interaction.
-2. **wust-core** contains platform-independent domain logic, beginning with image validation and metadata extraction.
-3. **wust-platform-windows** contains Windows-specific wallpaper application behavior.
+2. **wust-core** contains platform-independent image validation and metadata extraction.
+3. **wust-storage** owns the local wallpaper library's filesystem layout and versioned metadata manifest.
+4. **wust-platform-windows** contains Windows-specific wallpaper application behavior.
 
-The UI depends on the core and platform crates. The core crate must not depend on the UI or operating-system integration. Platform-specific behavior stays behind the platform crate API.
+The UI depends on the core, storage, and platform crates. The storage crate may use core image-domain functionality, but core must not depend on storage, the UI, or operating-system integration. Platform-specific behavior stays behind the platform crate API.
 
 ## Static wallpaper flow
 
@@ -19,6 +20,14 @@ The UI depends on the core and platform crates. The core crate must not depend o
 
 The cached BMP is retained because Windows needs a stable file path after the operation returns.
 
+## Local library storage
+
+The v0.3 storage foundation introduces `wust-storage`. It creates the managed `library/` and `thumbnails/` directories and maintains a schema-versioned `manifest.json`. Manifest updates are written to a sibling temporary file, synced, and atomically persisted.
+
+The manifest stores relative managed paths. Path resolution rejects absolute paths and parent/root components. This is a lexical validation boundary, not yet a complete defense against malicious filesystem symlinks; operations that delete or overwrite managed files must additionally verify canonical filesystem containment before acting.
+
+The library's image files remain ordinary files. The manifest stores metadata rather than image blobs. Import, thumbnail generation, duplicate detection, and safe removal are subsequent implementation slices.
+
 ## UI responsibilities
 
 The application UI is split into three areas:
@@ -30,7 +39,5 @@ The application UI is split into three areas:
 Preview modes affect only how the image is displayed in the application. They do not modify the source image or the file applied as the desktop wallpaper.
 
 ## Future work
-
-The proposed v0.3 Wallpaper Management milestone introduces a local library, import flow, metadata persistence, and safe removal of Wust-managed copies. See [roadmap-v0.3.md](roadmap-v0.3.md) for the design draft. The proposal favors keeping the original source files untouched and retaining current crate boundaries until storage complexity justifies a dedicated crate.
 
 Animated wallpaper support is intentionally separate and will require research into desktop window hosting (including WorkerW behavior), media playback lifecycle, and resource cleanup before being considered production-ready.
