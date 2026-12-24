@@ -1,0 +1,19 @@
+[workspace]
+members = [
+    "apps/wust-app",
+    "crates/wust-core",
+    "crates/wust-platform-windows",
+]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.81"
+repository = "https://github.com/adamjatim/wust"
+
+[workspace.dependencies]
+eframe = "0.31"
+image = { version = "0.25", default-features = false, features = ["bmp", "jpeg", "png", "webp"] }
+rfd = "0.15"
+thiserror = "2"
