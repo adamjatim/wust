@@ -293,8 +293,11 @@ impl WustApp {
             .image(texture.id(), image_rect, uv, egui::Color32::WHITE);
         if self.placement == WallpaperPlacement::Fill {
             let center = viewport.center();
-            ui.painter()
-                .circle_stroke(center, 7.0, egui::Stroke::new(1.5_f32, egui::Color32::WHITE));
+            ui.painter().circle_stroke(
+                center,
+                7.0,
+                egui::Stroke::new(1.5_f32, egui::Color32::WHITE),
+            );
         }
     }
 }
