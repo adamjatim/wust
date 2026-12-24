@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 use eframe::egui;
@@ -19,6 +19,18 @@ pub struct WustApp {
     thumbnail_cache: HashMap<PathBuf, Option<egui::TextureHandle>>,
     selected_entry: Option<LibraryEntry>,
     confirm_remove: bool,
+    missing_image_ids: HashSet<String>,
+    missing_thumbnail_ids: HashSet<String>,
+    search_query: String,
+    library_filter: LibraryFilter,
+    theme_preference: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LibraryFilter {
+    All,
+    Available,
+    NeedsAttention,
 }
 
 impl Default for WustApp {
@@ -37,11 +49,59 @@ impl Default for WustApp {
             thumbnail_cache: HashMap::new(),
             selected_entry: None,
             confirm_remove: false,
+            missing_image_ids: HashSet::new(),
+            missing_thumbnail_ids: HashSet::new(),
+            search_query: String::new(),
+            library_filter: LibraryFilter::All,
+            theme_preference: "system".to_owned(),
         }
     }
 }
 
 impl WustApp {
+    pub fn from_creation_context(cc: &eframe::CreationContext<'_>) -> Self {
+        let mut app = Self::default();
+        if let Some(storage) = cc.storage {
+            if let Some(preference) = storage.get_string("wust.theme_preference") {
+                if matches!(preference.as_str(), "system" | "light" | "dark") {
+                    app.theme_preference = preference;
+                }
+            }
+        }
+        app
+    }
+
+    fn apply_theme_preference(&self, context: &egui::Context) {
+        let preference = match self.theme_preference.as_str() {
+            "light" => egui::ThemePreference::Light,
+            "dark" => egui::ThemePreference::Dark,
+            _ => egui::ThemePreference::System,
+        };
+        context.set_theme(preference);
+    }
+
+    fn refresh_integrity_status(&mut self) {
+        self.missing_image_ids.clear();
+        self.missing_thumbnail_ids.clear();
+        let Some(store) = self.library.as_ref() else {
+            return;
+        };
+        for entry in &self.library_entries {
+            let image_exists = store
+                .resolve_existing_managed_file("library", &entry.image_path)
+                .is_ok_and(|path| path.is_file());
+            let thumbnail_exists = store
+                .resolve_existing_managed_file("thumbnails", &entry.thumbnail_path)
+                .is_ok_and(|path| path.is_file());
+            if !image_exists {
+                self.missing_image_ids.insert(entry.id.to_string());
+            }
+            if !thumbnail_exists {
+                self.missing_thumbnail_ids.insert(entry.id.to_string());
+            }
+        }
+    }
+
     fn initialize_library(&mut self) {
         self.library_initialized = true;
         let root = std::env::var_os("LOCALAPPDATA")
@@ -67,6 +127,7 @@ impl WustApp {
             Ok(manifest) => {
                 self.library_entries = manifest.entries;
                 self.thumbnail_cache.clear();
+                self.refresh_integrity_status();
             }
             Err(error) => self.status = format!("Could not read wallpaper library: {error}"),
         }
@@ -148,7 +209,11 @@ impl WustApp {
             return;
         };
         let path = match store.resolve_existing_managed_file("library", &entry.image_path) {
-            Ok(path) => path,
+            Ok(path) if path.is_file() => path,
+            Ok(_) => {
+                self.status = format!("Managed wallpaper file is missing: {}", entry.original_name);
+                return;
+            }
             Err(error) => {
                 self.status = format!("Could not resolve library image: {error}");
                 return;
@@ -389,10 +454,15 @@ impl WustApp {
 }
 
 impl eframe::App for WustApp {
+    fn save(&mut self, storage: &mut dyn eframe::Storage) {
+        storage.set_string("wust.theme_preference", self.theme_preference.clone());
+    }
+
     fn update(&mut self, context: &egui::Context, _frame: &mut eframe::Frame) {
         if !self.library_initialized {
             self.initialize_library();
         }
+        self.apply_theme_preference(context);
         self.load_missing_thumbnails(context);
 
         egui::TopBottomPanel::top("header").show(context, |ui| {
@@ -407,66 +477,94 @@ impl eframe::App for WustApp {
         });
 
         egui::TopBottomPanel::top("library_gallery")
-            .exact_height(190.0)
+            .exact_height(222.0)
             .show(context, |ui| {
                 ui.horizontal(|ui| {
-                    ui.heading(format!(
-                        "Wallpaper library · {}",
-                        self.library_entries.len()
-                    ));
-                    ui.label("Select a thumbnail to preview it.");
+                    ui.heading(format!("Wallpaper library · {}", self.library_entries.len()));
+                    ui.add_space(12.0);
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.search_query)
+                            .hint_text("Search wallpapers…")
+                            .desired_width(220.0),
+                    );
+                    egui::ComboBox::from_id_salt("library_filter")
+                        .selected_text(match self.library_filter {
+                            LibraryFilter::All => "All items",
+                            LibraryFilter::Available => "Available",
+                            LibraryFilter::NeedsAttention => "Needs attention",
+                        })
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(&mut self.library_filter, LibraryFilter::All, "All items");
+                            ui.selectable_value(&mut self.library_filter, LibraryFilter::Available, "Available");
+                            ui.selectable_value(&mut self.library_filter, LibraryFilter::NeedsAttention, "Needs attention");
+                        });
+                    if ui.button("Clear").clicked() {
+                        self.search_query.clear();
+                        self.library_filter = LibraryFilter::All;
+                    }
                 });
                 ui.add_space(4.0);
+                let query = self.search_query.trim().to_lowercase();
+                let entries: Vec<_> = self.library_entries.iter().filter(|entry| {
+                    let matches_query = query.is_empty()
+                        || entry.original_name.to_lowercase().contains(&query)
+                        || entry.format.to_lowercase().contains(&query)
+                        || format!("{}x{}", entry.width, entry.height).contains(&query);
+                    let id = entry.id.to_string();
+                    let needs_attention = self.missing_image_ids.contains(&id)
+                        || self.missing_thumbnail_ids.contains(&id);
+                    let matches_filter = match self.library_filter {
+                        LibraryFilter::All => true,
+                        LibraryFilter::Available => !needs_attention,
+                        LibraryFilter::NeedsAttention => needs_attention,
+                    };
+                    matches_query && matches_filter
+                }).cloned().collect();
 
                 if self.library_entries.is_empty() {
                     ui.centered_and_justified(|ui| {
-                        ui.label(
-                            "Your library is empty. Use “Import to library…” to add wallpapers.",
-                        );
+                        ui.label("Your library is empty. Use “Import to library…” to add wallpapers.");
+                    });
+                } else if entries.is_empty() {
+                    ui.centered_and_justified(|ui| {
+                        ui.label("No wallpapers match this search or filter.");
                     });
                 } else {
-                    let entries = self.library_entries.clone();
                     let columns = ((ui.available_width() / 150.0).floor() as usize).max(1);
-                    egui::ScrollArea::vertical()
+                    egui::ScrollArea::horizontal()
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
                             egui::Grid::new("library_thumbnail_grid")
                                 .num_columns(columns)
-                                .spacing([10.0, 8.0])
+                                .spacing([10.0, 7.0])
                                 .show(ui, |ui| {
                                     for (index, entry) in entries.iter().enumerate() {
                                         ui.vertical(|ui| {
-                                            let selected = self
-                                                .selected_entry
-                                                .as_ref()
+                                            let id = entry.id.to_string();
+                                            let selected = self.selected_entry.as_ref()
                                                 .is_some_and(|item| item.id == entry.id);
+                                            let missing_image = self.missing_image_ids.contains(&id);
+                                            let missing_thumbnail = self.missing_thumbnail_ids.contains(&id);
                                             let thumbnail_size = egui::vec2(132.0, 76.0);
-                                            let response = match self
-                                                .thumbnail_cache
-                                                .get(&entry.thumbnail_path)
-                                                .and_then(Option::as_ref)
-                                            {
-                                                Some(texture) => ui.add(
-                                                    egui::Image::new((
-                                                        texture.id(),
-                                                        thumbnail_size,
-                                                    ))
-                                                    .sense(egui::Sense::click()),
+                                            let response = match self.thumbnail_cache
+                                                .get(&entry.thumbnail_path).and_then(Option::as_ref) {
+                                                Some(texture) if !missing_image && !missing_thumbnail => ui.add(
+                                                    egui::Image::new((texture.id(), thumbnail_size))
+                                                        .sense(egui::Sense::click()),
                                                 ),
-                                                None => {
+                                                _ => {
                                                     let (rect, response) = ui.allocate_exact_size(
-                                                        thumbnail_size,
-                                                        egui::Sense::click(),
-                                                    );
-                                                    ui.painter().rect_filled(
-                                                        rect,
-                                                        4.0,
-                                                        ui.visuals().faint_bg_color,
-                                                    );
+                                                        thumbnail_size, egui::Sense::click());
+                                                    ui.painter().rect_filled(rect, 4.0, ui.visuals().faint_bg_color);
+                                                    let label = if missing_image {
+                                                        "Image missing"
+                                                    } else if missing_thumbnail {
+                                                        "Thumbnail missing"
+                                                    } else {
+                                                        "Preview unavailable"
+                                                    };
                                                     ui.painter().text(
-                                                        rect.center(),
-                                                        egui::Align2::CENTER_CENTER,
-                                                        "Preview unavailable",
+                                                        rect.center(), egui::Align2::CENTER_CENTER, label,
                                                         egui::FontId::proportional(10.0),
                                                         ui.visuals().weak_text_color(),
                                                     );
@@ -475,22 +573,23 @@ impl eframe::App for WustApp {
                                             };
                                             if selected {
                                                 ui.painter().rect_stroke(
-                                                    response.rect.expand(2.0),
-                                                    4.0,
-                                                    egui::Stroke::new(
-                                                        2.0,
-                                                        ui.visuals().selection.stroke.color,
-                                                    ),
+                                                    response.rect.expand(2.0), 4.0,
+                                                    egui::Stroke::new(2.0, ui.visuals().selection.stroke.color),
                                                     egui::StrokeKind::Outside,
                                                 );
                                             }
                                             let label = truncate_name(&entry.original_name, 19);
-                                            if response.clicked()
-                                                || ui.selectable_label(selected, label).clicked()
-                                            {
+                                            if response.clicked() || ui.selectable_label(selected, label).clicked() {
                                                 self.select_library_entry(entry, context);
                                             }
-                                            ui.label(format!("{} × {}", entry.width, entry.height));
+                                            let state = if missing_image {
+                                                "Missing image"
+                                            } else if missing_thumbnail {
+                                                "Missing thumbnail"
+                                            } else {
+                                                "Available"
+                                            };
+                                            ui.label(format!("{} × {} · {state}", entry.width, entry.height));
                                         });
                                         if (index + 1) % columns == 0 {
                                             ui.end_row();
@@ -544,7 +643,11 @@ impl eframe::App for WustApp {
 
                     ui.add_space(10.0);
                     ui.heading(format!("Library ({})", self.library_entries.len()));
-                    ui.label("Choose a wallpaper from the thumbnail gallery above.");
+                    ui.label(format!(
+                        "{} items need attention",
+                        self.missing_image_ids.len() + self.missing_thumbnail_ids.len()
+                    ));
+                    ui.label("Search and filter items in the gallery above.");
                     if self.selected_entry.is_some() {
                         if ui.button("Save placement for this image").clicked() {
                             self.save_selected_settings();
@@ -642,6 +745,11 @@ impl eframe::App for WustApp {
                         ui.add_space(6.0);
                         ui.label("File");
                         ui.label(&entry.original_name);
+                        if self.missing_image_ids.contains(&entry.id.to_string()) {
+                            ui.colored_label(ui.visuals().error_fg_color, "Managed image is missing or inaccessible.");
+                        } else if self.missing_thumbnail_ids.contains(&entry.id.to_string()) {
+                            ui.colored_label(ui.visuals().warn_fg_color, "Thumbnail is missing or inaccessible.");
+                        }
                         ui.add_space(6.0);
                         ui.label("Dimensions");
                         ui.label(format!("{} × {} px", entry.width, entry.height));
