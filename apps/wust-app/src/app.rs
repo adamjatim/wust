@@ -153,7 +153,6 @@ impl WustApp {
             Ok(manifest) => {
                 self.library_entries = manifest.entries;
                 self.thumbnail_cache.clear();
-                self.pending_thumbnails.clear();
                 self.refresh_integrity_status();
             }
             Err(error) => self.status = format!("Could not read wallpaper library: {error}"),
