@@ -148,5 +148,5 @@ Use both a landscape image and a portrait image, ideally with an obvious subject
 
 - The initial placement renderer targets the primary display; independent per-monitor placement is not implemented.
 - Fit and Center use a black background for unused desktop area.
-- Placement/focal settings are currently session-level UI state and are not yet persisted per library entry.
+- Placement/focal settings are saved per library entry when the user saves placement or applies that wallpaper.
 - Automated CI does not replace real Windows acceptance testing.
