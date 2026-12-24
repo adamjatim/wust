@@ -42,8 +42,8 @@ pub fn apply_static_wallpaper(source: &Path) -> Result<PathBuf, WallpaperError> 
 
 /// Renders the source to the primary display resolution before applying it.
 ///
-/// The placement engine is shared with preview code so that preview and output
-/// use the same crop/focal-point rules.
+/// The UI preview mirrors the renderer's placement and focal-point calculations
+/// so the visible crop corresponds to the generated desktop image.
 #[cfg(windows)]
 pub fn apply_static_wallpaper_with_placement(
     source: &Path,
