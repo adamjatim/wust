@@ -617,6 +617,22 @@ mod tests {
     }
 
     #[test]
+    fn favorite_state_survives_manifest_reopening() {
+        let temp = tempdir().unwrap();
+        let source = temp.path().join("favorite.png");
+        make_png(&source, 32, 18);
+        let store = LibraryStore::open(temp.path().join("store")).unwrap();
+        let ImportOutcome::Imported(entry) = store.import_file(&source).unwrap() else {
+            panic!("expected import")
+        };
+
+        assert!(store.update_favorite(entry.id, true).unwrap());
+        let reopened = LibraryStore::open(store.root()).unwrap();
+        let saved = reopened.load_manifest().unwrap().entries.remove(0);
+        assert!(saved.favorite);
+    }
+
+    #[test]
     fn remove_deletes_only_managed_copy() {
         let temp = tempdir().unwrap();
         let source = temp.path().join("source.png");
