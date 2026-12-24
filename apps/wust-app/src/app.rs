@@ -270,9 +270,8 @@ impl WustApp {
 
     fn draw_preview(&mut self, ui: &mut egui::Ui, texture: &egui::TextureHandle) {
         let available = ui.available_size().max(egui::vec2(1.0, 1.0));
-        let target_aspect = wust_platform_windows::primary_display_size()
-            .map(|(width, height)| width as f32 / height as f32)
-            .unwrap_or(16.0 / 9.0);
+        let display_size = wust_platform_windows::primary_display_size().unwrap_or((1920, 1080));
+        let target_aspect = display_size.0 as f32 / display_size.1 as f32;
         let preview_size = if available.x / available.y > target_aspect {
             egui::vec2(available.y * target_aspect, available.y)
         } else {
@@ -316,10 +315,13 @@ impl WustApp {
                 viewport,
                 egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0)),
             ),
-            WallpaperPlacement::Center => (
-                egui::Rect::from_center_size(viewport.center(), image_size),
-                egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0)),
-            ),
+            WallpaperPlacement::Center => {
+                let pixel_scale = viewport.width() / display_size.0 as f32;
+                (
+                    egui::Rect::from_center_size(viewport.center(), image_size * pixel_scale),
+                    egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0)),
+                )
+            }
         };
 
         if self.placement == WallpaperPlacement::Fill && (response.dragged() || response.clicked())
