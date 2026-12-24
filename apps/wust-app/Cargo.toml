@@ -1,0 +1,13 @@
+[package]
+name = "wust-app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+eframe.workspace = true
+image.workspace = true
+rfd.workspace = true
+wust-core = { path = "../../crates/wust-core" }
+wust-platform-windows = { path = "../../crates/wust-platform-windows" }
