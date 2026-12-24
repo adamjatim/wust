@@ -984,6 +984,7 @@ impl eframe::App for WustApp {
                                         .show_value(true),
                                 );
                                 ui.label("Drag inside the dashed crop frame to move it.");
+                                ui.label("Increase zoom to unlock movement along an edge.");
                             }
                             ui.add_space(10.0);
                             ui.separator();
