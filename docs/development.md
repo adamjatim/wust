@@ -46,7 +46,7 @@ The first milestone delivered the static-wallpaper foundation: selecting, valida
 
 ## Scope of v0.2
 
-The UI refinement milestone focuses on:
+The UI refinement milestone includes:
 
 - Separating wallpaper controls and image preview into distinct areas.
 - Supporting Fit, Fill, and Actual size preview modes.
@@ -54,3 +54,9 @@ The UI refinement milestone focuses on:
 - Keeping the static wallpaper application flow unchanged.
 
 Wallpaper library/history and animated wallpaper embedding remain out of scope for this milestone.
+
+For manual acceptance, use the [testing guide](testing.md). Before publishing, review the [v0.2 release-readiness audit](release-readiness-v0.2.md).
+
+## Next milestone
+
+The proposed scope for v0.3 is documented in the [Wallpaper Management design draft](roadmap-v0.3.md). It is a planning document, not an implementation commitment.
