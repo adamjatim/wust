@@ -30,8 +30,8 @@ impl Default for FocalPoint {
 impl FocalPoint {
     pub fn new(x: f32, y: f32) -> Self {
         Self {
-            x: x.clamp(0.0, 1.0),
-            y: y.clamp(0.0, 1.0),
+            x: if x.is_finite() { x.clamp(0.0, 1.0) } else { 0.5 },
+            y: if y.is_finite() { y.clamp(0.0, 1.0) } else { 0.5 },
         }
     }
 }
@@ -135,9 +135,9 @@ mod tests {
 
     #[test]
     fn fill_respects_horizontal_focal_point() {
-        let mut source = RgbaImage::new(100, 200);
+        let mut source = RgbaImage::new(200, 100);
         for (x, _, pixel) in source.enumerate_pixels_mut() {
-            *pixel = if x < 50 {
+            *pixel = if x < 100 {
                 Rgba([255, 0, 0, 255])
             } else {
                 Rgba([0, 0, 255, 255])
