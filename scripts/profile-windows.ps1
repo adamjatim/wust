@@ -23,7 +23,7 @@ if ($null -eq $process) {
 
 $cpuInfo = Get-CimInstance Win32_Processor | Select-Object -First 1
 $systemInfo = Get-CimInstance Win32_ComputerSystem
-$logicalProcessors = [math]::Max(1, [int]$cpuInfo.NumberOfLogicalProcessors)
+$logicalProcessors = [math]::Max(1, [int]$systemInfo.NumberOfLogicalProcessors)
 $metaPath = [System.IO.Path]::ChangeExtension($OutputPath, ".meta.txt")
 @(
     "timestamp=$((Get-Date).ToString('o'))"
