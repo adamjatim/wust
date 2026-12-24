@@ -31,4 +31,6 @@ Preview modes affect only how the image is displayed in the application. They do
 
 ## Future work
 
-Wallpaper library/history is a later milestone. Animated wallpaper support is intentionally separate and will require research into desktop window hosting (including WorkerW behavior), media playback lifecycle, and resource cleanup before being considered production-ready.
+The proposed v0.3 Wallpaper Management milestone introduces a local library, import flow, metadata persistence, and safe removal of Wust-managed copies. See [roadmap-v0.3.md](roadmap-v0.3.md) for the design draft. The proposal favors keeping the original source files untouched and retaining current crate boundaries until storage complexity justifies a dedicated crate.
+
+Animated wallpaper support is intentionally separate and will require research into desktop window hosting (including WorkerW behavior), media playback lifecycle, and resource cleanup before being considered production-ready.
