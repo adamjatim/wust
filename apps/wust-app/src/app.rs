@@ -276,7 +276,7 @@ impl WustApp {
         if self.placement == WallpaperPlacement::Fill {
             let center = viewport.center();
             ui.painter()
-                .circle_stroke(center, 7.0, egui::Stroke::new(1.5, egui::Color32::WHITE));
+                .circle_stroke(center, 7.0, egui::Stroke::new(1.5_f32, egui::Color32::WHITE));
         }
     }
 }
@@ -464,8 +464,8 @@ impl eframe::App for WustApp {
 
         egui::CentralPanel::default().show(context, |ui| {
             ui.add_space(4.0);
-            if let Some(texture) = &self.preview {
-                self.draw_preview(ui, texture);
+            if let Some(texture) = self.preview.clone() {
+                self.draw_preview(ui, &texture);
             } else {
                 ui.centered_and_justified(|ui| {
                     ui.vertical_centered(|ui| {
