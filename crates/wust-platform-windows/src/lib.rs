@@ -1,7 +1,9 @@
 use std::path::{Path, PathBuf};
 
 use thiserror::Error;
-use wust_core::{render_wallpaper, FocalPoint, WallpaperPlacement};
+use wust_core::{FocalPoint, WallpaperPlacement};
+#[cfg(windows)]
+use wust_core::render_wallpaper;
 
 #[derive(Debug, Error)]
 pub enum WallpaperError {
@@ -39,7 +41,6 @@ pub fn apply_static_wallpaper_with_placement(
     focal: FocalPoint,
 ) -> Result<PathBuf, WallpaperError> {
     use std::os::windows::ffi::OsStrExt;
-    use wust_core::render_wallpaper;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         GetSystemMetrics, SystemParametersInfoW, SM_CXSCREEN, SM_CYSCREEN, SPIF_SENDCHANGE,
         SPIF_UPDATEINIFILE, SPI_SETDESKWALLPAPER,
