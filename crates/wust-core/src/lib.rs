@@ -9,6 +9,7 @@ pub struct ImageInfo {
     pub width: u32,
     pub height: u32,
     pub format: String,
+    pub file_size_bytes: u64,
 }
 
 #[derive(Debug, Error)]
@@ -29,6 +30,7 @@ pub fn validate_image(path: &Path) -> Result<ImageInfo, ImageValidationError> {
         return Err(ImageValidationError::NotAFile);
     }
 
+    let metadata = path.metadata()?;
     let reader = image::ImageReader::open(path)?;
     let reader = reader.with_guessed_format()?;
     let format = reader
@@ -48,6 +50,7 @@ pub fn validate_image(path: &Path) -> Result<ImageInfo, ImageValidationError> {
         width: decoded.width(),
         height: decoded.height(),
         format: format!("{format:?}"),
+        file_size_bytes: metadata.len(),
     })
 }
 
