@@ -32,7 +32,7 @@ This is a repeatable regression baseline for the thumbnail decode/downscale stag
 
     powershell -ExecutionPolicy Bypass -File scripts/profile-windows.ps1 -DurationSeconds 120
 
-The script samples process CPU time, CPU-time delta, Working Set, Private Bytes, thread count, and handle count once per second. It writes a timestamped CSV under docs/performance/.
+The script samples process CPU time, CPU-time delta, normalized CPU percentage, Working Set, Private Bytes, thread count, and handle count once per second. It writes a timestamped CSV and a companion metadata file (CPU model, logical processor count, RAM, Windows version, Rust version, process ID, and sampling settings) under docs/performance/.
 
 For deeper investigations, capture a Windows Performance Recorder trace and inspect it in Windows Performance Analyzer. Use CPU Usage (Sampled), CPU Usage (Precise), File I/O, and heap/virtual allocation views as appropriate. Keep the trace and CSV with the scenario notes; do not infer a leak from Working Set alone.
 
