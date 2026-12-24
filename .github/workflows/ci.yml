@@ -39,3 +39,22 @@ jobs:
         run: cargo check --workspace --all-targets
       - name: Test workspace
         run: cargo test --workspace
+
+  thumbnail-benchmark:
+    name: Thumbnail decode benchmark
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Run bounded thumbnail benchmark
+        shell: pwsh
+        run: |
+          cargo test -p wust-app thumbnail_decode_benchmark -- --ignored --nocapture 2>&1 | Tee-Object -FilePath thumbnail-benchmark.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Upload benchmark log
+        uses: actions/upload-artifact@v4
+        with:
+          name: wust-thumbnail-benchmark
+          path: thumbnail-benchmark.log
+          if-no-files-found: error
