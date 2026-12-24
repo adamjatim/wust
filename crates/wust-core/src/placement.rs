@@ -31,7 +31,11 @@ fn default_crop_zoom() -> f32 {
 
 impl Default for FocalPoint {
     fn default() -> Self {
-        Self { x: 0.5, y: 0.5, zoom: 1.0 }
+        Self {
+            x: 0.5,
+            y: 0.5,
+            zoom: 1.0,
+        }
     }
 }
 
@@ -80,7 +84,7 @@ pub fn render_wallpaper(
     let source_height = source.height().max(1);
     let target_aspect = target_width as f64 / target_height as f64;
     let source_aspect = source_width as f64 / source_height as f64;
-    let focal = FocalPoint::new(focal.x, focal.y);
+    let focal = FocalPoint::new(focal.x, focal.y).with_zoom(focal.zoom);
 
     match placement {
         WallpaperPlacement::Stretch => DynamicImage::ImageRgba8(imageops::resize(
@@ -101,8 +105,10 @@ pub fn render_wallpaper(
                     (source_width as f64 / target_aspect).round() as u32,
                 )
             };
-            let crop_width = ((crop_width as f32 / focal.zoom).round() as u32).clamp(1, source_width);
-            let crop_height = ((crop_height as f32 / focal.zoom).round() as u32).clamp(1, source_height);
+            let crop_width =
+                ((crop_width as f32 / focal.zoom).round() as u32).clamp(1, source_width);
+            let crop_height =
+                ((crop_height as f32 / focal.zoom).round() as u32).clamp(1, source_height);
             let max_x = source_width - crop_width;
             let max_y = source_height - crop_height;
             let x = ((focal.x * source_width as f32 - crop_width as f32 / 2.0).round() as i64)
