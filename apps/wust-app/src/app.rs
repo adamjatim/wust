@@ -10,7 +10,12 @@ struct PendingApply {
     receiver: Receiver<Result<PathBuf, String>>,
 }
 
-struct PendingThumbnailLoad {\n    receiver: Receiver<Result<image::RgbaImage, String>>,\n    thumbnail_path: PathBuf,\n}\n\nstruct PendingImageLoad {
+struct PendingThumbnailLoad {
+    receiver: Receiver<Result<image::RgbaImage, String>>,
+    thumbnail_path: PathBuf,
+}
+
+struct PendingImageLoad {
     receiver: Receiver<Result<wust_core::LoadedImage, String>>,
     path: PathBuf,
     entry: Option<LibraryEntry>,
@@ -22,12 +27,15 @@ pub struct WustApp {
     preview: Option<egui::TextureHandle>,
     placement: WallpaperPlacement,
     focal_x: f32,
-    focal_y: f32,\n    crop_zoom: f32,\n    crop_drag_last: Option<egui::Pos2>,
+    focal_y: f32,
+    crop_zoom: f32,
+    crop_drag_last: Option<egui::Pos2>,
     status: String,
     library: Option<LibraryStore>,
     library_initialized: bool,
     library_entries: Vec<LibraryEntry>,
-    thumbnail_cache: HashMap<PathBuf, Option<egui::TextureHandle>>,\n    pending_thumbnails: VecDeque<PendingThumbnailLoad>,
+    thumbnail_cache: HashMap<PathBuf, Option<egui::TextureHandle>>,
+    pending_thumbnails: VecDeque<PendingThumbnailLoad>,
     selected_entry: Option<LibraryEntry>,
     confirm_remove: bool,
     missing_image_ids: HashSet<String>,
@@ -54,12 +62,15 @@ impl Default for WustApp {
             preview: None,
             placement: WallpaperPlacement::default(),
             focal_x: 0.5,
-            focal_y: 0.5,\n            crop_zoom: 1.0,\n            crop_drag_last: None,
+            focal_y: 0.5,
+            crop_zoom: 1.0,
+            crop_drag_last: None,
             status: String::new(),
             library: None,
             library_initialized: false,
             library_entries: Vec::new(),
-            thumbnail_cache: HashMap::new(),\n            pending_thumbnails: VecDeque::new(),
+            thumbnail_cache: HashMap::new(),
+            pending_thumbnails: VecDeque::new(),
             selected_entry: None,
             confirm_remove: false,
             missing_image_ids: HashSet::new(),
@@ -141,7 +152,8 @@ impl WustApp {
         match store.load_manifest() {
             Ok(manifest) => {
                 self.library_entries = manifest.entries;
-                self.thumbnail_cache.clear();\n                self.pending_thumbnails.clear();
+                self.thumbnail_cache.clear();
+                self.pending_thumbnails.clear();
                 self.refresh_integrity_status();
             }
             Err(error) => self.status = format!("Could not read wallpaper library: {error}"),
@@ -952,7 +964,9 @@ impl eframe::App for WustApp {
                                     egui::Slider::new(&mut self.focal_y, 0.0..=1.0)
                                         .show_value(true),
                                 );
-                                ui.label("Crop zoom");\n                                ui.add(egui::Slider::new(&mut self.crop_zoom, 1.0..=3.0).text("Zoom").show_value(true));\n                                ui.label("Drag the crop frame to reposition it on both axes.");
+                                ui.label("Crop zoom");
+                                ui.add(egui::Slider::new(&mut self.crop_zoom, 1.0..=3.0).text("Zoom").show_value(true));
+                                ui.label("Drag the crop frame to reposition it on both axes.");
                             }
                             ui.add_space(10.0);
                             ui.separator();
@@ -1055,7 +1069,13 @@ impl eframe::App for WustApp {
     }
 }
 
-fn decode_thumbnail(path: &std::path::Path) -> Result<image::RgbaImage, String> {\n    image::open(path)\n        .map(|image| image.thumbnail(240, 140).to_rgba8())\n        .map_err(|error| error.to_string())\n}\n\nfn draw_dashed_rect(
+fn decode_thumbnail(path: &std::path::Path) -> Result<image::RgbaImage, String> {
+    image::open(path)
+        .map(|image| image.thumbnail(240, 140).to_rgba8())
+        .map_err(|error| error.to_string())
+}
+
+fn draw_dashed_rect(
     painter: &egui::Painter,
     rect: egui::Rect,
     stroke: egui::Stroke,
