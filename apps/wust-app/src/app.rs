@@ -6,7 +6,9 @@ use eframe::egui;
 use wust_core::{load_image, FocalPoint, ImageInfo, WallpaperPlacement};
 use wust_storage::{ImportOutcome, LibraryEntry, LibraryStore};
 
-struct PendingApply { receiver: Receiver<Result<PathBuf, String>> }
+struct PendingApply {
+    receiver: Receiver<Result<PathBuf, String>>,
+}
 
 struct PendingImageLoad {
     receiver: Receiver<Result<wust_core::LoadedImage, String>>,
@@ -390,13 +392,21 @@ impl WustApp {
     }
 
     fn apply_wallpaper(&mut self) {
-        if self.pending_apply.is_some() || !self.save_selected_settings() { return; }
-        let Some(path) = self.selected_path.clone() else { self.status = "Choose a wallpaper first.".to_owned(); return; };
+        if self.pending_apply.is_some() || !self.save_selected_settings() {
+            return;
+        }
+        let Some(path) = self.selected_path.clone() else {
+            self.status = "Choose a wallpaper first.".to_owned();
+            return;
+        };
         let placement = self.placement;
         let focal = FocalPoint::new(self.focal_x, self.focal_y);
         let (sender, receiver) = mpsc::channel();
         std::thread::spawn(move || {
-            let result = wust_platform_windows::apply_static_wallpaper_with_placement(&path, placement, focal).map_err(|error| error.to_string());
+            let result = wust_platform_windows::apply_static_wallpaper_with_placement(
+                &path, placement, focal,
+            )
+            .map_err(|error| error.to_string());
             let _ = sender.send(result);
         });
         self.pending_apply = Some(PendingApply { receiver });
@@ -404,12 +414,21 @@ impl WustApp {
     }
 
     fn poll_pending_apply(&mut self, context: &egui::Context) {
-        let Some(pending) = self.pending_apply.take() else { return; };
+        let Some(pending) = self.pending_apply.take() else {
+            return;
+        };
         match pending.receiver.try_recv() {
-            Ok(Ok(saved_path)) => self.status = format!("Wallpaper applied · {}", saved_path.display()),
+            Ok(Ok(saved_path)) => {
+                self.status = format!("Wallpaper applied · {}", saved_path.display())
+            }
             Ok(Err(error)) => self.status = format!("Could not apply wallpaper: {error}"),
-            Err(TryRecvError::Empty) => { self.pending_apply = Some(pending); context.request_repaint_after(std::time::Duration::from_millis(30)); }
-            Err(TryRecvError::Disconnected) => self.status = "Wallpaper apply worker stopped unexpectedly.".to_owned(),
+            Err(TryRecvError::Empty) => {
+                self.pending_apply = Some(pending);
+                context.request_repaint_after(std::time::Duration::from_millis(30));
+            }
+            Err(TryRecvError::Disconnected) => {
+                self.status = "Wallpaper apply worker stopped unexpectedly.".to_owned()
+            }
         }
     }
     fn draw_preview(&mut self, ui: &mut egui::Ui, texture: &egui::TextureHandle) {
@@ -418,7 +437,8 @@ impl WustApp {
         let target_aspect = display_size.0 as f32 / display_size.1 as f32;
         let image_size = texture.size_vec2().max(egui::vec2(1.0, 1.0));
         let image_aspect = image_size.x / image_size.y;
-        let (allocated, response) = ui.allocate_exact_size(available, egui::Sense::click_and_drag());
+        let (allocated, response) =
+            ui.allocate_exact_size(available, egui::Sense::click_and_drag());
 
         if self.placement == WallpaperPlacement::Fill {
             // Non-destructive crop viewport: the full source remains visible behind the overlay.
@@ -436,15 +456,23 @@ impl WustApp {
             let crop_left = (self.focal_x - crop_width / 2.0).clamp(0.0, 1.0 - crop_width);
             let crop_top = (self.focal_y - crop_height / 2.0).clamp(0.0, 1.0 - crop_height);
             let crop_rect = egui::Rect::from_min_max(
-                egui::pos2(image_rect.left() + crop_left * image_rect.width(), image_rect.top() + crop_top * image_rect.height()),
-                egui::pos2(image_rect.left() + (crop_left + crop_width) * image_rect.width(), image_rect.top() + (crop_top + crop_height) * image_rect.height()),
+                egui::pos2(
+                    image_rect.left() + crop_left * image_rect.width(),
+                    image_rect.top() + crop_top * image_rect.height(),
+                ),
+                egui::pos2(
+                    image_rect.left() + (crop_left + crop_width) * image_rect.width(),
+                    image_rect.top() + (crop_top + crop_height) * image_rect.height(),
+                ),
             );
 
             if response.dragged() || response.clicked() {
                 if let Some(pointer) = response.interact_pointer_pos() {
                     if image_rect.contains(pointer) {
-                        self.focal_x = ((pointer.x - image_rect.left()) / image_rect.width()).clamp(0.0, 1.0);
-                        self.focal_y = ((pointer.y - image_rect.top()) / image_rect.height()).clamp(0.0, 1.0);
+                        self.focal_x =
+                            ((pointer.x - image_rect.left()) / image_rect.width()).clamp(0.0, 1.0);
+                        self.focal_y =
+                            ((pointer.y - image_rect.top()) / image_rect.height()).clamp(0.0, 1.0);
                     }
                 }
             }
@@ -458,12 +486,51 @@ impl WustApp {
                 egui::Color32::WHITE,
             );
             let shade = egui::Color32::from_black_alpha(150);
-            painter.rect_filled(egui::Rect::from_min_max(image_rect.min, egui::pos2(image_rect.right(), crop_rect.top())), 0.0, shade);
-            painter.rect_filled(egui::Rect::from_min_max(egui::pos2(image_rect.left(), crop_rect.bottom()), image_rect.max), 0.0, shade);
-            painter.rect_filled(egui::Rect::from_min_max(egui::pos2(image_rect.left(), crop_rect.top()), egui::pos2(crop_rect.left(), crop_rect.bottom())), 0.0, shade);
-            painter.rect_filled(egui::Rect::from_min_max(egui::pos2(crop_rect.right(), crop_rect.top()), egui::pos2(image_rect.right(), crop_rect.bottom())), 0.0, shade);
-            draw_dashed_rect(painter, crop_rect, egui::Stroke::new(2.0, egui::Color32::WHITE), 9.0, 5.0);
-            painter.rect_stroke(crop_rect, 0.0, egui::Stroke::new(1.0, egui::Color32::from_black_alpha(180)), egui::StrokeKind::Inside);
+            painter.rect_filled(
+                egui::Rect::from_min_max(
+                    image_rect.min,
+                    egui::pos2(image_rect.right(), crop_rect.top()),
+                ),
+                0.0,
+                shade,
+            );
+            painter.rect_filled(
+                egui::Rect::from_min_max(
+                    egui::pos2(image_rect.left(), crop_rect.bottom()),
+                    image_rect.max,
+                ),
+                0.0,
+                shade,
+            );
+            painter.rect_filled(
+                egui::Rect::from_min_max(
+                    egui::pos2(image_rect.left(), crop_rect.top()),
+                    egui::pos2(crop_rect.left(), crop_rect.bottom()),
+                ),
+                0.0,
+                shade,
+            );
+            painter.rect_filled(
+                egui::Rect::from_min_max(
+                    egui::pos2(crop_rect.right(), crop_rect.top()),
+                    egui::pos2(image_rect.right(), crop_rect.bottom()),
+                ),
+                0.0,
+                shade,
+            );
+            draw_dashed_rect(
+                painter,
+                crop_rect,
+                egui::Stroke::new(2.0, egui::Color32::WHITE),
+                9.0,
+                5.0,
+            );
+            painter.rect_stroke(
+                crop_rect,
+                0.0,
+                egui::Stroke::new(1.0, egui::Color32::from_black_alpha(180)),
+                egui::StrokeKind::Inside,
+            );
             painter.text(
                 image_rect.left_top() + egui::vec2(8.0, 8.0),
                 egui::Align2::LEFT_TOP,
@@ -501,8 +568,10 @@ impl WustApp {
             }
             WallpaperPlacement::Fill => unreachable!(),
         };
-        ui.painter().rect_filled(viewport, 0.0, egui::Color32::BLACK);
-        ui.painter().image(texture.id(), image_rect, uv, egui::Color32::WHITE);
+        ui.painter()
+            .rect_filled(viewport, 0.0, egui::Color32::BLACK);
+        ui.painter()
+            .image(texture.id(), image_rect, uv, egui::Color32::WHITE);
     }
 }
 
@@ -516,7 +585,9 @@ impl eframe::App for WustApp {
             self.initialize_library();
         }
         self.apply_theme_preference(context);
-        if self.active_page == AppPage::Library { self.load_missing_thumbnails(context); }
+        if self.active_page == AppPage::Library {
+            self.load_missing_thumbnails(context);
+        }
         self.poll_pending_image(context);
         self.poll_pending_apply(context);
 
@@ -541,7 +612,17 @@ impl eframe::App for WustApp {
                     match self.active_page {
                         AppPage::Wallpaper => {
                             let applying = self.pending_apply.is_some();
-                            if ui.add_enabled(self.selected_path.is_some() && !applying, egui::Button::new(if applying { "Applying…" } else { "Apply" })).clicked() {
+                            if ui
+                                .add_enabled(
+                                    self.selected_path.is_some() && !applying,
+                                    egui::Button::new(if applying {
+                                        "Applying…"
+                                    } else {
+                                        "Apply"
+                                    }),
+                                )
+                                .clicked()
+                            {
                                 self.apply_wallpaper();
                             }
                             if ui.button("Choose image").clicked() {
