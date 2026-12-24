@@ -228,6 +228,13 @@ mod tests {
     }
 
     #[test]
+    fn old_focal_point_manifest_defaults_crop_zoom_to_one() {
+        let focal: FocalPoint =
+            serde_json::from_str(r#"{"x":0.25,"y":0.75}"#).expect("legacy focal point");
+        assert_eq!(focal, FocalPoint::new(0.25, 0.75));
+    }
+
+    #[test]
     fn crop_zoom_is_bounded_and_changes_fill_crop() {
         let focal = FocalPoint::new(0.5, 0.5).with_zoom(2.0);
         assert_eq!(focal.zoom, 2.0);
