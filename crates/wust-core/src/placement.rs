@@ -128,6 +128,7 @@ pub fn render_wallpaper(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use image::GenericImageView;
 
     #[test]
     fn every_placement_returns_exact_target_dimensions() {
