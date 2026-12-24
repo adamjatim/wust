@@ -1076,6 +1076,57 @@ fn decode_thumbnail(path: &std::path::Path) -> Result<image::RgbaImage, String> 
         .map_err(|error| error.to_string())
 }
 
+#[cfg(test)]
+mod thumbnail_benchmark {
+    use super::decode_thumbnail;
+    use image::{ImageBuffer, Rgb};
+    use std::time::{Instant, SystemTime, UNIX_EPOCH};
+
+    #[test]
+    #[ignore = "run through scripts/benchmark-thumbnails.ps1 to record a local baseline"]
+    fn thumbnail_decode_benchmark() {
+        const ITEMS: usize = 32;
+        const WIDTH: u32 = 1600;
+        const HEIGHT: u32 = 900;
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("system clock")
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!("wust-thumbnail-bench-{nonce}"));
+        std::fs::create_dir_all(&root).expect("create benchmark directory");
+
+        let mut input_bytes = 0_u64;
+        for index in 0..ITEMS {
+            let image = ImageBuffer::from_fn(WIDTH, HEIGHT, |x, y| {
+                Rgb([
+                    ((x as usize + index * 17) % 256) as u8,
+                    ((y as usize + index * 29) % 256) as u8,
+                    ((x as usize / 3 + y as usize / 5 + index * 11) % 256) as u8,
+                ])
+            });
+            let path = root.join(format!("fixture-{index:03}.jpg"));
+            image.save(&path).expect("write benchmark fixture");
+            input_bytes += std::fs::metadata(path).expect("fixture metadata").len();
+        }
+
+        let started = Instant::now();
+        let mut output_pixels = 0_u64;
+        for index in 0..ITEMS {
+            let decoded = decode_thumbnail(&root.join(format!("fixture-{index:03}.jpg")))
+                .expect("decode generated thumbnail fixture");
+            assert!(decoded.width() <= 240);
+            assert!(decoded.height() <= 140);
+            output_pixels += u64::from(decoded.width()) * u64::from(decoded.height());
+        }
+        let elapsed = started.elapsed();
+        println!(
+            "thumbnail_benchmark,items={ITEMS},source_dimensions={WIDTH}x{HEIGHT},input_bytes={input_bytes},output_pixels={output_pixels},elapsed_ms={}",
+            elapsed.as_millis()
+        );
+        std::fs::remove_dir_all(root).expect("remove benchmark fixtures");
+    }
+}
+
 fn draw_dashed_rect(
     painter: &egui::Painter,
     rect: egui::Rect,
