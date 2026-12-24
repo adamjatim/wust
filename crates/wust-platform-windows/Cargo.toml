@@ -3,6 +3,7 @@ name = "wust-platform-windows"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+repository.workspace = true
 
 [dependencies]
 image.workspace = true
