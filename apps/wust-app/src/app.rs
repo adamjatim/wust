@@ -174,7 +174,7 @@ impl WustApp {
         }
     }
 
-        fn load_missing_thumbnails(&mut self, context: &egui::Context) {
+    fn load_missing_thumbnails(&mut self, context: &egui::Context) {
         let mut waiting = VecDeque::new();
         while let Some(pending) = self.pending_thumbnails.pop_front() {
             match pending.receiver.try_recv() {
