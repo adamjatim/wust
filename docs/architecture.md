@@ -25,7 +25,7 @@ The cached BMP is retained because Windows needs a stable file path after the op
 
 The v0.3 storage crate `wust-storage` creates the managed `library/` and `thumbnails/` directories and maintains a schema-versioned `manifest.json`. It copies imported images, detects duplicates by SHA-256, generates JPEG thumbnails bounded to 480 px, and supports managed-item removal. Manifest updates are written to a sibling temporary file, synced, and atomically persisted.
 
-The manifest stores relative managed paths. Path resolution rejects absolute paths and parent/root components, verifies that managed directories remain beneath the canonical Wust root, and verifies canonical containment of existing managed files before reading or removing them. This prevents directory and file symlinks from redirecting managed operations outside the library root.
+Each library entry also stores its placement mode and normalized focal point so the crop choice can be restored when the image is selected again. The manifest stores relative managed paths. Path resolution rejects absolute paths and parent/root components, verifies that managed directories remain beneath the canonical Wust root, and verifies canonical containment of existing managed files before reading or removing them. This prevents directory and file symlinks from redirecting managed operations outside the library root.
 
 The library's image files remain ordinary files. The manifest stores metadata rather than image blobs. Import and thumbnail generation are implemented in the storage API. The UI exposes multi-file import and gallery selection; richer library management and recovery UX remain subsequent work.
 
