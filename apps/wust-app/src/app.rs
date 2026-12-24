@@ -480,7 +480,10 @@ impl eframe::App for WustApp {
             .exact_height(222.0)
             .show(context, |ui| {
                 ui.horizontal(|ui| {
-                    ui.heading(format!("Wallpaper library · {}", self.library_entries.len()));
+                    ui.heading(format!(
+                        "Wallpaper library · {}",
+                        self.library_entries.len()
+                    ));
                     ui.add_space(12.0);
                     ui.add(
                         egui::TextEdit::singleline(&mut self.search_query)
@@ -494,9 +497,21 @@ impl eframe::App for WustApp {
                             LibraryFilter::NeedsAttention => "Needs attention",
                         })
                         .show_ui(ui, |ui| {
-                            ui.selectable_value(&mut self.library_filter, LibraryFilter::All, "All items");
-                            ui.selectable_value(&mut self.library_filter, LibraryFilter::Available, "Available");
-                            ui.selectable_value(&mut self.library_filter, LibraryFilter::NeedsAttention, "Needs attention");
+                            ui.selectable_value(
+                                &mut self.library_filter,
+                                LibraryFilter::All,
+                                "All items",
+                            );
+                            ui.selectable_value(
+                                &mut self.library_filter,
+                                LibraryFilter::Available,
+                                "Available",
+                            );
+                            ui.selectable_value(
+                                &mut self.library_filter,
+                                LibraryFilter::NeedsAttention,
+                                "Needs attention",
+                            );
                         });
                     if ui.button("Clear").clicked() {
                         self.search_query.clear();
@@ -505,25 +520,32 @@ impl eframe::App for WustApp {
                 });
                 ui.add_space(4.0);
                 let query = self.search_query.trim().to_lowercase();
-                let entries: Vec<_> = self.library_entries.iter().filter(|entry| {
-                    let matches_query = query.is_empty()
-                        || entry.original_name.to_lowercase().contains(&query)
-                        || entry.format.to_lowercase().contains(&query)
-                        || format!("{}x{}", entry.width, entry.height).contains(&query);
-                    let id = entry.id.to_string();
-                    let needs_attention = self.missing_image_ids.contains(&id)
-                        || self.missing_thumbnail_ids.contains(&id);
-                    let matches_filter = match self.library_filter {
-                        LibraryFilter::All => true,
-                        LibraryFilter::Available => !needs_attention,
-                        LibraryFilter::NeedsAttention => needs_attention,
-                    };
-                    matches_query && matches_filter
-                }).cloned().collect();
+                let entries: Vec<_> = self
+                    .library_entries
+                    .iter()
+                    .filter(|entry| {
+                        let matches_query = query.is_empty()
+                            || entry.original_name.to_lowercase().contains(&query)
+                            || entry.format.to_lowercase().contains(&query)
+                            || format!("{}x{}", entry.width, entry.height).contains(&query);
+                        let id = entry.id.to_string();
+                        let needs_attention = self.missing_image_ids.contains(&id)
+                            || self.missing_thumbnail_ids.contains(&id);
+                        let matches_filter = match self.library_filter {
+                            LibraryFilter::All => true,
+                            LibraryFilter::Available => !needs_attention,
+                            LibraryFilter::NeedsAttention => needs_attention,
+                        };
+                        matches_query && matches_filter
+                    })
+                    .cloned()
+                    .collect();
 
                 if self.library_entries.is_empty() {
                     ui.centered_and_justified(|ui| {
-                        ui.label("Your library is empty. Use “Import to library…” to add wallpapers.");
+                        ui.label(
+                            "Your library is empty. Use “Import to library…” to add wallpapers.",
+                        );
                     });
                 } else if entries.is_empty() {
                     ui.centered_and_justified(|ui| {
@@ -541,21 +563,41 @@ impl eframe::App for WustApp {
                                     for (index, entry) in entries.iter().enumerate() {
                                         ui.vertical(|ui| {
                                             let id = entry.id.to_string();
-                                            let selected = self.selected_entry.as_ref()
+                                            let selected = self
+                                                .selected_entry
+                                                .as_ref()
                                                 .is_some_and(|item| item.id == entry.id);
-                                            let missing_image = self.missing_image_ids.contains(&id);
-                                            let missing_thumbnail = self.missing_thumbnail_ids.contains(&id);
+                                            let missing_image =
+                                                self.missing_image_ids.contains(&id);
+                                            let missing_thumbnail =
+                                                self.missing_thumbnail_ids.contains(&id);
                                             let thumbnail_size = egui::vec2(132.0, 76.0);
-                                            let response = match self.thumbnail_cache
-                                                .get(&entry.thumbnail_path).and_then(Option::as_ref) {
-                                                Some(texture) if !missing_image && !missing_thumbnail => ui.add(
-                                                    egui::Image::new((texture.id(), thumbnail_size))
+                                            let response = match self
+                                                .thumbnail_cache
+                                                .get(&entry.thumbnail_path)
+                                                .and_then(Option::as_ref)
+                                            {
+                                                Some(texture)
+                                                    if !missing_image && !missing_thumbnail =>
+                                                {
+                                                    ui.add(
+                                                        egui::Image::new((
+                                                            texture.id(),
+                                                            thumbnail_size,
+                                                        ))
                                                         .sense(egui::Sense::click()),
-                                                ),
+                                                    )
+                                                }
                                                 _ => {
                                                     let (rect, response) = ui.allocate_exact_size(
-                                                        thumbnail_size, egui::Sense::click());
-                                                    ui.painter().rect_filled(rect, 4.0, ui.visuals().faint_bg_color);
+                                                        thumbnail_size,
+                                                        egui::Sense::click(),
+                                                    );
+                                                    ui.painter().rect_filled(
+                                                        rect,
+                                                        4.0,
+                                                        ui.visuals().faint_bg_color,
+                                                    );
                                                     let label = if missing_image {
                                                         "Image missing"
                                                     } else if missing_thumbnail {
@@ -564,7 +606,9 @@ impl eframe::App for WustApp {
                                                         "Preview unavailable"
                                                     };
                                                     ui.painter().text(
-                                                        rect.center(), egui::Align2::CENTER_CENTER, label,
+                                                        rect.center(),
+                                                        egui::Align2::CENTER_CENTER,
+                                                        label,
                                                         egui::FontId::proportional(10.0),
                                                         ui.visuals().weak_text_color(),
                                                     );
@@ -573,13 +617,19 @@ impl eframe::App for WustApp {
                                             };
                                             if selected {
                                                 ui.painter().rect_stroke(
-                                                    response.rect.expand(2.0), 4.0,
-                                                    egui::Stroke::new(2.0, ui.visuals().selection.stroke.color),
+                                                    response.rect.expand(2.0),
+                                                    4.0,
+                                                    egui::Stroke::new(
+                                                        2.0,
+                                                        ui.visuals().selection.stroke.color,
+                                                    ),
                                                     egui::StrokeKind::Outside,
                                                 );
                                             }
                                             let label = truncate_name(&entry.original_name, 19);
-                                            if response.clicked() || ui.selectable_label(selected, label).clicked() {
+                                            if response.clicked()
+                                                || ui.selectable_label(selected, label).clicked()
+                                            {
                                                 self.select_library_entry(entry, context);
                                             }
                                             let state = if missing_image {
@@ -589,7 +639,10 @@ impl eframe::App for WustApp {
                                             } else {
                                                 "Available"
                                             };
-                                            ui.label(format!("{} × {} · {state}", entry.width, entry.height));
+                                            ui.label(format!(
+                                                "{} × {} · {state}",
+                                                entry.width, entry.height
+                                            ));
                                         });
                                         if (index + 1) % columns == 0 {
                                             ui.end_row();
@@ -746,9 +799,15 @@ impl eframe::App for WustApp {
                         ui.label("File");
                         ui.label(&entry.original_name);
                         if self.missing_image_ids.contains(&entry.id.to_string()) {
-                            ui.colored_label(ui.visuals().error_fg_color, "Managed image is missing or inaccessible.");
+                            ui.colored_label(
+                                ui.visuals().error_fg_color,
+                                "Managed image is missing or inaccessible.",
+                            );
                         } else if self.missing_thumbnail_ids.contains(&entry.id.to_string()) {
-                            ui.colored_label(ui.visuals().warn_fg_color, "Thumbnail is missing or inaccessible.");
+                            ui.colored_label(
+                                ui.visuals().warn_fg_color,
+                                "Thumbnail is missing or inaccessible.",
+                            );
                         }
                         ui.add_space(6.0);
                         ui.label("Dimensions");
