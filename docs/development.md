@@ -10,6 +10,7 @@
 
 - `apps/wust-app`: desktop application and UI
 - `crates/wust-core`: platform-independent image validation and metadata
+- `crates/wust-storage`: local library directories and manifest persistence
 - `crates/wust-platform-windows`: Windows wallpaper integration
 
 ## Commands
@@ -53,10 +54,16 @@ The UI refinement milestone includes:
 - Showing image filename, dimensions, format, and file size.
 - Keeping the static wallpaper application flow unchanged.
 
-Wallpaper library/history and animated wallpaper embedding remain out of scope for this milestone.
-
 For manual acceptance, use the [testing guide](testing.md). Before publishing, review the [v0.2 release-readiness audit](release-readiness-v0.2.md).
 
-## Next milestone
+## Scope of v0.3
 
-The proposed scope for v0.3 is documented in the [Wallpaper Management design draft](roadmap-v0.3.md). It is a planning document, not an implementation commitment.
+The v0.3 milestone introduces a local wallpaper library. The first implementation slice is the storage foundation:
+
+- A dedicated `wust-storage` crate.
+- Per-library `library/` and `thumbnails/` directories.
+- A schema-versioned JSON manifest.
+- Atomic manifest persistence.
+- Validation of relative managed paths.
+
+Import transactions, SHA-256 duplicate detection, thumbnail generation, gallery UI, and safe removal are subsequent slices. See [roadmap-v0.3.md](roadmap-v0.3.md) for the implementation baseline.
