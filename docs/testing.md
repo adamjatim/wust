@@ -138,7 +138,7 @@ Use both a landscape image and a portrait image, ideally with an obvious subject
 - [ ] Stretch fills the monitor but may visibly distort the image.
 - [ ] Center preserves the source pixel dimensions and centers the image.
 - [ ] Fill focal point can be changed using horizontal and vertical sliders.
-- [ ] Clicking or dragging the preview moves the crop focal point.
+- [ ] Dragging inside the dashed crop viewport repositions the selected region; the focal sliders provide fine adjustment.
 - [ ] The preview monitor aspect ratio matches the primary Windows display.
 - [ ] The applied wallpaper matches the preview placement and focal point.
 - [ ] Placement and focal point are restored when the same library image is selected after restarting Wust.
