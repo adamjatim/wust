@@ -198,7 +198,9 @@ impl LibraryStore {
         image_temp.write_all(&source_bytes)?;
         image_temp.as_file().sync_all()?;
 
-        let thumbnail = loaded.image.thumbnail(MAX_THUMBNAIL_DIMENSION, MAX_THUMBNAIL_DIMENSION);
+        let thumbnail = loaded
+            .image
+            .thumbnail(MAX_THUMBNAIL_DIMENSION, MAX_THUMBNAIL_DIMENSION);
         let mut thumbnail_temp = NamedTempFile::new_in(self.thumbnails_dir())?;
         thumbnail.write_to(
             &mut std::io::BufWriter::new(thumbnail_temp.as_file_mut()),
@@ -346,16 +348,28 @@ mod tests {
         let temp = tempdir().unwrap();
         let store = LibraryStore::open(temp.path()).unwrap();
         fs::write(store.manifest_path(), r#"{"schema_version":99,"entries":[]}"#).unwrap();
-        assert!(matches!(LibraryStore::open(temp.path()), Err(StorageError::UnsupportedSchema { found: 99, .. })));
+        assert!(matches!(
+            LibraryStore::open(temp.path()),
+            Err(StorageError::UnsupportedSchema { found: 99, .. })
+        ));
     }
 
     #[test]
     fn rejects_paths_that_can_escape_managed_directories() {
         let temp = tempdir().unwrap();
         let store = LibraryStore::open(temp.path()).unwrap();
-        assert!(matches!(store.resolve_managed_path("library", Path::new("../outside.png")), Err(StorageError::InvalidManagedPath)));
-        assert!(matches!(store.resolve_managed_path("library", Path::new("/outside.png")), Err(StorageError::InvalidManagedPath)));
-        assert!(matches!(store.resolve_managed_path("other", Path::new("image.png")), Err(StorageError::InvalidManagedPath)));
+        assert!(matches!(
+            store.resolve_managed_path("library", Path::new("../outside.png")),
+            Err(StorageError::InvalidManagedPath)
+        ));
+        assert!(matches!(
+            store.resolve_managed_path("library", Path::new("/outside.png")),
+            Err(StorageError::InvalidManagedPath)
+        ));
+        assert!(matches!(
+            store.resolve_managed_path("other", Path::new("image.png")),
+            Err(StorageError::InvalidManagedPath)
+        ));
     }
 
     #[test]
@@ -366,7 +380,9 @@ mod tests {
         let original = fs::read(&source).unwrap();
         let store = LibraryStore::open(temp.path().join("store")).unwrap();
         let outcome = store.import_file(&source).unwrap();
-        let ImportOutcome::Imported(entry) = outcome else { panic!("expected import") };
+        let ImportOutcome::Imported(entry) = outcome else {
+            panic!("expected import")
+        };
         let managed = store.resolve_managed_path("library", &entry.image_path).unwrap();
         let thumbnail = store.resolve_managed_path("thumbnails", &entry.thumbnail_path).unwrap();
         assert_eq!(fs::read(&source).unwrap(), original);
@@ -395,7 +411,9 @@ mod tests {
         make_png(&source, 20, 10);
         let original = fs::read(&source).unwrap();
         let store = LibraryStore::open(temp.path().join("store")).unwrap();
-        let ImportOutcome::Imported(entry) = store.import_file(&source).unwrap() else { panic!("expected import") };
+        let ImportOutcome::Imported(entry) = store.import_file(&source).unwrap() else {
+            panic!("expected import")
+        };
         assert!(store.remove(entry.id).unwrap());
         assert_eq!(fs::read(source).unwrap(), original);
         assert!(store.load_manifest().unwrap().entries.is_empty());
