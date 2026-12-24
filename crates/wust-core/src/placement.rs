@@ -30,8 +30,16 @@ impl Default for FocalPoint {
 impl FocalPoint {
     pub fn new(x: f32, y: f32) -> Self {
         Self {
-            x: if x.is_finite() { x.clamp(0.0, 1.0) } else { 0.5 },
-            y: if y.is_finite() { y.clamp(0.0, 1.0) } else { 0.5 },
+            x: if x.is_finite() {
+                x.clamp(0.0, 1.0)
+            } else {
+                0.5
+            },
+            y: if y.is_finite() {
+                y.clamp(0.0, 1.0)
+            } else {
+                0.5
+            },
         }
     }
 }
@@ -106,7 +114,11 @@ pub fn render_wallpaper(
             DynamicImage::ImageRgba8(canvas)
         }
         WallpaperPlacement::Center => {
-            let mut canvas = RgbaImage::from_pixel(target_width, target_height, Rgba([0, 0, 0, 255]));
+            let mut canvas = RgbaImage::from_pixel(
+                target_width,
+                target_height,
+                Rgba([0, 0, 0, 255]),
+            );
             let left = (target_width as i64 - source_width as i64) / 2;
             let top = (target_height as i64 - source_height as i64) / 2;
             imageops::overlay(&mut canvas, source, left, top);
