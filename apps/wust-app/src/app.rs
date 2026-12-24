@@ -624,13 +624,15 @@ impl eframe::App for WustApp {
                                         } else {
                                             visuals.weak_text_color()
                                         };
-                                        ui.painter().text(
-                                            star_rect.center(),
-                                            egui::Align2::CENTER_CENTER,
-                                            if entry.favorite { "★" } else { "☆" },
-                                            egui::FontId::proportional(21.0),
-                                            star_color,
-                                        );
+                                        if entry.favorite || star_response.hovered() {
+                                            ui.painter().text(
+                                                star_rect.center(),
+                                                egui::Align2::CENTER_CENTER,
+                                                if entry.favorite { "★" } else { "☆" },
+                                                egui::FontId::proportional(21.0),
+                                                star_color,
+                                            );
+                                        }
                                         if star_response.hovered() {
                                             let bookmark_label = if entry.favorite {
                                                 "Bookmarked"
