@@ -72,19 +72,23 @@ pub fn render_wallpaper(
         )),
         WallpaperPlacement::Fill => {
             let (crop_width, crop_height) = if source_aspect > target_aspect {
-                ((source_height as f64 * target_aspect).round() as u32, source_height)
+                (
+                    (source_height as f64 * target_aspect).round() as u32,
+                    source_height,
+                )
             } else {
-                (source_width, (source_width as f64 / target_aspect).round() as u32)
+                (
+                    source_width,
+                    (source_width as f64 / target_aspect).round() as u32,
+                )
             };
             let crop_width = crop_width.clamp(1, source_width);
             let crop_height = crop_height.clamp(1, source_height);
             let max_x = source_width - crop_width;
             let max_y = source_height - crop_height;
-            let x = ((focal.x * source_width as f32 - crop_width as f32 / 2.0).round()
-                as i64)
+            let x = ((focal.x * source_width as f32 - crop_width as f32 / 2.0).round() as i64)
                 .clamp(0, max_x as i64) as u32;
-            let y = ((focal.y * source_height as f32 - crop_height as f32 / 2.0).round()
-                as i64)
+            let y = ((focal.y * source_height as f32 - crop_height as f32 / 2.0).round() as i64)
                 .clamp(0, max_y as i64) as u32;
             let cropped = source.crop_imm(x, y, crop_width, crop_height);
             DynamicImage::ImageRgba8(imageops::resize(
@@ -100,11 +104,8 @@ pub fn render_wallpaper(
             let width = ((source_width as f64 * scale).round() as u32).clamp(1, target_width);
             let height = ((source_height as f64 * scale).round() as u32).clamp(1, target_height);
             let resized = imageops::resize(source, width, height, imageops::FilterType::Lanczos3);
-            let mut canvas = RgbaImage::from_pixel(
-                target_width,
-                target_height,
-                Rgba([0, 0, 0, 255]),
-            );
+            let mut canvas =
+                RgbaImage::from_pixel(target_width, target_height, Rgba([0, 0, 0, 255]));
             imageops::overlay(
                 &mut canvas,
                 &resized,
