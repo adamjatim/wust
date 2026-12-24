@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
@@ -10,7 +10,7 @@ struct PendingApply {
     receiver: Receiver<Result<PathBuf, String>>,
 }
 
-struct PendingImageLoad {
+struct PendingThumbnailLoad {\n    receiver: Receiver<Result<image::RgbaImage, String>>,\n    thumbnail_path: PathBuf,\n}\n\nstruct PendingImageLoad {
     receiver: Receiver<Result<wust_core::LoadedImage, String>>,
     path: PathBuf,
     entry: Option<LibraryEntry>,
@@ -22,12 +22,12 @@ pub struct WustApp {
     preview: Option<egui::TextureHandle>,
     placement: WallpaperPlacement,
     focal_x: f32,
-    focal_y: f32,
+    focal_y: f32,\n    crop_zoom: f32,\n    crop_drag_last: Option<egui::Pos2>,
     status: String,
     library: Option<LibraryStore>,
     library_initialized: bool,
     library_entries: Vec<LibraryEntry>,
-    thumbnail_cache: HashMap<PathBuf, Option<egui::TextureHandle>>,
+    thumbnail_cache: HashMap<PathBuf, Option<egui::TextureHandle>>,\n    pending_thumbnails: VecDeque<PendingThumbnailLoad>,
     selected_entry: Option<LibraryEntry>,
     confirm_remove: bool,
     missing_image_ids: HashSet<String>,
@@ -54,12 +54,12 @@ impl Default for WustApp {
             preview: None,
             placement: WallpaperPlacement::default(),
             focal_x: 0.5,
-            focal_y: 0.5,
+            focal_y: 0.5,\n            crop_zoom: 1.0,\n            crop_drag_last: None,
             status: String::new(),
             library: None,
             library_initialized: false,
             library_entries: Vec::new(),
-            thumbnail_cache: HashMap::new(),
+            thumbnail_cache: HashMap::new(),\n            pending_thumbnails: VecDeque::new(),
             selected_entry: None,
             confirm_remove: false,
             missing_image_ids: HashSet::new(),
@@ -141,43 +141,78 @@ impl WustApp {
         match store.load_manifest() {
             Ok(manifest) => {
                 self.library_entries = manifest.entries;
-                self.thumbnail_cache.clear();
+                self.thumbnail_cache.clear();\n                self.pending_thumbnails.clear();
                 self.refresh_integrity_status();
             }
             Err(error) => self.status = format!("Could not read wallpaper library: {error}"),
         }
     }
 
-    fn load_missing_thumbnails(&mut self, context: &egui::Context) {
-        let pending: Vec<_> = self
-            .library_entries
-            .iter()
-            .filter(|entry| !self.thumbnail_cache.contains_key(&entry.thumbnail_path))
-            .cloned()
-            .collect();
-
-        for entry in pending {
-            let texture = self
-                .library
-                .as_ref()
-                .and_then(|store| {
-                    store
-                        .resolve_existing_managed_file("thumbnails", &entry.thumbnail_path)
-                        .ok()
-                })
-                .and_then(|path| image::open(path).ok())
-                .map(|image| {
-                    let rgba = image.to_rgba8();
+        fn load_missing_thumbnails(&mut self, context: &egui::Context) {
+        let mut waiting = VecDeque::new();
+        while let Some(pending) = self.pending_thumbnails.pop_front() {
+            match pending.receiver.try_recv() {
+                Ok(Ok(rgba)) => {
                     let size = [rgba.width() as usize, rgba.height() as usize];
-                    let color_image = egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
-                    context.load_texture(
-                        format!("library-thumbnail-{}", entry.id),
+                    let color_image =
+                        egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
+                    let texture = context.load_texture(
+                        format!("library-thumbnail-{}", pending.thumbnail_path.display()),
                         color_image,
                         egui::TextureOptions::LINEAR,
-                    )
-                });
-            self.thumbnail_cache
-                .insert(entry.thumbnail_path.clone(), texture);
+                    );
+                    self.thumbnail_cache
+                        .insert(pending.thumbnail_path, Some(texture));
+                }
+                Ok(Err(_)) | Err(TryRecvError::Disconnected) => {
+                    self.thumbnail_cache.insert(pending.thumbnail_path, None);
+                }
+                Err(TryRecvError::Empty) => waiting.push_back(pending),
+            }
+        }
+        self.pending_thumbnails = waiting;
+
+        while self.pending_thumbnails.len() < 2 {
+            let Some(entry) = self
+                .library_entries
+                .iter()
+                .find(|entry| {
+                    !self.thumbnail_cache.contains_key(&entry.thumbnail_path)
+                        && !self.pending_thumbnails.iter().any(|pending| {
+                            pending.thumbnail_path == entry.thumbnail_path
+                        })
+                })
+                .cloned()
+            else {
+                break;
+            };
+            let Some(store) = self.library.clone() else {
+                break;
+            };
+            let thumbnail_path = entry.thumbnail_path.clone();
+            let worker_path = thumbnail_path.clone();
+            let (sender, receiver) = mpsc::channel();
+            std::thread::spawn(move || {
+                let result = store
+                    .resolve_existing_managed_file("thumbnails", &worker_path)
+                    .map_err(|error| error.to_string())
+                    .and_then(|path| decode_thumbnail(&path));
+                let _ = sender.send(result);
+            });
+            self.pending_thumbnails.push_back(PendingThumbnailLoad {
+                receiver,
+                thumbnail_path,
+            });
+        }
+
+        let has_more = self.library_entries.iter().any(|entry| {
+            !self.thumbnail_cache.contains_key(&entry.thumbnail_path)
+                && !self.pending_thumbnails.iter().any(|pending| {
+                    pending.thumbnail_path == entry.thumbnail_path
+                })
+        });
+        if has_more || !self.pending_thumbnails.is_empty() {
+            context.request_repaint_after(std::time::Duration::from_millis(16));
         }
     }
 
@@ -448,11 +483,13 @@ impl WustApp {
                 egui::vec2(available.x, available.x / image_aspect)
             };
             let image_rect = egui::Rect::from_center_size(allocated.center(), fitted_size);
-            let (crop_width, crop_height) = if image_aspect > target_aspect {
+            let (base_crop_width, base_crop_height) = if image_aspect > target_aspect {
                 (target_aspect / image_aspect, 1.0)
             } else {
                 (1.0, image_aspect / target_aspect)
             };
+            let crop_width = (base_crop_width / self.crop_zoom).clamp(0.05, 1.0);
+            let crop_height = (base_crop_height / self.crop_zoom).clamp(0.05, 1.0);
             let crop_left = (self.focal_x - crop_width / 2.0).clamp(0.0, 1.0 - crop_width);
             let crop_top = (self.focal_y - crop_height / 2.0).clamp(0.0, 1.0 - crop_height);
             let crop_rect = egui::Rect::from_min_max(
@@ -466,13 +503,26 @@ impl WustApp {
                 ),
             );
 
-            if response.dragged() || response.clicked() {
-                if let Some(pointer) = response.interact_pointer_pos() {
-                    if image_rect.contains(pointer) {
-                        self.focal_x =
-                            ((pointer.x - image_rect.left()) / image_rect.width()).clamp(0.0, 1.0);
-                        self.focal_y =
-                            ((pointer.y - image_rect.top()) / image_rect.height()).clamp(0.0, 1.0);
+            if response.drag_started() {
+                self.crop_drag_last = response.interact_pointer_pos();
+            }
+            if response.dragged() {
+                if let (Some(pointer), Some(previous)) =
+                    (response.interact_pointer_pos(), self.crop_drag_last)
+                {
+                    let delta = pointer - previous;
+                    self.focal_x = (self.focal_x + delta.x / image_rect.width()).clamp(0.0, 1.0);
+                    self.focal_y = (self.focal_y + delta.y / image_rect.height()).clamp(0.0, 1.0);
+                    self.crop_drag_last = Some(pointer);
+                }
+            } else {
+                self.crop_drag_last = None;
+                if response.clicked() {
+                    if let Some(pointer) = response.interact_pointer_pos() {
+                        if image_rect.contains(pointer) {
+                            self.focal_x = (pointer.x - image_rect.left()) / image_rect.width();
+                            self.focal_y = (pointer.y - image_rect.top()) / image_rect.height();
+                        }
                     }
                 }
             }
@@ -521,14 +571,14 @@ impl WustApp {
             draw_dashed_rect(
                 painter,
                 crop_rect,
-                egui::Stroke::new(2.0, egui::Color32::WHITE),
+                egui::Stroke::new(2.0_f32, egui::Color32::WHITE),
                 9.0,
                 5.0,
             );
             painter.rect_stroke(
                 crop_rect,
                 0.0,
-                egui::Stroke::new(1.0, egui::Color32::from_black_alpha(180)),
+                egui::Stroke::new(1.0_f32, egui::Color32::from_black_alpha(180)),
                 egui::StrokeKind::Inside,
             );
             painter.text(
@@ -902,7 +952,7 @@ impl eframe::App for WustApp {
                                     egui::Slider::new(&mut self.focal_y, 0.0..=1.0)
                                         .show_value(true),
                                 );
-                                ui.label("Drag anywhere on the preview to adjust both axes.");
+                                ui.label("Crop zoom");\n                                ui.add(egui::Slider::new(&mut self.crop_zoom, 1.0..=3.0).text("Zoom").show_value(true));\n                                ui.label("Drag the crop frame to reposition it on both axes.");
                             }
                             ui.add_space(10.0);
                             ui.separator();
@@ -1005,7 +1055,7 @@ impl eframe::App for WustApp {
     }
 }
 
-fn draw_dashed_rect(
+fn decode_thumbnail(path: &std::path::Path) -> Result<image::RgbaImage, String> {\n    image::open(path)\n        .map(|image| image.thumbnail(240, 140).to_rgba8())\n        .map_err(|error| error.to_string())\n}\n\nfn draw_dashed_rect(
     painter: &egui::Painter,
     rect: egui::Rect,
     stroke: egui::Stroke,
