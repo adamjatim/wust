@@ -154,7 +154,7 @@ impl WustApp {
                 .map(|image| {
                     let rgba = image.to_rgba8();
                     let size = [rgba.width() as usize, rgba.height() as usize];
-                    let color_image = egui::ColorImage::from_rgba_unmultiplied(size, preview_image.as_raw());
+                    let color_image = egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
                     context.load_texture(
                         format!("library-thumbnail-{}", entry.id),
                         color_image,
@@ -223,7 +223,7 @@ impl WustApp {
             Ok(loaded) => {
                 let preview_image = loaded.image.thumbnail(2560, 2560).to_rgba8();
                 let size = [preview_image.width() as usize, preview_image.height() as usize];
-                let color_image = egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
+                let color_image = egui::ColorImage::from_rgba_unmultiplied(size, preview_image.as_raw());
                 self.preview = Some(context.load_texture(
                     "wallpaper-preview",
                     color_image,
@@ -251,9 +251,9 @@ impl WustApp {
 
         match load_image(&path) {
             Ok(loaded) => {
-                let rgba = loaded.image.to_rgba8();
-                let size = [rgba.width() as usize, rgba.height() as usize];
-                let color_image = egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
+                let preview_image = loaded.image.thumbnail(2560, 2560).to_rgba8();
+                let size = [preview_image.width() as usize, preview_image.height() as usize];
+                let color_image = egui::ColorImage::from_rgba_unmultiplied(size, preview_image.as_raw());
 
                 self.preview = Some(context.load_texture(
                     "wallpaper-preview",
