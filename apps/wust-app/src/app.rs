@@ -491,11 +491,7 @@ impl eframe::App for WustApp {
                             "light".to_owned(),
                             "Light",
                         );
-                        ui.selectable_value(
-                            &mut self.theme_preference,
-                            "dark".to_owned(),
-                            "Dark",
-                        );
+                        ui.selectable_value(&mut self.theme_preference, "dark".to_owned(), "Dark");
                     });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.label("v0.3 · Library & placement");
