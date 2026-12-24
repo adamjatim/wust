@@ -1,6 +1,6 @@
 # Wust
 
-A lightweight, open-source live wallpaper application for Windows, built with Rust.
+A lightweight desktop wallpaper application for Windows, built with Rust.
 
 Wust is in early development. The first milestone focuses on a reliable static-wallpaper foundation; animated wallpaper support is a later research milestone.
 
