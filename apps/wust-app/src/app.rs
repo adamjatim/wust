@@ -440,10 +440,24 @@ impl eframe::App for WustApp {
                             );
                         });
                     if self.placement == WallpaperPlacement::Fill {
-                        ui.label("Focal point · horizontal");
-                        ui.add(egui::Slider::new(&mut self.focal_x, 0.0..=1.0).show_value(false));
-                        ui.label("Focal point · vertical");
-                        ui.add(egui::Slider::new(&mut self.focal_y, 0.0..=1.0).show_value(false));
+                        if let Some(info) = &self.image_info {
+                            let target_aspect = wust_platform_windows::primary_display_size()
+                                .map(|(width, height)| width as f32 / height as f32)
+                                .unwrap_or(16.0 / 9.0);
+                            if info.width as f32 / info.height as f32 > target_aspect {
+                                ui.label("Horizontal crop focus");
+                                ui.add(
+                                    egui::Slider::new(&mut self.focal_x, 0.0..=1.0)
+                                        .show_value(false),
+                                );
+                            } else {
+                                ui.label("Vertical crop focus");
+                                ui.add(
+                                    egui::Slider::new(&mut self.focal_y, 0.0..=1.0)
+                                        .show_value(false),
+                                );
+                            }
+                        }
                         ui.label(
                             "You can also click or drag on the preview to reposition the crop.",
                         );
