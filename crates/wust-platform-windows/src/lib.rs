@@ -1,9 +1,9 @@
 use std::path::{Path, PathBuf};
 
 use thiserror::Error;
-use wust_core::{FocalPoint, WallpaperPlacement};
 #[cfg(windows)]
 use wust_core::render_wallpaper;
+use wust_core::{FocalPoint, WallpaperPlacement};
 
 #[derive(Debug, Error)]
 pub enum WallpaperError {
@@ -24,9 +24,7 @@ pub enum WallpaperError {
 /// Returns the primary display dimensions when running on Windows.
 #[cfg(windows)]
 pub fn primary_display_size() -> Option<(u32, u32)> {
-    use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN,
-    };
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN};
     let width = unsafe { GetSystemMetrics(SM_CXSCREEN) };
     let height = unsafe { GetSystemMetrics(SM_CYSCREEN) };
     (width > 0 && height > 0).then_some((width as u32, height as u32))
@@ -39,11 +37,7 @@ pub fn primary_display_size() -> Option<(u32, u32)> {
 
 /// Applies a wallpaper using Fill placement and a centered focal point.
 pub fn apply_static_wallpaper(source: &Path) -> Result<PathBuf, WallpaperError> {
-    apply_static_wallpaper_with_placement(
-        source,
-        WallpaperPlacement::Fill,
-        FocalPoint::default(),
-    )
+    apply_static_wallpaper_with_placement(source, WallpaperPlacement::Fill, FocalPoint::default())
 }
 
 /// Renders the source to the primary display resolution before applying it.
