@@ -260,6 +260,13 @@ mod tests {
 
     #[test]
     fn focal_point_is_clamped() {
-        assert_eq!(FocalPoint::new(-2.0, 4.0), FocalPoint { x: 0.0, y: 1.0, zoom: 1.0 });
+        assert_eq!(
+            FocalPoint::new(-2.0, 4.0),
+            FocalPoint {
+                x: 0.0,
+                y: 1.0,
+                zoom: 1.0
+            }
+        );
     }
 }
