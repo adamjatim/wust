@@ -44,8 +44,7 @@ impl WustApp {
                 Ok(image) => {
                     let rgba = image.to_rgba8();
                     let size = [rgba.width() as usize, rgba.height() as usize];
-                    let color_image =
-                        egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
+                    let color_image = egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
 
                     self.preview = Some(context.load_texture(
                         "wallpaper-preview",
@@ -95,8 +94,7 @@ impl WustApp {
 
         let (image_rect, uv) = match self.preview_mode {
             PreviewMode::Fit => {
-                let scale = (viewport.width() / image_size.x)
-                    .min(viewport.height() / image_size.y);
+                let scale = (viewport.width() / image_size.x).min(viewport.height() / image_size.y);
                 (
                     egui::Rect::from_center_size(viewport.center(), image_size * scale),
                     egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0)),
@@ -106,17 +104,11 @@ impl WustApp {
                 let uv = if image_aspect > viewport_aspect {
                     let visible_width = viewport_aspect / image_aspect;
                     let margin = (1.0 - visible_width) / 2.0;
-                    egui::Rect::from_min_max(
-                        egui::pos2(margin, 0.0),
-                        egui::pos2(1.0 - margin, 1.0),
-                    )
+                    egui::Rect::from_min_max(egui::pos2(margin, 0.0), egui::pos2(1.0 - margin, 1.0))
                 } else {
                     let visible_height = image_aspect / viewport_aspect;
                     let margin = (1.0 - visible_height) / 2.0;
-                    egui::Rect::from_min_max(
-                        egui::pos2(0.0, margin),
-                        egui::pos2(1.0, 1.0 - margin),
-                    )
+                    egui::Rect::from_min_max(egui::pos2(0.0, margin), egui::pos2(1.0, 1.0 - margin))
                 };
                 (viewport, uv)
             }
@@ -138,12 +130,9 @@ impl eframe::App for WustApp {
                 ui.heading("Wust");
                 ui.separator();
                 ui.label("Static wallpaper");
-                ui.with_layout(
-                    egui::Layout::right_to_left(egui::Align::Center),
-                    |ui| {
-                        ui.label("v0.2 · UI refinement");
-                    },
-                );
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.label("v0.2 · UI refinement");
+                });
             });
         });
 
@@ -198,16 +187,8 @@ impl eframe::App for WustApp {
                 egui::ComboBox::from_label("Preview mode")
                     .selected_text(self.preview_mode.label())
                     .show_ui(ui, |ui| {
-                        ui.selectable_value(
-                            &mut self.preview_mode,
-                            PreviewMode::Fit,
-                            "Fit",
-                        );
-                        ui.selectable_value(
-                            &mut self.preview_mode,
-                            PreviewMode::Fill,
-                            "Fill",
-                        );
+                        ui.selectable_value(&mut self.preview_mode, PreviewMode::Fit, "Fit");
+                        ui.selectable_value(&mut self.preview_mode, PreviewMode::Fill, "Fill");
                         ui.selectable_value(
                             &mut self.preview_mode,
                             PreviewMode::ActualSize,
