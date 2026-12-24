@@ -548,7 +548,7 @@ mod tests {
         let store = LibraryStore::open(temp.path().join("store")).unwrap();
         let outside = temp.path().join("outside.png");
         make_png(&outside, 10, 10);
-        symlink(&outside, store.library_dir().join("linked.png"));
+        symlink(&outside, store.library_dir().join("linked.png")).unwrap();
         let entry = LibraryEntry {
             id: Uuid::new_v4(),
             original_name: "linked.png".to_owned(),
