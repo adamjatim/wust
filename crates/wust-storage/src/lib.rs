@@ -213,9 +213,15 @@ impl LibraryStore {
         image_temp.write_all(&source_bytes)?;
         image_temp.as_file().sync_all()?;
 
-        let thumbnail = loaded
-            .image
-            .thumbnail(MAX_THUMBNAIL_DIMENSION, MAX_THUMBNAIL_DIMENSION);
+        let thumbnail = if loaded.info.width > MAX_THUMBNAIL_DIMENSION
+            || loaded.info.height > MAX_THUMBNAIL_DIMENSION
+        {
+            loaded
+                .image
+                .thumbnail(MAX_THUMBNAIL_DIMENSION, MAX_THUMBNAIL_DIMENSION)
+        } else {
+            loaded.image.clone()
+        };
         let mut thumbnail_temp = NamedTempFile::new_in(self.thumbnails_dir())?;
         let mut thumbnail_writer = std::io::BufWriter::new(thumbnail_temp.as_file_mut());
         thumbnail.write_to(&mut thumbnail_writer, image::ImageFormat::Jpeg)?;
