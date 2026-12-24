@@ -31,6 +31,8 @@ pub struct LibraryEntry {
     pub placement: WallpaperPlacement,
     #[serde(default)]
     pub focal_point: FocalPoint,
+    #[serde(default)]
+    pub favorite: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -255,6 +257,7 @@ impl LibraryStore {
             imported_at: Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true),
             placement: WallpaperPlacement::default(),
             focal_point: FocalPoint::default(),
+            favorite: false,
         };
         manifest.entries.push(entry.clone());
 
@@ -292,6 +295,17 @@ impl LibraryStore {
         };
         entry.placement = placement;
         entry.focal_point = FocalPoint::new(focal_point.x, focal_point.y);
+        self.save_manifest(&manifest)?;
+        Ok(true)
+    }
+
+    /// Updates the favorite state for a library entry.
+    pub fn update_favorite(&self, id: Uuid, favorite: bool) -> Result<bool, StorageError> {
+        let mut manifest = self.load_manifest()?;
+        let Some(entry) = manifest.entries.iter_mut().find(|entry| entry.id == id) else {
+            return Ok(false);
+        };
+        entry.favorite = favorite;
         self.save_manifest(&manifest)?;
         Ok(true)
     }
@@ -383,6 +397,7 @@ mod tests {
             imported_at: "2026-12-24T00:00:00Z".to_owned(),
             placement: WallpaperPlacement::default(),
             focal_point: FocalPoint::default(),
+            favorite: false,
         };
         store
             .save_manifest(&LibraryManifest {
@@ -414,6 +429,7 @@ mod tests {
         let loaded = store.load_manifest().unwrap();
         assert_eq!(loaded.entries[0].placement, WallpaperPlacement::default());
         assert_eq!(loaded.entries[0].focal_point, FocalPoint::default());
+        assert!(!loaded.entries[0].favorite);
     }
 
     #[test]
@@ -562,6 +578,7 @@ mod tests {
             imported_at: "2026-12-24T00:00:00Z".to_owned(),
             placement: WallpaperPlacement::default(),
             focal_point: FocalPoint::default(),
+            favorite: false,
         };
         store
             .save_manifest(&LibraryManifest {
