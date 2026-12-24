@@ -211,10 +211,7 @@ impl WustApp {
         let path = match store.resolve_existing_managed_file("library", &entry.image_path) {
             Ok(path) if path.is_file() => path,
             Ok(_) => {
-                self.status = format!(
-                    "Managed wallpaper file is missing: {}",
-                    entry.original_name
-                );
+                self.status = format!("Managed wallpaper file is missing: {}", entry.original_name);
                 return;
             }
             Err(error) => {
