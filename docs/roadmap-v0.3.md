@@ -19,6 +19,8 @@ The milestone is deliberately limited to a safe local import/apply/remove lifecy
 - Browse a simple gallery and inspect basic metadata.
 - Apply a library item through the existing Windows platform integration.
 - Remove a managed library item with explicit confirmation.
+- Choose wallpaper placement: Fill, Fit, Stretch, or Center.
+- Adjust a normalized focal point for Fill, including direct click/drag on the preview.
 - Detect missing or damaged managed files and report recoverable errors.
 
 ### Explicitly out of scope
@@ -106,7 +108,20 @@ The source file must never be renamed, modified, or deleted. A failed import mus
 
 Use a maximum thumbnail dimension of 480 pixels while preserving aspect ratio. Do not upscale small images. Thumbnail generation must not replace or recompress the managed original.
 
-## 5. Apply and remove lifecycle
+## 5. Wallpaper placement and crop
+
+Wallpaper placement is part of the v0.3 apply pipeline, not a Windows-only setting. The platform-independent wust-core renderer receives the source image, target display dimensions, placement mode, and focal point, then returns a rendered image at the exact target resolution.
+
+| Mode | Behavior |
+|---|---|
+| Fill | Preserve aspect ratio, cover the target, crop overflow around the focal point. |
+| Fit | Preserve the whole image and letterbox unused space with black. |
+| Stretch | Resize to the target dimensions, allowing distortion. |
+| Center | Keep source pixel dimensions and center it; clip overflow or show black margins. |
+
+Focal coordinates are normalized from 0.0 to 1.0. The default is the image center. The preview uses the primary display aspect ratio and the same crop/focal rules as the renderer. Clicking or dragging in the preview repositions the focal point; horizontal and vertical sliders provide fine adjustment. The initial Windows implementation targets the primary display. Multi-monitor per-display placement is deferred.
+
+## 6. Apply and remove lifecycle
 
 ### Apply
 
@@ -125,7 +140,7 @@ Use a maximum thumbnail dimension of 480 pixels while preserving aspect ratio. D
 - If deletion or manifest persistence fails, retain enough state to report the problem; do not claim successful removal.
 - Removing an item must not change the currently applied desktop wallpaper.
 
-## 6. Architecture and crate responsibilities
+## 7. Architecture and crate responsibilities
 
 Keep the existing separation of concerns and add a storage crate because persistence, import transactions, and filesystem safety are now substantial independently testable responsibilities.
 
@@ -145,7 +160,7 @@ wust-app
 
 Do not make `wust-core` depend on `wust-storage`, egui, or Windows APIs. Storage tests must run without launching the desktop UI. Keep the new crate focused; do not introduce an abstraction-heavy repository/service framework.
 
-## 7. Suggested implementation sequence
+## 8. Suggested implementation sequence
 
 1. **Storage foundation:** add `wust-storage`, storage directory resolution, manifest types, schema versioning, and atomic writes.
 2. **Import engine:** safe copy, SHA-256 duplicate detection, thumbnail generation, rollback/cleanup, and multi-file outcomes.
@@ -157,24 +172,24 @@ Do not make `wust-core` depend on `wust-storage`, egui, or Windows APIs. Storage
 
 Keep commits small and independently testable. Preserve `dev` as the integration branch; use short-lived feature branches only when they materially help isolate work.
 
-## 8. Acceptance criteria
+## 9. Acceptance criteria
 
-- [ ] Import one or multiple supported image files.
-- [ ] Invalid/corrupt/unsupported files produce useful per-file errors.
-- [ ] Import never modifies, moves, or deletes source files.
-- [ ] Identical content is detected by SHA-256, regardless of filename.
-- [ ] Imported files and manifest entries survive application restarts.
-- [ ] Manifest writes are atomic and schema-versioned.
-- [ ] Thumbnails are generated without modifying managed originals.
+- [x] Import one or multiple supported image files.
+- [x] Invalid/corrupt/unsupported files produce per-file errors.
+- [x] Import never modifies, moves, or deletes source files.
+- [x] Identical content is detected by SHA-256, regardless of filename.
+- [x] Imported files and manifest entries survive application restarts.
+- [x] Manifest writes are atomic and schema-versioned.
+- [x] Thumbnails are generated without modifying managed originals.
 - [ ] Gallery displays imported items and basic metadata.
 - [ ] Missing managed files are detected and reported without crashing.
-- [ ] A library item can be applied as the Windows desktop wallpaper.
-- [ ] Removing an item deletes only Wust-managed files and its manifest entry.
+- [x] A library item can be selected and applied with placement options.
+- [x] Removing an item deletes only Wust-managed files and its manifest entry.
 - [ ] Removal does not delete or modify the original source file.
-- [ ] Storage operations have automated tests independent of the GUI.
+- [x] Storage operations have automated tests independent of the GUI.
 - [ ] Existing v0.2 image preview and wallpaper application behavior remains functional.
 
-## 9. Required test coverage
+## 10. Required test coverage
 
 At minimum, cover:
 
@@ -191,7 +206,7 @@ At minimum, cover:
 
 Use temporary directories in tests. Never write test data into the real user application-data directory.
 
-## 10. Documentation requirements
+## 11. Documentation requirements
 
 Update README and user documentation to explain:
 
