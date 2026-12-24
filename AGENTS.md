@@ -1,0 +1,128 @@
+# Wust agent handoff
+
+This file is the first-stop project brief for coding agents. Read it before changing code. The repository's source code and tests are authoritative; docs describe intended behavior and must be kept aligned with implementation.
+
+## Product identity and current stage
+
+Wust is a lightweight Windows desktop wallpaper manager written in Rust. It is in active pre-release development on the dev branch. The current implementation is the static wallpaper and local-library foundation (v0.3 work in progress). Animated wallpaper is planned, not implemented.
+
+Do not describe planned multimedia features as available. Do not claim performance is optimized or measured unless a benchmark/profile log exists for the relevant scenario.
+
+## What works today
+
+- Select static PNG, JPEG, WebP, and BMP files.
+- Validate and decode images and display image metadata.
+- Preview wallpaper placement modes: Fill, Fit, Stretch, and Center.
+- Apply a static wallpaper on Windows using the Windows desktop wallpaper API.
+- Store imported copies in the per-user Wust data directory.
+- Import multiple supported images; detect duplicate file contents with SHA-256.
+- Generate bounded JPEG thumbnails during import.
+- Persist library entries in a versioned JSON manifest with atomic replacement.
+- Browse/search the local library, select a wallpaper, and inspect metadata.
+- Bookmark/favorite library entries and persist the favorite flag.
+- Remove Wust-managed copies with confirmation while preserving original imported files.
+- Detect missing managed images and thumbnails and rescan library integrity.
+- Persist placement/focal point per library entry.
+- Show a dashed, non-destructive Fill crop viewport. Crop zoom preserves the target display aspect ratio; the frame can be repositioned within the image.
+- Decode wallpaper previews in a worker thread and downscale preview images to a maximum 1280 px longest edge.
+- Decode/downscale library thumbnails in background workers (maximum two concurrent decoders); upload bounded 240 x 140 textures to egui.
+- Run wallpaper rendering and apply in a worker thread.
+- Offer System, Light, and Dark UI themes.
+
+## Not implemented / known work
+
+- Import currently performs storage work synchronously and must be profiled/converted to a background task if it causes UI stalls.
+- Thumbnail benchmark harness exists, but no accepted performance baseline is recorded until it is run on a Windows development machine.
+- CPU/memory profiling scripts exist; real workload measurements still need to be captured and committed.
+- Windows WorkerW/Progman desktop hosting is research only.
+- libmpv integration, GIF/video/audio playback, pause/resume, seek, FPS limiting, and animated wallpaper lifecycle are not implemented.
+- Multi-monitor wallpaper selection and per-monitor playback are not implemented.
+- No release claim should be made before Windows manual acceptance testing.
+
+## Workspace map
+
+- apps/wust-app: egui/eframe desktop UI, navigation, user interactions, worker orchestration.
+- crates/wust-core: platform-independent image validation, metadata, placement enum, focal point, and final wallpaper rendering.
+- crates/wust-storage: local library manifest, safe managed paths, imports, hashing, thumbnails, favorites, placement persistence, removal.
+- crates/wust-platform-windows: Windows display resolution, rendered BMP persistence, and Windows wallpaper API.
+- docs/: architecture, development, test guides, milestone roadmaps, profiling, multimedia design.
+- scripts/: Windows benchmark and CPU/memory profiling helpers.
+
+Dependency direction:
+- wust-app -> wust-core, wust-storage, wust-platform-windows.
+- wust-storage -> wust-core.
+- wust-core must not depend on egui, storage, or Windows APIs.
+- wust-media is a future crate and must not be added until its design gates are met.
+
+## Key runtime flows
+
+### Select and preview
+1. UI obtains a user-selected path or a safely resolved library path.
+2. A worker calls wust_core::load_image and creates a bounded 1280 px preview.
+3. UI thread receives the decoded result and uploads the bounded image as an egui texture.
+4. Library thumbnail workers decode/downscale to 240 x 140; no thumbnail decode should occur in the egui update thread.
+
+### Apply
+1. Save selected library placement metadata when applicable.
+2. A worker calls wust-platform-windows with source path, placement, and focal point (including crop zoom).
+3. wust-core renders the final output at the primary display dimensions.
+4. Windows platform code persists the BMP and updates the desktop wallpaper.
+5. UI polls the worker channel and updates status; never block the UI waiting for the result.
+
+### Library
+- Wust-managed data lives under %LOCALAPPDATA%/Wust on Windows.
+- Import copies source files; it must never move, rewrite, or delete originals.
+- The manifest is the authoritative index and stores relative managed paths.
+- Resolve managed paths through LibraryStore APIs. Never concatenate arbitrary manifest paths and delete/read them directly.
+- Favorite and placement metadata changes must be persisted through LibraryStore methods.
+
+## Build, test, and lint
+
+Run from the repository root:
+
+    cargo fmt --all -- --check
+    cargo test --workspace
+    cargo clippy --workspace --all-targets -- -D warnings
+    cargo check --workspace --all-targets
+
+The Windows CI job is important because wallpaper platform integration is Windows-specific. Do not treat Linux-only compilation as sufficient validation.
+
+Thumbnail benchmark on Windows:
+
+    powershell -ExecutionPolicy Bypass -File scripts/benchmark-thumbnails.ps1
+
+CPU/memory sampling on Windows (start Wust and load a representative library first):
+
+    powershell -ExecutionPolicy Bypass -File scripts/profile-windows.ps1 -DurationSeconds 120
+
+Keep benchmark/profile outputs with machine specs, build profile, library size, and scenario notes. The current thumbnail log explicitly says no baseline has been recorded.
+
+## Coding constraints
+
+- Keep changes scoped, small, testable, and committed to dev unless the user asks otherwise.
+- Preserve crate boundaries; do not introduce UI dependencies into wust-core or wust-storage.
+- Use worker threads/channels for potentially slow image decode, resize, disk, and platform apply operations.
+- Bound concurrency and image dimensions. Avoid spawning one worker per library item.
+- Cache failed thumbnail loads so they are not retried every frame.
+- Use explicit f32 suffixes for egui geometry/stroke literals where type inference is ambiguous; CI denies warnings.
+- Keep old manifest compatibility with serde defaults when adding optional fields.
+- Add unit tests for core placement and storage behavior. Add regression tests for serialization/migration.
+- Keep README, docs/architecture.md, docs/development.md, and this file synchronized when capabilities change.
+- Do not add libmpv until the standalone rendering proof of concept, packaging/licensing review, and profiling gates are completed.
+
+## Roadmap
+
+1. Finish static v0.3 behavior and CI.
+2. Run and record thumbnail benchmark on Windows.
+3. Capture CPU/memory profiles for startup, library browsing, selection, and repeated Apply.
+4. Move import to a background worker if profiling confirms a visible stall; profile before/after.
+5. Verify crop preview and final applied output match, including crop zoom persistence.
+6. Complete Windows manual acceptance and update release-readiness documentation.
+7. Research WorkerW and libmpv API/bindings, packaging, codecs, and licensing.
+8. Build a standalone libmpv video/audio proof of concept.
+9. Add wust-media with a worker-owned libmpv session, typed commands/events, pause/resume, seeking, volume/mute, and FPS pacing.
+10. Integrate GIF/video/audio wallpaper and test long-running resource stability.
+
+## Required handoff discipline
+
+Before coding, inspect the relevant implementation and tests. After coding, run or inspect CI. Distinguish clearly between implemented, tested, profiled, and merely planned. Update docs when the behavior or architecture changes. Do not silently change manifest semantics or user data paths.
