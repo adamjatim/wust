@@ -151,3 +151,31 @@ Use both a landscape image and a portrait image, ideally with an obvious subject
 - Fit and Center use a black background for unused desktop area.
 - Placement/focal settings are saved per library entry when the user saves placement or applies that wallpaper.
 - Automated CI does not replace real Windows acceptance testing.
+
+
+## v0.3 crop viewport and responsiveness checks
+
+Use landscape and portrait images with recognizable subjects near different edges.
+
+- [ ] The Fill crop viewport uses the primary display aspect ratio.
+- [ ] The area outside the dashed crop frame is visibly dimmed.
+- [ ] Dragging the crop frame changes its position rather than moving only a point marker.
+- [ ] At crop zoom above 1.0, the frame can be moved horizontally and vertically while remaining inside the image.
+- [ ] Increasing crop zoom makes the selected region smaller without changing its aspect ratio.
+- [ ] Returning crop zoom to 1.0 restores the maximum Fill crop region.
+- [ ] Saving/applying a library wallpaper persists focal position and crop zoom.
+- [ ] The final desktop wallpaper shows the same selected region as the preview.
+- [ ] Selecting a different library item restores that item's own crop zoom and focal position.
+
+## Performance capture
+
+Do not mark performance optimized based only on code inspection. Record actual Windows measurements.
+
+- [ ] Run scripts/benchmark-thumbnails.ps1 and retain the appended log.
+- [ ] Confirm the benchmark reports all 32 fixtures and bounded output dimensions.
+- [ ] Open a large library and verify thumbnail decoding does not freeze navigation or scrolling.
+- [ ] Capture a 120-second CPU/memory CSV with scripts/profile-windows.ps1.
+- [ ] Record machine CPU/RAM, Windows version, Rust version, build profile, library item count, and image dimensions.
+- [ ] Repeat selection and Apply enough times to check that Private Bytes stabilizes.
+- [ ] Compare cold-start and warm-cache runs separately.
+- [ ] Note any visible stalls during import; import remains synchronous until separately optimized.
