@@ -14,6 +14,8 @@ fn main() -> eframe::Result<()> {
     eframe::run_native(
         "Wust",
         options,
-        Box::new(|creation_context| Ok(Box::new(app::WustApp::from_creation_context(creation_context)))),
+        Box::new(|creation_context| {
+            Ok(Box::new(app::WustApp::from_creation_context(creation_context)))
+        }),
     )
 }
