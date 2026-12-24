@@ -19,7 +19,7 @@ Pre-release development. APIs and project structure may change.
 
 The v0.3 library stores imported copies under `%LOCALAPPDATA%/Wust/` on Windows. Importing never moves or modifies the original file. Wust keeps a versioned JSON manifest, SHA-256 content hashes, and JPEG gallery thumbnails (maximum dimension 480 px). Removing a library item deletes only Wust-managed copies.
 
-Wallpaper placement supports Fill, Fit, Stretch, and Center. Fill supports a focal point that can be adjusted with the preview or sliders so portrait and off-ratio images retain the intended subject.
+Wallpaper placement supports Fill, Fit, Stretch, and Center. Fill supports a focal point that can be adjusted with the preview or sliders so portrait and off-ratio images retain the intended subject. Placement and focal-point choices are saved with each library item.
 
 ## Development
 
