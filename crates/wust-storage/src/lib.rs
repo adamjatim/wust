@@ -56,6 +56,8 @@ pub enum StorageError {
     InvalidManagedPath,
     #[error("Image import failed: {0}")]
     Image(#[from] wust_core::ImageValidationError),
+    #[error("Image encoding failed: {0}")]
+    ImageEncoding(#[from] image::ImageError),
     #[error("The selected image format cannot be stored by Wust.")]
     UnsupportedImageFormat,
     #[error("The managed file could not be safely resolved beneath the library directory.")]
