@@ -5,6 +5,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use image::{DynamicImage, ImageFormat};
 use thiserror::Error;
 
+mod placement;
+pub use placement::{render_wallpaper, FocalPoint, WallpaperPlacement};
+
 #[derive(Debug, Clone)]
 pub struct ImageInfo {
     pub path: PathBuf,
