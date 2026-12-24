@@ -60,3 +60,27 @@ This second run on the same reported runner model is a useful repeatability chec
 ## Local Windows benchmark attempts — 2026-12-25
 
 Four local invocations were recorded on an AMD Ryzen 5 7535HS system (12 logical processors, 13.7 GiB reported available memory, Windows 10.0.26300, Rust 1.100.1). The previous PowerShell logging pipeline appended UTF-16 output to this UTF-8 Markdown file and did not preserve the benchmark result lines. No local timing is claimed from those attempts. The script has been corrected to write UTF-8 without a BOM and to capture the Cargo output; rerun it to establish a valid local baseline.
+=== Wust thumbnail benchmark ===
+timestamp=2026-12-25T06:55:23.8746438+07:00
+host=DESKTOP-JISOR10 os=Microsoft Windows NT 10.0.26300.0
+cpu=AMD Ryzen 5 7535HS with Radeon Graphics ram_gb=13.7 build_profile=test
+rustc=rustc 1.100.1 (20ddd0171 2026-11-25)
+=== Wust thumbnail benchmark ===
+timestamp=2026-12-25T06:55:51.0448461+07:00
+host=DESKTOP-JISOR10 os=Microsoft Windows NT 10.0.26300.0
+cpu=AMD Ryzen 5 7535HS with Radeon Graphics ram_gb=13.7 build_profile=test
+rustc=rustc 1.100.1 (20ddd0171 2026-11-25)
+=== Wust thumbnail benchmark ===
+timestamp=2026-12-25T06:57:25.8045965+07:00
+host=DESKTOP-JISOR10 os=Microsoft Windows NT 10.0.26300.0
+cpu=AMD Ryzen 5 7535HS with Radeon Graphics ram_gb=13.7 build_profile=test
+rustc=rustc 1.100.1 (20ddd0171 2026-11-25)
+running 1 test
+thumbnail_benchmark,scenario=gallery,items=32,source_dimensions=480x270,input_bytes=415808,output_pixels=1036800,elapsed_ms=1175
+thumbnail_benchmark,scenario=oversized,items=8,source_dimensions=1600x900,input_bytes=1101498,output_pixels=259200,elapsed_ms=2781
+test app::thumbnail_benchmark::thumbnail_decode_benchmark ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 7.68s
+[stderr]    Compiling wust-app v0.1.0 (C:\Users\ling\Documents\_Rust\wust\apps\wust-app)
+[stderr]     Finished `test` profile [unoptimized + debuginfo] target(s) in 2.66s
+[stderr]      Running unittests src\main.rs (target\debug\build\wust-app/9834eb920b934c76\out\wust_app-9834eb920b934c76.exe)
+benchmark_finished=2026-12-25T06:57:41.2563650+07:00
