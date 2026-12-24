@@ -294,7 +294,8 @@ impl LibraryStore {
             return Ok(false);
         };
         entry.placement = placement;
-        entry.focal_point = FocalPoint::new(focal_point.x, focal_point.y).with_zoom(focal_point.zoom);
+        entry.focal_point =
+            FocalPoint::new(focal_point.x, focal_point.y).with_zoom(focal_point.zoom);
         self.save_manifest(&manifest)?;
         Ok(true)
     }
