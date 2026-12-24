@@ -235,6 +235,30 @@ mod tests {
     }
 
     #[test]
+    fn crop_zoom_changes_the_visible_source_region() {
+        let mut source = RgbaImage::new(400, 100);
+        for (x, _, pixel) in source.enumerate_pixels_mut() {
+            *pixel = Rgba([x as u8, 0, 0, 255]);
+        }
+        let source = DynamicImage::ImageRgba8(source);
+        let normal = render_wallpaper(
+            &source,
+            100,
+            100,
+            WallpaperPlacement::Fill,
+            FocalPoint::new(0.5, 0.5),
+        );
+        let zoomed = render_wallpaper(
+            &source,
+            100,
+            100,
+            WallpaperPlacement::Fill,
+            FocalPoint::new(0.5, 0.5).with_zoom(2.0),
+        );
+        assert!(zoomed.get_pixel(0, 50)[0] > normal.get_pixel(0, 50)[0]);
+    }
+
+    #[test]
     fn focal_point_is_clamped() {
         assert_eq!(FocalPoint::new(-2.0, 4.0), FocalPoint { x: 0.0, y: 1.0, zoom: 1.0 });
     }
