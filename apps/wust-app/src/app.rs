@@ -412,38 +412,71 @@ impl WustApp {
         let available = ui.available_size().max(egui::vec2(1.0, 1.0));
         let display_size = wust_platform_windows::primary_display_size().unwrap_or((1920, 1080));
         let target_aspect = display_size.0 as f32 / display_size.1 as f32;
-        let preview_size = if available.x / available.y > target_aspect {
+        let image_size = texture.size_vec2().max(egui::vec2(1.0, 1.0));
+        let image_aspect = image_size.x / image_size.y;
+        let (allocated, response) = ui.allocate_exact_size(available, egui::Sense::click_and_drag());
+
+        if self.placement == WallpaperPlacement::Fill {
+            // Non-destructive crop viewport: the full source remains visible behind the overlay.
+            let fitted_size = if available.x / available.y > image_aspect {
+                egui::vec2(available.y * image_aspect, available.y)
+            } else {
+                egui::vec2(available.x, available.x / image_aspect)
+            };
+            let image_rect = egui::Rect::from_center_size(allocated.center(), fitted_size);
+            let (crop_width, crop_height) = if image_aspect > target_aspect {
+                (target_aspect / image_aspect, 1.0)
+            } else {
+                (1.0, image_aspect / target_aspect)
+            };
+            let crop_left = (self.focal_x - crop_width / 2.0).clamp(0.0, 1.0 - crop_width);
+            let crop_top = (self.focal_y - crop_height / 2.0).clamp(0.0, 1.0 - crop_height);
+            let crop_rect = egui::Rect::from_min_max(
+                egui::pos2(image_rect.left() + crop_left * image_rect.width(), image_rect.top() + crop_top * image_rect.height()),
+                egui::pos2(image_rect.left() + (crop_left + crop_width) * image_rect.width(), image_rect.top() + (crop_top + crop_height) * image_rect.height()),
+            );
+
+            if response.dragged() || response.clicked() {
+                if let Some(pointer) = response.interact_pointer_pos() {
+                    if image_rect.contains(pointer) {
+                        self.focal_x = ((pointer.x - image_rect.left()) / image_rect.width()).clamp(0.0, 1.0);
+                        self.focal_y = ((pointer.y - image_rect.top()) / image_rect.height()).clamp(0.0, 1.0);
+                    }
+                }
+            }
+
+            let painter = ui.painter();
+            painter.rect_filled(allocated, 0.0, ui.visuals().extreme_bg_color);
+            painter.image(
+                texture.id(),
+                image_rect,
+                egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0)),
+                egui::Color32::WHITE,
+            );
+            let shade = egui::Color32::from_black_alpha(150);
+            painter.rect_filled(egui::Rect::from_min_max(image_rect.min, egui::pos2(image_rect.right(), crop_rect.top())), 0.0, shade);
+            painter.rect_filled(egui::Rect::from_min_max(egui::pos2(image_rect.left(), crop_rect.bottom()), image_rect.max), 0.0, shade);
+            painter.rect_filled(egui::Rect::from_min_max(egui::pos2(image_rect.left(), crop_rect.top()), egui::pos2(crop_rect.left(), crop_rect.bottom())), 0.0, shade);
+            painter.rect_filled(egui::Rect::from_min_max(egui::pos2(crop_rect.right(), crop_rect.top()), egui::pos2(image_rect.right(), crop_rect.bottom())), 0.0, shade);
+            draw_dashed_rect(painter, crop_rect, egui::Stroke::new(2.0, egui::Color32::WHITE), 9.0, 5.0);
+            painter.rect_stroke(crop_rect, 0.0, egui::Stroke::new(1.0, egui::Color32::from_black_alpha(180)), egui::StrokeKind::Inside);
+            painter.text(
+                image_rect.left_top() + egui::vec2(8.0, 8.0),
+                egui::Align2::LEFT_TOP,
+                format!("Crop · {} × {}", display_size.0, display_size.1),
+                egui::FontId::proportional(11.0),
+                egui::Color32::WHITE,
+            );
+            return;
+        }
+
+        let viewport_size = if available.x / available.y > target_aspect {
             egui::vec2(available.y * target_aspect, available.y)
         } else {
             egui::vec2(available.x, available.x / target_aspect)
         };
-        let (allocated, response) =
-            ui.allocate_exact_size(available, egui::Sense::click_and_drag());
-        let viewport = egui::Rect::from_center_size(allocated.center(), preview_size);
-        let image_size = texture.size_vec2().max(egui::vec2(1.0, 1.0));
-        let image_aspect = image_size.x / image_size.y;
-
+        let viewport = egui::Rect::from_center_size(allocated.center(), viewport_size);
         let (image_rect, uv) = match self.placement {
-            WallpaperPlacement::Fill => {
-                let uv = if image_aspect > target_aspect {
-                    let visible_width = target_aspect / image_aspect;
-                    let start =
-                        (self.focal_x - visible_width / 2.0).clamp(0.0, 1.0 - visible_width);
-                    egui::Rect::from_min_max(
-                        egui::pos2(start, 0.0),
-                        egui::pos2(start + visible_width, 1.0),
-                    )
-                } else {
-                    let visible_height = image_aspect / target_aspect;
-                    let start =
-                        (self.focal_y - visible_height / 2.0).clamp(0.0, 1.0 - visible_height);
-                    egui::Rect::from_min_max(
-                        egui::pos2(0.0, start),
-                        egui::pos2(1.0, start + visible_height),
-                    )
-                };
-                (viewport, uv)
-            }
             WallpaperPlacement::Fit => {
                 let scale = (viewport.width() / image_size.x).min(viewport.height() / image_size.y);
                 (
@@ -462,30 +495,10 @@ impl WustApp {
                     egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0)),
                 )
             }
+            WallpaperPlacement::Fill => unreachable!(),
         };
-
-        if self.placement == WallpaperPlacement::Fill && (response.dragged() || response.clicked())
-        {
-            if let Some(pointer) = response.interact_pointer_pos() {
-                let local_x = ((pointer.x - viewport.left()) / viewport.width()).clamp(0.0, 1.0);
-                let local_y = ((pointer.y - viewport.top()) / viewport.height()).clamp(0.0, 1.0);
-                self.focal_x = uv.left() + local_x * uv.width();
-                self.focal_y = uv.top() + local_y * uv.height();
-            }
-        }
-
-        ui.painter()
-            .rect_filled(viewport, 0.0, egui::Color32::BLACK);
-        ui.painter()
-            .image(texture.id(), image_rect, uv, egui::Color32::WHITE);
-        if self.placement == WallpaperPlacement::Fill {
-            let center = viewport.center();
-            ui.painter().circle_stroke(
-                center,
-                7.0,
-                egui::Stroke::new(1.5_f32, egui::Color32::WHITE),
-            );
-        }
+        ui.painter().rect_filled(viewport, 0.0, egui::Color32::BLACK);
+        ui.painter().image(texture.id(), image_rect, uv, egui::Color32::WHITE);
     }
 }
 
@@ -902,6 +915,38 @@ impl eframe::App for WustApp {
                         }
                     });
                 });
+        }
+    }
+}
+
+fn draw_dashed_rect(
+    painter: &egui::Painter,
+    rect: egui::Rect,
+    stroke: egui::Stroke,
+    dash_length: f32,
+    gap_length: f32,
+) {
+    let edges = [
+        (rect.left_top(), rect.right_top()),
+        (rect.right_top(), rect.right_bottom()),
+        (rect.right_bottom(), rect.left_bottom()),
+        (rect.left_bottom(), rect.left_top()),
+    ];
+    for (start, end) in edges {
+        let delta = end - start;
+        let length = delta.length();
+        if length <= 0.0 {
+            continue;
+        }
+        let direction = delta / length;
+        let mut offset = 0.0;
+        while offset < length {
+            let segment_end = (offset + dash_length).min(length);
+            painter.line_segment(
+                [start + direction * offset, start + direction * segment_end],
+                stroke,
+            );
+            offset += dash_length + gap_length;
         }
     }
 }
