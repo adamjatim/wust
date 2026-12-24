@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use thiserror::Error;
+use wust_core::{render_wallpaper, FocalPoint, WallpaperPlacement};
 
 #[derive(Debug, Error)]
 pub enum WallpaperError {
@@ -14,14 +15,34 @@ pub enum WallpaperError {
     Image(#[from] image::ImageError),
     #[error("Windows rejected the wallpaper update request.")]
     WindowsApi,
+    #[error("Could not determine the primary display resolution.")]
+    MissingDisplayResolution,
 }
 
-/// Converts an image to a persistent BMP cache and applies it as the Windows wallpaper.
-#[cfg(windows)]
+/// Applies a wallpaper using Fill placement and a centered focal point.
 pub fn apply_static_wallpaper(source: &Path) -> Result<PathBuf, WallpaperError> {
+    apply_static_wallpaper_with_placement(
+        source,
+        WallpaperPlacement::Fill,
+        FocalPoint::default(),
+    )
+}
+
+/// Renders the source to the primary display resolution before applying it.
+///
+/// The placement engine is shared with preview code so that preview and output
+/// use the same crop/focal-point rules.
+#[cfg(windows)]
+pub fn apply_static_wallpaper_with_placement(
+    source: &Path,
+    placement: WallpaperPlacement,
+    focal: FocalPoint,
+) -> Result<PathBuf, WallpaperError> {
     use std::os::windows::ffi::OsStrExt;
+    use wust_core::render_wallpaper;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        SystemParametersInfoW, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE, SPI_SETDESKWALLPAPER,
+        GetSystemMetrics, SystemParametersInfoW, SM_CXSCREEN, SM_CYSCREEN, SPIF_SENDCHANGE,
+        SPIF_UPDATEINIFILE, SPI_SETDESKWALLPAPER,
     };
 
     let local_app_data =
@@ -29,8 +50,16 @@ pub fn apply_static_wallpaper(source: &Path) -> Result<PathBuf, WallpaperError> 
     let cache_dir = PathBuf::from(local_app_data).join("Wust");
     std::fs::create_dir_all(&cache_dir)?;
 
+    let width = unsafe { GetSystemMetrics(SM_CXSCREEN) };
+    let height = unsafe { GetSystemMetrics(SM_CYSCREEN) };
+    if width <= 0 || height <= 0 {
+        return Err(WallpaperError::MissingDisplayResolution);
+    }
+
+    let source_image = image::open(source)?;
+    let rendered = render_wallpaper(&source_image, width as u32, height as u32, placement, focal);
     let cached_path = cache_dir.join("wallpaper.bmp");
-    image::open(source)?.save_with_format(&cached_path, image::ImageFormat::Bmp)?;
+    rendered.save_with_format(&cached_path, image::ImageFormat::Bmp)?;
 
     let wide_path: Vec<u16> = cached_path
         .as_os_str()
@@ -49,11 +78,14 @@ pub fn apply_static_wallpaper(source: &Path) -> Result<PathBuf, WallpaperError> 
     if result == 0 {
         return Err(WallpaperError::WindowsApi);
     }
-
     Ok(cached_path)
 }
 
 #[cfg(not(windows))]
-pub fn apply_static_wallpaper(_source: &Path) -> Result<PathBuf, WallpaperError> {
+pub fn apply_static_wallpaper_with_placement(
+    _source: &Path,
+    _placement: WallpaperPlacement,
+    _focal: FocalPoint,
+) -> Result<PathBuf, WallpaperError> {
     Err(WallpaperError::UnsupportedPlatform)
 }
