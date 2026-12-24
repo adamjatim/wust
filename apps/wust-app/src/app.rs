@@ -618,11 +618,26 @@ impl eframe::App for WustApp {
                                             star_color,
                                         );
                                         if star_response.hovered() {
-                                            egui::show_tooltip_text(
-                                                context,
-                                                ui.layer_id(),
-                                                ui.id().with(("favorite-tooltip", entry.id)),
-                                                if entry.favorite { "Remove bookmark" } else { "Bookmark" },
+                                            let bookmark_label = if entry.favorite {
+                                                "Bookmarked"
+                                            } else {
+                                                "Bookmark"
+                                            };
+                                            let label_rect = egui::Rect::from_min_size(
+                                                star_rect.left_top() - egui::vec2(58.0, 0.0),
+                                                egui::vec2(56.0, 24.0),
+                                            );
+                                            ui.painter().rect_filled(
+                                                label_rect,
+                                                4.0,
+                                                visuals.widgets.hovered.bg_fill,
+                                            );
+                                            ui.painter().text(
+                                                label_rect.center(),
+                                                egui::Align2::CENTER_CENTER,
+                                                bookmark_label,
+                                                egui::FontId::proportional(9.0),
+                                                visuals.text_color(),
                                             );
                                         }
                                         if star_response.clicked() {
