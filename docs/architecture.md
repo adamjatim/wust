@@ -14,19 +14,20 @@ The UI depends on the core, storage, and platform crates. The storage crate may 
 1. The user selects an image through the native file picker.
 2. The core crate validates the file, decodes its dimensions, and reports its format and file size.
 3. The application displays the image in a dedicated preview area.
-4. The user can preview the image using Fit, Fill, or Actual size mode.
-5. On explicit user action, the Windows platform crate converts the source image to BMP in `%LOCALAPPDATA%\\Wust`.
-6. The platform crate calls the Windows desktop wallpaper API.
+4. The user selects Fill, Fit, Stretch, or Center placement. Fill also accepts a normalized focal point so the crop can preserve an off-center subject.
+5. The core placement engine renders the selected image to the primary display dimensions. The preview uses the same placement and focal-point rules.
+6. On explicit user action, the Windows platform crate saves the rendered result as BMP in `%LOCALAPPDATA%\\Wust`.
+7. The platform crate calls the Windows desktop wallpaper API.
 
 The cached BMP is retained because Windows needs a stable file path after the operation returns.
 
 ## Local library storage
 
-The v0.3 storage foundation introduces `wust-storage`. It creates the managed `library/` and `thumbnails/` directories and maintains a schema-versioned `manifest.json`. Manifest updates are written to a sibling temporary file, synced, and atomically persisted.
+The v0.3 storage crate `wust-storage` creates the managed `library/` and `thumbnails/` directories and maintains a schema-versioned `manifest.json`. It copies imported images, detects duplicates by SHA-256, generates JPEG thumbnails bounded to 480 px, and supports managed-item removal. Manifest updates are written to a sibling temporary file, synced, and atomically persisted.
 
 The manifest stores relative managed paths. Path resolution rejects absolute paths and parent/root components. This is a lexical validation boundary, not yet a complete defense against malicious filesystem symlinks; operations that delete or overwrite managed files must additionally verify canonical filesystem containment before acting.
 
-The library's image files remain ordinary files. The manifest stores metadata rather than image blobs. Import, thumbnail generation, duplicate detection, and safe removal are subsequent implementation slices.
+The library's image files remain ordinary files. The manifest stores metadata rather than image blobs. Import and thumbnail generation are implemented in the storage API. The UI exposes multi-file import and gallery selection; richer library management and recovery UX remain subsequent work.
 
 ## UI responsibilities
 
