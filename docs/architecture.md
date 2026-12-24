@@ -44,7 +44,7 @@ The v0.3 library stores imported copies under %LOCALAPPDATA%/Wust on Windows:
 - Imports copy files; originals remain untouched.
 - SHA-256 detects identical content regardless of filename.
 - JPEG thumbnails are generated during import with a 480 px maximum dimension.
-- Gallery thumbnail decode/downscaling is asynchronous, limited to two concurrent decoder workers, and bounded to 240 x 140 pixels before UI texture upload.
+- Gallery thumbnail decoding is lazy (visible tiles only), asynchronous, limited to two concurrent decoder workers, and bounded to 240 x 140 pixels before UI texture upload. The texture cache retains at most 256 entries and evicts older items.
 - The UI caches successful and failed thumbnail loads to avoid repeated work.
 - The JSON manifest stores relative paths, metadata, favorite state, placement, and focal point/crop zoom. Manifest writes use atomic replacement.
 - Managed path APIs validate paths before reading or deleting files.
