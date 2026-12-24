@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
+use std::sync::mpsc::{self, Receiver, TryRecvError};
 
 use eframe::egui;
 use wust_core::{load_image, FocalPoint, ImageInfo, WallpaperPlacement};
@@ -24,6 +25,7 @@ pub struct WustApp {
     search_query: String,
     theme_preference: String,
     active_page: AppPage,
+    pending_image: Option<(Receiver<Result<wust_core::LoadedImage, String>>, PathBuf, Option<LibraryEntry>)>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,6 +56,7 @@ impl Default for WustApp {
             search_query: String::new(),
             theme_preference: "system".to_owned(),
             active_page: AppPage::Wallpaper,
+            pending_image: None,
         }
     }
 }
@@ -204,7 +207,61 @@ impl WustApp {
         }
     }
 
-    fn select_library_entry(&mut self, entry: &LibraryEntry, context: &egui::Context) {
+    fn start_image_load(&mut self, path: PathBuf, entry: Option<LibraryEntry>) {
+        let worker_path = path.clone();
+        let (sender, receiver) = mpsc::channel();
+        std::thread::spawn(move || {
+            let result = load_image(&worker_path).map_err(|error| error.to_string());
+            let _ = sender.send(result);
+        });
+        self.pending_image = Some((receiver, path, entry));
+        self.status = "Loading wallpaper preview…".to_owned();
+    }
+
+    fn poll_pending_image(&mut self, context: &egui::Context) {
+        let Some((receiver, path, entry)) = self.pending_image.take() else {
+            return;
+        };
+        match receiver.try_recv() {
+            Ok(Ok(loaded)) => {
+                let preview_image = loaded.image.thumbnail(2560, 2560).to_rgba8();
+                let size = [preview_image.width() as usize, preview_image.height() as usize];
+                let color_image =
+                    egui::ColorImage::from_rgba_unmultiplied(size, preview_image.as_raw());
+                self.preview = Some(context.load_texture(
+                    "wallpaper-preview",
+                    color_image,
+                    egui::TextureOptions::LINEAR,
+                ));
+                self.selected_path = Some(path);
+                self.selected_entry = entry.clone();
+                if let Some(entry) = entry {
+                    self.placement = entry.placement;
+                    self.focal_x = entry.focal_point.x;
+                    self.focal_y = entry.focal_point.y;
+                    self.status = format!("Selected from library · {}", entry.original_name);
+                } else {
+                    self.status = format!(
+                        "Image ready · {} × {} · {}",
+                        loaded.info.width, loaded.info.height, loaded.info.format
+                    );
+                }
+                self.image_info = Some(loaded.info);
+            }
+            Ok(Err(error)) => {
+                self.status = format!("Could not load selected image: {error}");
+            }
+            Err(TryRecvError::Empty) => {
+                self.pending_image = Some((receiver, path, entry));
+                context.request_repaint_after(std::time::Duration::from_millis(30));
+            }
+            Err(TryRecvError::Disconnected) => {
+                self.status = "Image loading worker stopped unexpectedly.".to_owned();
+            }
+        }
+    }
+
+    fn select_library_entry(&mut self, entry: &LibraryEntry) {
         let Some(store) = self.library.as_ref() else {
             return;
         };
@@ -219,65 +276,17 @@ impl WustApp {
                 return;
             }
         };
-        match load_image(&path) {
-            Ok(loaded) => {
-                let preview_image = loaded.image.thumbnail(2560, 2560).to_rgba8();
-                let size = [preview_image.width() as usize, preview_image.height() as usize];
-                let color_image = egui::ColorImage::from_rgba_unmultiplied(size, preview_image.as_raw());
-                self.preview = Some(context.load_texture(
-                    "wallpaper-preview",
-                    color_image,
-                    egui::TextureOptions::LINEAR,
-                ));
-                self.selected_path = Some(path);
-                self.selected_entry = Some(entry.clone());
-                self.placement = entry.placement;
-                self.focal_x = entry.focal_point.x;
-                self.focal_y = entry.focal_point.y;
-                self.image_info = Some(loaded.info);
-                self.status = format!("Selected from library · {}", entry.original_name);
-            }
-            Err(error) => self.status = format!("Library image is unavailable: {error}"),
-        }
+        self.start_image_load(path, Some(entry.clone()));
     }
 
-    fn choose_image(&mut self, context: &egui::Context) {
+    fn choose_image(&mut self) {
         let Some(path) = rfd::FileDialog::new()
             .add_filter("Images", &["png", "jpg", "jpeg", "webp", "bmp"])
             .pick_file()
         else {
             return;
         };
-
-        match load_image(&path) {
-            Ok(loaded) => {
-                let preview_image = loaded.image.thumbnail(2560, 2560).to_rgba8();
-                let size = [preview_image.width() as usize, preview_image.height() as usize];
-                let color_image = egui::ColorImage::from_rgba_unmultiplied(size, preview_image.as_raw());
-
-                self.preview = Some(context.load_texture(
-                    "wallpaper-preview",
-                    color_image,
-                    egui::TextureOptions::LINEAR,
-                ));
-                self.selected_path = Some(path);
-                self.selected_entry = None;
-                self.status = format!(
-                    "Image ready · {} × {} · {}",
-                    loaded.info.width, loaded.info.height, loaded.info.format
-                );
-                self.image_info = Some(loaded.info);
-            }
-            Err(error) => {
-                self.status = if self.selected_path.is_some() {
-                    format!(
-                        "Could not load selected image: {error} Previous valid selection is unchanged."
-                    )
-                } else {
-                    format!("Could not load image: {error}")
-                };
-            }
-        }
+        self.start_image_load(path, None);
     }
 
     fn save_selected_settings(&mut self) -> bool {
@@ -464,6 +473,7 @@ impl eframe::App for WustApp {
         }
         self.apply_theme_preference(context);
         self.load_missing_thumbnails(context);
+        self.poll_pending_image(context);
 
         egui::TopBottomPanel::top("header").show(context, |ui| {
             ui.horizontal(|ui| {
@@ -654,7 +664,7 @@ impl eframe::App for WustApp {
                                             );
                                         }
                                         if tile_response.clicked() && !star_response.clicked() {
-                                            self.select_library_entry(entry, context);
+                                            self.select_library_entry(entry);
                                             self.active_page = AppPage::Wallpaper;
                                         }
                                         if (index + 1) % columns == 0 {
@@ -674,7 +684,7 @@ impl eframe::App for WustApp {
                         egui::ScrollArea::vertical().show(ui, |ui| {
                             ui.heading("Wallpaper");
                             if ui.button("Choose image from computer…").clicked() {
-                                self.choose_image(context);
+                                self.choose_image();
                             }
                             if ui.button("Browse library…").clicked() {
                                 self.active_page = AppPage::Library;
