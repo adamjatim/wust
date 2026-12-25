@@ -33,7 +33,7 @@ Import still performs storage work synchronously and remains a profiling target.
 - The Windows platform crate owns virtual-desktop event listening, primary-display WorkerW HWNDs, and route snapshots.
 - The unified Wallpaper workspace selects static or animated media from the same Library. Playback controls appear only for animated entries. The app currently configures Global mode; Per-desktop policy and persistence exist below the UI layer but no assignment editor is exposed.
 - Animated placement maps Fill/Fit/Stretch/Center, crop zoom, and focal alignment to libmpv video layout properties. Animated Library entries currently have neutral generated thumbnails and no extracted source dimensions.
-- On a route update, the app captures the last observed playback position/state, shuts down and joins the old player, releases retired hosts, starts a player against the new HWND, and restores position/paused state after FileLoaded. It emits teardown/spawn/first-frame timings for desktop-switch diagnosis.
+- On a route update, the app captures the last observed playback position/state, starts the destination player while retaining the previous player/host, then shuts down the retired player and releases its host after the new session reports PlaybackRestarted. It emits teardown/spawn/first-frame timings for desktop-switch diagnosis.
 
 Important limitations:
 - WorkerW uses undocumented Explorer behavior. The host source explicitly says it does not pin the surface across virtual desktops.
