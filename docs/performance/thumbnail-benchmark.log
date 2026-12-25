@@ -1,0 +1,272 @@
+# Wust thumbnail benchmark log
+
+## Historical CI measurement — 2026-12-24
+
+- Environment: GitHub Actions Windows runner; exact CPU/RAM were not captured in this run.
+- Build profile: Cargo test (unoptimized + debuginfo).
+- Scenario: 32 synthetic 1600 x 900 JPEGs (oversized stress case from the first benchmark revision).
+- Compressed input bytes: 4434777.
+- Output pixels after 240 x 140 bounding-box downscale: 1036800.
+- Decode/downscale elapsed time: 11761 ms.
+- Test duration including fixture creation: 25.71 s.
+
+This is a historical stress measurement, not a production performance target. Hardware metadata was not captured, so do not compare it directly with a local machine or the newer split gallery/oversized scenarios.
+
+Run powershell -ExecutionPolicy Bypass -File scripts/benchmark-thumbnails.ps1 on a Windows development machine.
+The script appends timestamped results to this file. Keep historical entries; do not replace old measurements.
+
+## Windows CI measurement — run 51676843108
+
+- Timestamp: 2026-12-24 22:17 UTC.
+- Environment: GitHub Actions Windows runner, AMD EPYC 9V45 96-Core Processor, 16 GB RAM, Windows 10.0.26100.
+- Rust: 1.101.0.
+- Build profile: Cargo test (unoptimized + debuginfo).
+- Scenario: 32 synthetic 1600 x 900 JPEGs (oversized stress case, before the gallery/stress split).
+- Compressed input bytes: 4434777.
+- Output pixels after 240 x 140 bounding-box downscale: 1036800.
+- Decode/downscale elapsed time: 8079 ms.
+- Test duration including fixture creation: 16.11 s.
+- CI result: passed.
+
+This run is faster than the earlier measurement, but the runner/hardware and load are not guaranteed identical. Treat it as a CI reference point only, not as a guaranteed local-machine speed or release-mode performance target.
+
+## Windows CI measurement — run 51676984480
+
+- Timestamp: 2026-12-24 22:18 UTC.
+- Environment: GitHub Actions Windows runner, Intel Xeon Platinum 8573C, 16 GB RAM, Windows 10.0.26100.
+- Rust: 1.101.0.
+- Build profile: Cargo test (unoptimized + debuginfo).
+- Gallery scenario: 32 synthetic 480 x 270 JPEGs; 415808 compressed input bytes; 1036800 output pixels; decode/downscale 1390 ms.
+- Oversized stress scenario: 8 synthetic 1600 x 900 JPEGs; 1101498 compressed input bytes; 259200 output pixels; decode/downscale 2916 ms.
+- Test duration including fixture creation: 9.20 s.
+- CI result: benchmark passed.
+
+These figures are an automated regression baseline on the named CI runner. They measure image decode/downscale only, not texture upload, scroll latency, full application startup, or the user's machine. The test profile is unoptimized; do not interpret these as release-build throughput.
+
+## Windows CI measurement — run 51677097447
+
+- Timestamp: 2026-12-24 22:19 UTC.
+- Environment: GitHub Actions Windows runner, AMD EPYC 9V45 96-Core Processor, 16 GB RAM, Windows 10.0.26100.
+- Rust: 1.101.0.
+- Build profile: Cargo test (unoptimized + debuginfo).
+- Gallery scenario: 32 synthetic 480 x 270 JPEGs; 415808 compressed input bytes; 1036800 output pixels; decode/downscale 913 ms.
+- Oversized stress scenario: 8 synthetic 1600 x 900 JPEGs; 1101498 compressed input bytes; 259200 output pixels; decode/downscale 2212 ms.
+- Test duration including fixture creation: 6.74 s.
+- CI result: benchmark passed.
+
+This second run on the same reported runner model is a useful repeatability check, but shared-runner load can still affect timing. Compare only similar scenarios and keep test-profile figures separate from release-build measurements.
+=
+
+## Local Windows benchmark attempts — 2026-12-25
+
+Four local invocations were recorded on an AMD Ryzen 5 7535HS system (12 logical processors, 13.7 GiB reported available memory, Windows 10.0.26300, Rust 1.100.1). The previous PowerShell logging pipeline appended UTF-16 output to this UTF-8 Markdown file and did not preserve the benchmark result lines. No local timing is claimed from those attempts. The script has been corrected to write UTF-8 without a BOM and to capture the Cargo output; rerun it to establish a valid local baseline.
+=== Wust thumbnail benchmark ===
+timestamp=2026-12-25T06:55:23.8746438+07:00
+host=DESKTOP-JISOR10 os=Microsoft Windows NT 10.0.26300.0
+cpu=AMD Ryzen 5 7535HS with Radeon Graphics ram_gb=13.7 build_profile=test
+rustc=rustc 1.100.1 (20ddd0171 2026-11-25)
+=== Wust thumbnail benchmark ===
+timestamp=2026-12-25T06:55:51.0448461+07:00
+host=DESKTOP-JISOR10 os=Microsoft Windows NT 10.0.26300.0
+cpu=AMD Ryzen 5 7535HS with Radeon Graphics ram_gb=13.7 build_profile=test
+rustc=rustc 1.100.1 (20ddd0171 2026-11-25)
+=== Wust thumbnail benchmark ===
+timestamp=2026-12-25T06:57:25.8045965+07:00
+host=DESKTOP-JISOR10 os=Microsoft Windows NT 10.0.26300.0
+cpu=AMD Ryzen 5 7535HS with Radeon Graphics ram_gb=13.7 build_profile=test
+rustc=rustc 1.100.1 (20ddd0171 2026-11-25)
+running 1 test
+thumbnail_benchmark,scenario=gallery,items=32,source_dimensions=480x270,input_bytes=415808,output_pixels=1036800,elapsed_ms=1175
+thumbnail_benchmark,scenario=oversized,items=8,source_dimensions=1600x900,input_bytes=1101498,output_pixels=259200,elapsed_ms=2781
+test app::thumbnail_benchmark::thumbnail_decode_benchmark ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 7.68s
+[stderr]    Compiling wust-app v0.1.0 (C:\Users\ling\Documents\_Rust\wust\apps\wust-app)
+[stderr]     Finished `test` profile [unoptimized + debuginfo] target(s) in 2.66s
+[stderr]      Running unittests src\main.rs (target\debug\build\wust-app/9834eb920b934c76\out\wust_app-9834eb920b934c76.exe)
+benchmark_finished=2026-12-25T06:57:41.2563650+07:00
+=== Wust thumbnail benchmark ===
+timestamp=2026-12-25T07:06:47.5995496+07:00
+host=DESKTOP-JISOR10 os=Microsoft Windows NT 10.0.26300.0
+cpu=AMD Ryzen 5 7535HS with Radeon Graphics ram_gb=13.7 build_profile=test
+rustc=rustc 1.100.1 (20ddd0171 2026-11-25)
+running 1 test
+thumbnail_benchmark,scenario=gallery,items=32,source_dimensions=480x270,input_bytes=415808,output_pixels=1036800,elapsed_ms=1184
+thumbnail_benchmark,scenario=oversized,items=8,source_dimensions=1600x900,input_bytes=1101498,output_pixels=259200,elapsed_ms=2819
+test app::thumbnail_benchmark::thumbnail_decode_benchmark ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 7.84s
+[stderr]     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.40s
+[stderr]      Running unittests src\main.rs (target\debug\build\wust-app/9834eb920b934c76\out\wust_app-9834eb920b934c76.exe)
+benchmark_finished=2026-12-25T07:06:58.4210611+07:00
+=== Wust thumbnail benchmark ===
+timestamp=2026-12-25T07:07:05.1378333+07:00
+host=DESKTOP-JISOR10 os=Microsoft Windows NT 10.0.26300.0
+cpu=AMD Ryzen 5 7535HS with Radeon Graphics ram_gb=13.7 build_profile=release
+rustc=rustc 1.100.1 (20ddd0171 2026-11-25)
+running 1 test
+thumbnail_benchmark,scenario=gallery,items=32,source_dimensions=480x270,input_bytes=415808,output_pixels=1036800,elapsed_ms=48
+thumbnail_benchmark,scenario=oversized,items=8,source_dimensions=1600x900,input_bytes=1101498,output_pixels=259200,elapsed_ms=52
+test app::thumbnail_benchmark::thumbnail_decode_benchmark ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.42s
+[stderr]    Compiling proc-macro2 v1.0.107
+[stderr]    Compiling quote v1.0.47
+[stderr]    Compiling unicode-ident v1.0.27
+[stderr]    Compiling serde_core v1.0.230
+[stderr]    Compiling cfg-if v1.0.5
+[stderr]    Compiling windows_x86_64_gnu v0.52.6
+[stderr]    Compiling serde v1.0.230
+[stderr]    Compiling version_check v0.9.5
+[stderr]    Compiling autocfg v1.5.2
+[stderr]    Compiling windows-link v0.2.1
+[stderr]    Compiling stable_deref_trait v1.2.1
+[stderr]    Compiling cfg_aliases v0.2.2
+[stderr]    Compiling khronos_api v3.1.0
+[stderr]    Compiling smallvec v1.16.7
+[stderr]    Compiling simd-adler32 v0.3.10
+[stderr]    Compiling crc32fast v1.5.6
+[stderr]    Compiling adler2 v2.0.1
+[stderr]    Compiling once_cell v1.21.4
+[stderr]    Compiling num-traits v0.2.19
+[stderr]    Compiling xml-rs v0.8.29
+[stderr]    Compiling utf_types v1.0.0
+[stderr]    Compiling litemap v0.8.3
+[stderr]    Compiling writeable v0.6.4
+[stderr]    Compiling log v0.4.35
+[stderr]    Compiling miniz_oxide v0.9.1
+[stderr]    Compiling windows-targets v0.52.6
+[stderr]    Compiling utf8_iter v1.1.0
+[stderr]    Compiling icu_properties_data v2.4.0
+[stderr]    Compiling icu_normalizer_data v2.4.0
+[stderr]    Compiling fdeflate v0.3.7
+[stderr]    Compiling miniz_oxide v0.8.9
+[stderr]    Compiling byteorder-lite v0.1.0
+[stderr]    Compiling parking_lot_core v0.9.12
+[stderr]    Compiling zune-core v0.5.6
+[stderr]    Compiling pxfm v0.2.3
+[stderr]    Compiling gl_generator v0.14.0
+[stderr]    Compiling flate2 v1.1.11
+[stderr]    Compiling zerocopy v0.8.66
+[stderr]    Compiling syn v3.0.10
+[stderr]    Compiling syn v2.0.119
+[stderr]    Compiling quick-error v2.0.1
+[stderr]    Compiling image-webp v0.2.5
+[stderr]    Compiling zune-jpeg v0.5.19
+[stderr]    Compiling windows-result v0.2.0
+[stderr]    Compiling windows-sys v0.52.0
+[stderr]    Compiling generic-array v0.14.7
+[stderr]    Compiling ahash v0.8.17
+[stderr]    Compiling scopeguard v1.2.0
+[stderr]    Compiling ttf-parser v0.25.1
+[stderr]    Compiling raw-window-handle v0.6.2
+[stderr]    Compiling lock_api v0.4.14
+[stderr]    Compiling windows-strings v0.1.0
+[stderr]    Compiling bitflags v2.13.2
+[stderr]    Compiling winit v0.30.13
+[stderr]    Compiling png v0.18.1
+[stderr]    Compiling windows-sys v0.61.2
+[stderr]    Compiling synstructure v0.14.0
+[stderr]    Compiling tracing-core v0.1.37
+[stderr]    Compiling moxcms v0.8.2
+[stderr]    Compiling typenum v1.20.1
+[stderr]    Compiling serde_derive v1.0.230
+[stderr]    Compiling zerofrom-derive v0.1.8
+[stderr]    Compiling yoke-derive v0.8.4
+[stderr]    Compiling zerovec-derive v0.11.7
+[stderr]    Compiling bytemuck_derive v1.12.1
+[stderr]    Compiling zerofrom v0.1.8
+[stderr]    Compiling displaydoc v0.2.7
+[stderr]    Compiling enumn v0.1.14
+[stderr]    Compiling owned_ttf_parser v0.25.3
+[stderr]    Compiling yoke v0.8.4
+[stderr]    Compiling windows-interface v0.58.0
+[stderr]    Compiling windows-implement v0.58.0
+[stderr]    Compiling pin-project-lite v0.2.19
+[stderr]    Compiling ab_glyph_rasterizer v0.1.10
+[stderr]    Compiling zerovec v0.11.9
+[stderr]    Compiling bytemuck v1.25.2
+[stderr]    Compiling zerotrie v0.2.5
+[stderr]    Compiling paste v1.0.15
+[stderr]    Compiling foldhash v0.1.5
+[stderr]    Compiling arrayvec v0.7.9
+[stderr]    Compiling hashbrown v0.15.5
+[stderr]    Compiling ab_glyph v0.2.33
+[stderr]    Compiling tracing v0.1.45
+[stderr]    Compiling immutable-chunkmap v2.1.8
+[stderr]    Compiling windows-core v0.58.0
+[stderr]    Compiling tinystr v0.8.5
+[stderr]    Compiling potential_utf v0.1.6
+[stderr]    Compiling icu_locale_core v2.4.0
+[stderr]    Compiling icu_collections v2.4.0
+[stderr]    Compiling parking_lot v0.12.5
+[stderr]    Compiling glutin_wgl_sys v0.6.1
+[stderr]    Compiling glutin_egl_sys v0.7.1
+[stderr]    Compiling image v0.25.10
+[stderr]    Compiling getrandom v0.4.4
+[stderr]    Compiling accesskit v0.17.1
+[stderr]    Compiling emath v0.31.1
+[stderr]    Compiling nohash-hasher v0.2.0
+[stderr]    Compiling profiling v1.0.18
+[stderr]    Compiling epaint_default_fonts v0.31.1
+[stderr]    Compiling dpi v0.1.2
+[stderr]    Compiling thiserror v2.0.24
+[stderr]    Compiling base64 v0.21.7
+[stderr]    Compiling percent-encoding v2.3.2
+[stderr]    Compiling smol_str v0.2.2
+[stderr]    Compiling unicode-segmentation v1.14.0
+[stderr]    Compiling icu_provider v2.4.0
+[stderr]    Compiling ecolor v0.31.1
+[stderr]    Compiling cursor-icon v1.2.0
+[stderr]    Compiling ron v0.8.1
+[stderr]    Compiling epaint v0.31.1
+[stderr]    Compiling icu_normalizer v2.4.0
+[stderr]    Compiling icu_properties v2.4.0
+[stderr]    Compiling accesskit_consumer v0.26.0
+[stderr]    Compiling form_urlencoded v1.2.3
+[stderr]    Compiling windows v0.58.0
+[stderr]    Compiling thiserror-impl v2.0.24
+[stderr]    Compiling memoffset v0.9.1
+[stderr]    Compiling idna_adapter v1.2.2
+[stderr]    Compiling idna v1.1.0
+[stderr]    Compiling glutin v0.32.3
+[stderr]    Compiling error-code v3.4.0
+[stderr]    Compiling zmij v1.0.23
+[stderr]    Compiling winapi-x86_64-pc-windows-gnu v0.4.0
+[stderr]    Compiling static_assertions v1.1.0
+[stderr]    Compiling egui v0.31.1
+[stderr]    Compiling url v2.5.9
+[stderr]    Compiling clipboard-win v5.5.0
+[stderr]    Compiling block-buffer v0.10.4
+[stderr]    Compiling crypto-common v0.1.7
+[stderr]    Compiling windows-sys v0.59.0
+[stderr]    Compiling glutin-winit v0.5.0
+[stderr]    Compiling libloading v0.8.9
+[stderr]    Compiling winapi v0.3.9
+[stderr]    Compiling serde_json v1.0.157
+[stderr]    Compiling digest v0.10.7
+[stderr]    Compiling webbrowser v1.2.8
+[stderr]    Compiling arboard v3.7.0
+[stderr]    Compiling wust-core v0.1.0 (C:\Users\ling\Documents\_Rust\wust\crates\wust-core)
+[stderr]    Compiling cpufeatures v0.2.17
+[stderr]    Compiling itoa v1.0.19
+[stderr]    Compiling rfd v0.15.4
+[stderr]    Compiling litrs v1.1.0
+[stderr]    Compiling memchr v2.8.4
+[stderr]    Compiling glow v0.16.0
+[stderr]    Compiling web-time v1.1.0
+[stderr]    Compiling fastrand v2.5.0
+[stderr]    Compiling document-features v0.2.12
+[stderr]    Compiling tempfile v3.27.0
+[stderr]    Compiling sha2 v0.10.9
+[stderr]    Compiling uuid v1.30.0
+[stderr]    Compiling home v0.5.12
+[stderr]    Compiling chrono v0.4.46
+[stderr]    Compiling wust-platform-windows v0.1.0 (C:\Users\ling\Documents\_Rust\wust\crates\wust-platform-windows)
+[stderr]    Compiling wust-storage v0.1.0 (C:\Users\ling\Documents\_Rust\wust\crates\wust-storage)
+[stderr]    Compiling egui_glow v0.31.1
+[stderr]    Compiling accesskit_windows v0.24.1
+[stderr]    Compiling accesskit_winit v0.23.1
+[stderr]    Compiling egui-winit v0.31.1
+[stderr]    Compiling eframe v0.31.1
+[stderr]    Compiling wust-app v0.1.0 (C:\Users\ling\Documents\_Rust\wust\apps\wust-app)
+[stderr]     Finished `release` profile [optimized] target(s) in 1m 22s
+[stderr]      Running unittests src\main.rs (target\release\build\wust-app/5c7597e5f93d7e15\out\wust_app-5c7597e5f93d7e15.exe)
+benchmark_finished=2026-12-25T07:08:31.7201688+07:00

@@ -1,0 +1,10 @@
+# Informational record for the local development runtime.
+# Update these values only after choosing and verifying the exact archive.
+[libmpv]
+version = "0.42.0"
+platform = "windows"
+architecture = "x86_64"
+expected_library = "libmpv-2.dll"
+alternate_library = "mpv-2.dll"
+source = "local-user-supplied-runtime"
+license_status = "candidate-only-not-audited"
