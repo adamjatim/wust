@@ -133,7 +133,7 @@ This is an engineering compliance checklist, not legal advice. Final redistribut
 
 ## 4. Playback worker API and state model
 
-The production `wust-media` crate should be introduced only after the native-window path and runtime choice have passed the minimum gates. Its first public surface should remain backend-neutral:
+The initial `wust-media` crate now exists as a worker-owned libmpv scaffold. It is not release-ready and has not passed Windows runtime validation. Its public surface should remain backend-neutral:
 
 Commands:
 - `Load { path }`
@@ -196,6 +196,19 @@ Do not claim GIF support until a GIF with transparency and variable frame delays
 
 ## 6. Current status
 
+### Manual WorkerW + libmpv smoke
+
+The production workspace includes a bounded smoke binary. On Windows x64, from Git Bash/Zed, run:
+
+```bash
+export WUST_LIBMPV_PATH="C:/path/to/libmpv-2.dll"
+export PATH="$(dirname "$WUST_LIBMPV_PATH"):$PATH"
+
+cargo run -p wust-app --release --bin live-wallpaper-smoke -- -- "C:/path/to/sample.mp4" 120
+```
+
+The binary creates the production WorkerW host, starts the worker-owned player with that HWND, loads one local media file, reports libmpv events for up to the requested duration, then joins the player before releasing the host. This is a manual smoke target, not a main-UI feature. A successful compile is not proof of visible playback or deterministic native-driver shutdown; record the visual result, API version, runtime archive/DLL hashes, and errors.
+
 | Gate | Status | Evidence / next action |
 |---|---|---|
 | eframe renderer identified | Partial | eframe 0.31 dependency found; renderer is not explicitly selected in `main.rs`. Record resolved feature graph on Windows. |
@@ -203,9 +216,9 @@ Do not claim GIF support until a GIF with transparency and variable frame delays
 | libmpv render API with eframe | Not tested | Add Glow-context experiment; keep it separate from production WorkerW presentation. |
 | LGPL runtime identity | Candidate identified | v0.42.0 x86_64 LGPL release asset exists; inspect actual archive. |
 | Dependency/license inventory | Blocked | Need archive extraction, DLL inventory, hashes, exact source and build recipe. |
-| Deterministic player lifecycle | Not production-tested | Build one worker-owned session and run repeated load/stop/shutdown tests. |
+| Deterministic player lifecycle | Worker scaffold implemented; Windows tests pending | `wust-media` owns libmpv on one worker thread and joins on shutdown; run repeated load/stop/shutdown and failure-path tests on Windows. |
 | WorkerW attachment in production | Not implemented | Connect player creation to router-provided HWND with strict teardown order. |
-| User-facing live wallpaper | Not implemented | Implement the first vertical slice only after the above gates. |
+| User-facing live wallpaper | Smoke binary only; main UI not wired | Integrate library selection and Apply/Pause/Resume/Stop controls after smoke and licensing gates. |
 
 ## 7. Upstream references
 
