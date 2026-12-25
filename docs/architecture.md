@@ -74,7 +74,7 @@ The current app-level runtime uses this ownership model:
 2. VirtualDesktopHostRouter resolves the active desktop's media assignment and creates a fresh primary-display WorkerW host when the active desktop changes.
 3. The router retains retired hosts until the playback consumer has stopped and joined the player, then the consumer acknowledges them with `release_retired_hosts()`.
 4. wust-media owns libmpv and its native-window presentation target on a dedicated worker thread.
-5. wust-app starts the router in Global mode, starts the player against the active HWND, and coordinates route changes. On a route update it captures the last observed position/state, stops and joins the old player, releases retired hosts, starts a new player on the new HWND, and restores state after `FileLoaded`.
+5. wust-app starts the router in Global mode, starts the player against the active HWND, and coordinates route changes. On a route update it captures the last observed position/state, starts a new player on the destination HWND while retaining the previous player/host, and only stops the retired player and releases its host after the new session reports `PlaybackRestarted`. This overlaps startup with teardown; the runtime restores position/paused state after `FileLoaded`.
 
 The app currently configures Global mode only. Per-desktop assignment policy and persistence are implemented below the UI layer but are not yet user-configurable. Video placement is passed as a `VideoLayout` to libmpv; the runtime reports teardown, spawn, and first-frame timing after a desktop switch.
 
