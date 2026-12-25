@@ -30,6 +30,8 @@ type MpvSetOptionString =
     unsafe extern "C" fn(*mut c_void, *const c_char, *const c_char) -> i32;
 type MpvInitialize = unsafe extern "C" fn(*mut c_void) -> i32;
 type MpvCommand = unsafe extern "C" fn(*mut c_void, *const *const c_char) -> i32;
+type MpvGetProperty =
+    unsafe extern "C" fn(*mut c_void, *const c_char, i32, *mut c_void) -> i32;
 type MpvWaitEvent = unsafe extern "C" fn(*mut c_void, f64) -> *const MpvEvent;
 type MpvTerminateDestroy = unsafe extern "C" fn(*mut c_void);
 type MpvErrorString = unsafe extern "C" fn(i32) -> *const c_char;
@@ -48,6 +50,7 @@ struct MpvApi {
     set_option_string: MpvSetOptionString,
     initialize: MpvInitialize,
     command: MpvCommand,
+    get_property: MpvGetProperty,
     wait_event: MpvWaitEvent,
     terminate_destroy: MpvTerminateDestroy,
     error_string: MpvErrorString,
@@ -82,6 +85,9 @@ impl MpvApi {
                 command: *library
                     .get::<MpvCommand>(b"mpv_command\0")
                     .map_err(|error| format!("Missing mpv_command: {error}"))?,
+                get_property: *library
+                    .get::<MpvGetProperty>(b"mpv_get_property\0")
+                    .map_err(|error| format!("Missing mpv_get_property: {error}"))?,
                 wait_event: *library
                     .get::<MpvWaitEvent>(b"mpv_wait_event\0")
                     .map_err(|error| format!("Missing mpv_wait_event: {error}"))?,
@@ -189,6 +195,7 @@ pub enum PlaybackCommand {
     Resume,
     Stop,
     SeekSeconds(f64),
+    QueryPosition,
     SetMuted(bool),
     SetVolume(f64),
     SetLooping(bool),
@@ -202,6 +209,7 @@ pub enum PlaybackEvent {
     FileLoaded,
     VideoReconfigured,
     PlaybackRestarted,
+    PositionChanged { seconds: f64 },
     EndFile,
     ShutdownComplete,
     Error { operation: String, message: String },
@@ -336,6 +344,27 @@ impl MpvSession {
         self.command(&["loadfile", value.as_ref(), "replace"], "loadfile")
     }
 
+    fn position_seconds(&self) -> Result<f64, String> {
+        const MPV_FORMAT_DOUBLE: i32 = 5;
+        let property = CString::new("time-pos").expect("static property name");
+        let mut seconds = 0.0_f64;
+        // SAFETY: The handle is valid, the property name is NUL-terminated, and the
+        // output pointer refers to a live f64 matching MPV_FORMAT_DOUBLE.
+        let result = unsafe {
+            (self.api.get_property)(
+                self.handle.as_ptr(),
+                property.as_ptr(),
+                MPV_FORMAT_DOUBLE,
+                (&mut seconds as *mut f64).cast(),
+            )
+        };
+        self.check(result, "mpv_get_property(time-pos)")?;
+        if !seconds.is_finite() || seconds < 0.0 {
+            return Err("libmpv returned an invalid playback position.".to_owned());
+        }
+        Ok(seconds)
+    }
+
     fn wait_event(&self, timeout: Duration) -> Option<i32> {
         // SAFETY: The handle is valid. Event storage remains valid until the next wait call.
         let event = unsafe {
@@ -465,6 +494,15 @@ fn handle_command(
                         "seek",
                     ),
                 )
+            }
+        }
+        PlaybackCommand::QueryPosition => {
+            match session.position_seconds() {
+                Ok(seconds) => {
+                    let _ = events.send(PlaybackEvent::PositionChanged { seconds });
+                    ("query position", Ok(()))
+                }
+                Err(message) => ("query position", Err(message)),
             }
         }
         PlaybackCommand::SetMuted(muted) => (
