@@ -11,6 +11,7 @@ use wust_storage::{ImportOutcome, LibraryEntry, LibraryStore};
 #[cfg(windows)]
 use wust_media::{
     PlaybackCommand, PlaybackConfig, PlaybackController, PlaybackEvent, PresentationTarget,
+    VideoLayout,
 };
 #[cfg(windows)]
 use wust_platform_windows::VirtualDesktopHostRouter;
@@ -30,6 +31,7 @@ struct LiveWallpaperRuntime {
 fn spawn_live_player(
     host_handle: usize,
     media_path: &PathBuf,
+    video_layout: VideoLayout,
 ) -> Result<PlaybackController, String> {
     let library_path = std::env::var_os("WUST_LIBMPV_PATH").map(PathBuf::from);
     let mut player = PlaybackController::spawn(PlaybackConfig {
@@ -37,6 +39,7 @@ fn spawn_live_player(
         target: PresentationTarget::NativeWindow(host_handle),
         muted: true,
         looping: true,
+        video_layout,
     })
     .map_err(|error| format!("Could not start libmpv: {error}"))?;
 
@@ -83,7 +86,7 @@ fn capture_live_position(
 
 #[cfg(windows)]
 impl LiveWallpaperRuntime {
-    fn spawn(media_path: PathBuf) -> Result<Self, String> {
+    fn spawn(media_path: PathBuf, video_layout: VideoLayout) -> Result<Self, String> {
         let (command_sender, command_receiver) = mpsc::channel();
         let (event_sender, event_receiver) = mpsc::channel();
 
@@ -121,7 +124,12 @@ impl LiveWallpaperRuntime {
                 };
 
                 let mut current_media_path = media_path;
-                let mut player = match spawn_live_player(initial_hwnd, &current_media_path) {
+                let mut current_video_layout = video_layout;
+                let mut player = match spawn_live_player(
+                    initial_hwnd,
+                    &current_media_path,
+                    current_video_layout,
+                ) {
                     Ok(player) => Some(player),
                     Err(message) => {
                         let _ = event_sender.send(PlaybackEvent::Error {
@@ -180,6 +188,17 @@ impl LiveWallpaperRuntime {
                                 let _ = player.send(command);
                             }
                         }
+                        Ok(PlaybackCommand::SetVideoLayout(layout)) => {
+                            current_video_layout = layout;
+                            if let Some(player) = player.as_ref() {
+                                if let Err(error) = player.send(PlaybackCommand::SetVideoLayout(layout)) {
+                                    let _ = event_sender.send(PlaybackEvent::Error {
+                                        operation: "update video layout".to_owned(),
+                                        message: error.to_string(),
+                                    });
+                                }
+                            }
+                        }
                         Ok(command) => {
                             if let Some(player) = player.as_ref() {
                                 if let Err(error) = player.send(command) {
@@ -222,7 +241,11 @@ impl LiveWallpaperRuntime {
                             let player_spawn_started = std::time::Instant::now();
                             if route.media_id.is_some() {
                                 if let Some(hwnd) = route.host_handle {
-                                    match spawn_live_player(hwnd, &current_media_path) {
+                                    match spawn_live_player(
+                                        hwnd,
+                                        &current_media_path,
+                                        current_video_layout,
+                                    ) {
                                         Ok(new_player) => {
                                             player = Some(new_player);
                                             restore_after_load = Some((playback_position, paused));
@@ -474,24 +497,54 @@ impl WustApp {
     #[cfg(windows)]
     fn apply_live_wallpaper(&mut self) {
         let Some(path) = self.live_media_path.clone() else {
-            self.live_status = "Choose a GIF or video file first.".to_owned();
+            self.live_status = "Choose an animated item from the Library first.".to_owned();
             return;
         };
+        let video_layout = self.video_layout();
 
         if let Some(runtime) = self.live_wallpaper.as_ref() {
-            if runtime.send(PlaybackCommand::Load(path.clone())).is_ok() {
+            if runtime.send(PlaybackCommand::Load(path.clone())).is_ok()
+                && runtime.send(PlaybackCommand::SetVideoLayout(video_layout)).is_ok()
+            {
                 self.live_status = format!("Loading: {}", path.display());
                 return;
             }
         }
 
         self.live_wallpaper.take();
-        match LiveWallpaperRuntime::spawn(path.clone()) {
+        match LiveWallpaperRuntime::spawn(path.clone(), video_layout) {
             Ok(runtime) => {
                 self.live_wallpaper = Some(runtime);
                 self.live_status = format!("Starting live wallpaper: {}", path.display());
             }
             Err(error) => self.live_status = format!("Could not start live wallpaper: {error}"),
+        }
+    }
+
+    #[cfg(windows)]
+    fn video_layout(&self) -> VideoLayout {
+        match self.placement {
+            WallpaperPlacement::Fill => {
+                let zoom = self.crop_zoom.clamp(1.0, 4.0) as f64;
+                let travel = 1.0 - zoom.recip();
+                VideoLayout {
+                    zoom: zoom.log2(),
+                    pan_x: (0.5 - self.focal_x as f64) * travel,
+                    pan_y: (0.5 - self.focal_y as f64) * travel,
+                    panscan: 1.0,
+                    keep_aspect: true,
+                    unscaled: false,
+                }
+            }
+            WallpaperPlacement::Fit => VideoLayout::default(),
+            WallpaperPlacement::Stretch => VideoLayout {
+                keep_aspect: false,
+                ..VideoLayout::default()
+            },
+            WallpaperPlacement::Center => VideoLayout {
+                unscaled: true,
+                ..VideoLayout::default()
+            },
         }
     }
 
