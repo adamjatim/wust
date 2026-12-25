@@ -153,12 +153,10 @@ fn extract_video_frame(source: &Path) -> Option<Vec<u8>> {
         .args([
             "-frames:v",
             "1",
-            "-q:v",
-            "2",
             "-f",
             "image2pipe",
             "-vcodec",
-            "mjpeg",
+            "png",
             "pipe:1",
         ])
         .output()
@@ -393,7 +391,7 @@ impl LibraryStore {
             // thumbnail without creating a duplicate library entry.
             if media_kind == MediaKind::Video {
                 if let Some(frame_bytes) = extract_video_frame(source) {
-                    let poster_relative = PathBuf::from(format!("{}.poster.jpg", existing.id));
+                    let poster_relative = PathBuf::from(format!("{}.poster.png", existing.id));
                     let poster_path = self.resolve_managed_path("library", &poster_relative)?;
                     let thumbnail_path =
                         self.resolve_managed_path("thumbnails", &existing.thumbnail_path)?;
@@ -433,7 +431,7 @@ impl LibraryStore {
             None
         };
         let extracted_thumbnail = extracted_frame.as_deref().and_then(make_video_thumbnail);
-        let poster_relative = PathBuf::from(format!("{id}.poster.jpg"));
+        let poster_relative = PathBuf::from(format!("{id}.poster.png"));
         let poster_path = self.resolve_managed_path("library", &poster_relative)?;
         let mut thumbnail_temp = NamedTempFile::new_in(self.thumbnails_dir())?;
         let mut writer = std::io::BufWriter::new(thumbnail_temp.as_file_mut());
