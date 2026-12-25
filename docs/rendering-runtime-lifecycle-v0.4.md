@@ -8,7 +8,7 @@
 
 - `apps/wust-app` depends on `eframe = 0.31` through the workspace dependency. It does not currently select a renderer explicitly.
 - The current production UI is an eframe/egui application. Its existing import/library path accepts static image formats only.
-- The production Windows crate owns WorkerW child-host creation and a virtual-desktop router. The app-level LiveWallpaperRuntime consumes route updates and binds the libmpv player to the supplied host HWND. This integration is experimental and still requires Windows visual acceptance.
+- The production Windows crate owns WorkerW child-host creation and a virtual-desktop router, but no production player consumes the host HWND.
 - `experiments/libmpv-poc` dynamically loads libmpv and has separate null-output and native-HWND smoke binaries. It is excluded from the production workspace.
 - The maintainer has observed visible H.264 playback behind desktop icons on the primary desktop using the isolated native-HWND/WorkerW PoC and a GPL runtime. This is evidence for that environment only; it is not an LGPL distribution test or a production feature.
 
@@ -217,7 +217,7 @@ The binary creates the production WorkerW host, starts the worker-owned player w
 | LGPL runtime identity | Candidate identified | v0.42.0 x86_64 LGPL release asset exists; inspect actual archive. |
 | Dependency/license inventory | Blocked | Need archive extraction, DLL inventory, hashes, exact source and build recipe. |
 | Deterministic player lifecycle | Worker scaffold implemented; Windows tests pending | `wust-media` owns libmpv on one worker thread and joins on shutdown; run repeated load/stop/shutdown and failure-path tests on Windows. |
-| WorkerW attachment in production | Integrated; visual acceptance pending | App-level runtime consumes router HWND updates, stops/joins the old player before releasing retired hosts, then starts a new player and restores playback state. Validate on Windows. |
+| WorkerW attachment in production | Not implemented | Connect player creation to router-provided HWND with strict teardown order. |
 | User-facing live wallpaper | Main eframe Live page integrated; Windows runtime pending | Choose local GIF/video and Apply/Pause/Resume/Stop on one primary-display WorkerW surface; test on Windows before claiming it works. |
 
 ## 7. Upstream references

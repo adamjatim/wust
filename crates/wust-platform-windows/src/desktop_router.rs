@@ -20,7 +20,6 @@ pub enum DesktopRouteReason {
     Initial,
     DesktopChanged,
     SettingsChanged,
-    HostRecreated,
 }
 
 /// A snapshot for the media/presentation worker to consume.
@@ -146,30 +145,6 @@ impl VirtualDesktopHostRouter {
     ///
     /// Call this from a bounded background worker, never from the egui update loop.
     pub fn poll(&mut self) -> Result<Option<DesktopRouteUpdate>, DesktopRouterError> {
-        // Explorer can restart independently of a virtual-desktop switch. In that
-        // case the child HWND may be destroyed while the event subscription stays
-        // alive. Recreate the presentation host and let the consumer rebind its
-        // renderer before processing further desktop notifications.
-        let host_is_invalid = self.host.as_ref().is_some_and(|host| !host.is_valid());
-        if host_is_invalid {
-            let has_media = self
-                .settings
-                .media_for_desktop(&self.active_desktop.id)
-                .is_some();
-            let next_host = if has_media {
-                Some(WorkerWHost::spawn_primary_display()?)
-            } else {
-                None
-            };
-
-            if let Some(old_host) = self.host.take() {
-                self.retired_hosts.push(old_host);
-            }
-            self.host = next_host;
-            self.generation = self.generation.saturating_add(1);
-            return Ok(Some(self.snapshot(DesktopRouteReason::HostRecreated)));
-        }
-
         let mut should_refresh = false;
 
         loop {

@@ -9,5 +9,4 @@ Thumbs.db
 .idea/
 
 # Locally supplied libmpv runtime binaries (keep manifests and instructions tracked).
-/vendor/libmpv/windows-x86_64/bin/*
-!/vendor/libmpv/windows-x86_64/bin/README.md
+/vendor/libmpv/*
