@@ -4,7 +4,7 @@ This file is the first-stop project brief for coding agents. Read it before chan
 
 ## Product identity and current stage
 
-Wust is a lightweight Windows desktop wallpaper manager written in Rust. It is in active pre-release development on the dev branch. The current user-facing implementation is the static wallpaper and local-library foundation. The root workspace now includes virtual-desktop assignment policy/persistence and a Windows virtual-desktop discovery/event adapter; animated wallpaper hosting and playback remain incomplete. Read docs/README.md and docs/virtual-desktop-architecture.md before changing this area.
+Wust is a lightweight Windows desktop wallpaper manager written in Rust. It is in active pre-release development on the dev branch. The current user-facing implementation is the static wallpaper and local-library foundation. The root workspace now includes virtual-desktop assignment policy/persistence, a Windows virtual-desktop discovery/event adapter, and a primary-display WorkerW host surface; cross-desktop routing and media playback remain incomplete. Read docs/README.md and docs/virtual-desktop-architecture.md before changing this area.
 
 Do not describe planned multimedia features as available. Do not claim performance is optimized or measured unless a benchmark/profile log exists for the relevant scenario.
 

@@ -1,6 +1,6 @@
 # Wust documentation index
 
-This page is the canonical map for contributors and coding agents. Read it after the repository README and before making architectural changes.
+This page is the canonical map for contributors and coding agents. Read it after the repository README and before making architectural changes. The production workspace now includes a primary-display WorkerW host surface in addition to virtual-desktop policy, persistence, and desktop-event discovery.
 
 ## Current source of truth
 
