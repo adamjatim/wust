@@ -207,7 +207,7 @@ export PATH="$(dirname "$WUST_LIBMPV_PATH"):$PATH"
 cargo run -p wust-app --release --bin live-wallpaper-smoke -- "C:/path/to/sample.mp4" 120
 ```
 
-The binary creates the production WorkerW host, starts the worker-owned player with that HWND, loads one local media file, reports libmpv events for up to the requested duration, then joins the player before releasing the host. This is a manual smoke target, not a main-UI feature. A successful compile is not proof of visible playback or deterministic native-driver shutdown; record the visual result, API version, runtime archive/DLL hashes, and errors.
+The binary creates the production WorkerW host, starts the worker-owned player with that HWND, loads one local media file, reports libmpv events for up to the requested duration, then joins the player before releasing the host. The main eframe Live page now starts the same worker for the selected local file. The smoke binary remains useful for isolating WorkerW/player behavior from the rest of the UI. A successful compile is not proof of visible playback or deterministic native-driver shutdown; record the visual result, API version, runtime archive/DLL hashes, and errors.
 
 | Gate | Status | Evidence / next action |
 |---|---|---|
@@ -218,7 +218,7 @@ The binary creates the production WorkerW host, starts the worker-owned player w
 | Dependency/license inventory | Blocked | Need archive extraction, DLL inventory, hashes, exact source and build recipe. |
 | Deterministic player lifecycle | Worker scaffold implemented; Windows tests pending | `wust-media` owns libmpv on one worker thread and joins on shutdown; run repeated load/stop/shutdown and failure-path tests on Windows. |
 | WorkerW attachment in production | Not implemented | Connect player creation to router-provided HWND with strict teardown order. |
-| User-facing live wallpaper | Smoke binary only; main UI not wired | Integrate library selection and Apply/Pause/Resume/Stop controls after smoke and licensing gates. |
+| User-facing live wallpaper | Main eframe Live page integrated; Windows runtime pending | Choose local GIF/video and Apply/Pause/Resume/Stop on one primary-display WorkerW surface; test on Windows before claiming it works. |
 
 ## 7. Upstream references
 
