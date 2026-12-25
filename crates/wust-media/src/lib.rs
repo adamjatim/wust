@@ -126,14 +126,27 @@ fn load_from_candidates() -> Result<Library, String> {
     if let Ok(executable) = env::current_exe() {
         if let Some(directory) = executable.parent() {
             #[cfg(target_os = "windows")]
-            candidates.push(directory.join("libmpv-2.dll"));
-            #[cfg(target_os = "windows")]
-            candidates.push(directory.join("mpv-2.dll"));
+            {
+                candidates.push(directory.join("libmpv-2.dll"));
+                candidates.push(directory.join("mpv-2.dll"));
+                candidates.push(directory.join("vendor/libmpv/windows-x86_64/bin/libmpv-2.dll"));
+                candidates.push(directory.join("vendor/libmpv/windows-x86_64/bin/mpv-2.dll"));
+            }
             #[cfg(target_os = "linux")]
             candidates.push(directory.join("libmpv.so.2"));
             #[cfg(target_os = "macos")]
             candidates.push(directory.join("libmpv.2.dylib"));
         }
+    }
+
+    // Development fallback: resolve the workspace-level vendor directory from
+    // this crate's manifest location, independent of Cargo's target directory.
+    #[cfg(target_os = "windows")]
+    {
+        let bundled_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../vendor/libmpv/windows-x86_64/bin");
+        candidates.push(bundled_dir.join("libmpv-2.dll"));
+        candidates.push(bundled_dir.join("mpv-2.dll"));
     }
 
     #[cfg(target_os = "windows")]
@@ -153,7 +166,7 @@ fn load_from_candidates() -> Result<Library, String> {
     }
 
     Err(format!(
-        "Could not load libmpv. Set WUST_LIBMPV_PATH to the full library path. Tried: {}",
+        "Could not load libmpv. Set WUST_LIBMPV_PATH or place the Windows runtime in vendor/libmpv/windows-x86_64/bin. Include the runtime's dependent DLLs in that directory. Tried: {}",
         failures.join("; ")
     ))
 }
