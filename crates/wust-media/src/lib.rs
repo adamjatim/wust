@@ -206,7 +206,7 @@ pub enum PlaybackCommand {
     Resume,
     Stop,
     SeekSeconds(f64),
-    QueryPosition,
+    QueryPosition { request_id: u64 },
     SetMuted(bool),
     SetVolume(f64),
     SetLooping(bool),
@@ -221,6 +221,8 @@ pub enum PlaybackEvent {
     VideoReconfigured,
     PlaybackRestarted,
     PositionChanged { seconds: f64 },
+    /// Response to one explicit position query; request IDs prevent stale-event reuse.
+    PositionQueried { request_id: u64, seconds: f64 },
     EndFile,
     ShutdownComplete,
     Error { operation: String, message: String },
@@ -506,9 +508,9 @@ fn handle_command(session: &MpvSession, command: PlaybackCommand, events: &Sende
                 )
             }
         }
-        PlaybackCommand::QueryPosition => match session.position_seconds() {
+        PlaybackCommand::QueryPosition { request_id } => match session.position_seconds() {
             Ok(seconds) => {
-                let _ = events.send(PlaybackEvent::PositionChanged { seconds });
+                let _ = events.send(PlaybackEvent::PositionQueried { request_id, seconds });
                 ("query position", Ok(()))
             }
             Err(message) => ("query position", Err(message)),
@@ -574,7 +576,7 @@ mod tests {
             PlaybackCommand::Shutdown,
         ];
         assert_eq!(commands.len(), 5);
-        let event = PlaybackEvent::ShutdownComplete;
-        assert_eq!(event, PlaybackEvent::ShutdownComplete);
+        let event = PlaybackEvent::PositionQueried { request_id: 7, seconds: 12.5 };
+        assert_eq!(event, PlaybackEvent::PositionQueried { request_id: 7, seconds: 12.5 });
     }
 }
