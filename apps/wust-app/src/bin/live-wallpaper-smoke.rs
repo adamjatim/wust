@@ -8,6 +8,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     use wust_media::{
         PlaybackCommand, PlaybackConfig, PlaybackController, PlaybackEvent, PresentationTarget,
+        VideoLayout,
     };
     use wust_platform_windows::WorkerWHost;
 
@@ -35,6 +36,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         target: PresentationTarget::NativeWindow(host.native_handle()),
         muted: true,
         looping: true,
+        video_layout: VideoLayout::default(),
     })?;
 
     player.send(PlaybackCommand::Load(media.clone()))?;
