@@ -107,10 +107,15 @@ pub enum ImportOutcome {
     Duplicate { existing_id: Uuid },
 }
 
-fn extract_video_thumbnail(source: &Path) -> Option<Vec<u8>> {
-    let ffprobe = std::env::var_os("WUST_FFPROBE_PATH")
+fn configured_media_tool(variable: &str, fallback: &str) -> PathBuf {
+    std::env::var_os(variable)
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("ffprobe"));
+        .filter(|path| path.is_file())
+        .unwrap_or_else(|| PathBuf::from(fallback))
+}
+
+fn extract_video_thumbnail(source: &Path) -> Option<Vec<u8>> {
+    let ffprobe = configured_media_tool("WUST_FFPROBE_PATH", "ffprobe");
     let probe = Command::new(ffprobe)
         .args([
             "-v",
@@ -134,9 +139,7 @@ fn extract_video_thumbnail(source: &Path) -> Option<Vec<u8>> {
         return None;
     }
     let midpoint = format!("{:.3}", duration / 2.0);
-    let ffmpeg = std::env::var_os("WUST_FFMPEG_PATH")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("ffmpeg"));
+    let ffmpeg = configured_media_tool("WUST_FFMPEG_PATH", "ffmpeg");
     let output = Command::new(ffmpeg)
         .args([
             "-hide_banner",
@@ -322,8 +325,8 @@ impl LibraryStore {
     }
 
     /// Imports a wallpaper according to its media type. Animated media is copied
-    /// into the same managed collection and receives a deterministic placeholder
-    /// thumbnail until frame extraction is available in the media backend.
+    /// into the same managed collection; video thumbnails are extracted best-effort
+    /// from the midpoint and fall back to a neutral placeholder when tools are unavailable.
     pub fn import_media_file(&self, source: &Path) -> Result<ImportOutcome, StorageError> {
         let extension = source
             .extension()
@@ -378,6 +381,20 @@ impl LibraryStore {
             .iter()
             .find(|entry| entry.content_hash == content_hash)
         {
+            // Re-importing an older video can repair its placeholder or missing
+            // thumbnail without creating a duplicate library entry.
+            if media_kind == MediaKind::Video {
+                if let Some(thumbnail_bytes) = extract_video_thumbnail(source) {
+                    let thumbnail_path =
+                        self.resolve_managed_path("thumbnails", &existing.thumbnail_path)?;
+                    let mut thumbnail_temp = NamedTempFile::new_in(self.thumbnails_dir())?;
+                    thumbnail_temp.write_all(&thumbnail_bytes)?;
+                    thumbnail_temp.as_file().sync_all()?;
+                    thumbnail_temp
+                        .persist(thumbnail_path)
+                        .map_err(|error| error.error)?;
+                }
+            }
             return Ok(ImportOutcome::Duplicate {
                 existing_id: existing.id,
             });
