@@ -484,7 +484,7 @@ impl Default for WustApp {
             pending_image: None,
             pending_apply: None,
             live_media_path: None,
-            live_status: "Choose a GIF or video file to get started.".to_owned(),
+            live_status: "Choose animated media from the Library.".to_owned(),
             #[cfg(windows)]
             live_wallpaper: None,
         }
@@ -965,6 +965,9 @@ impl WustApp {
             }
             return;
         }
+        self.pending_image = None;
+        self.selected_entry = None;
+        self.selected_path = None;
         self.live_media_path = None;
         let path = match store.resolve_existing_managed_file("library", &entry.image_path) {
             Ok(path) if path.is_file() => path,
@@ -1450,7 +1453,17 @@ impl eframe::App for WustApp {
                                             );
                                         } else {
                                             ui.painter().rect_filled(image_rect.shrink(2.0), 4.0, visuals.faint_bg_color);
-                                            let message = if missing_image { "Image missing" } else if missing_thumbnail { "Thumbnail missing" } else { "Preview unavailable" };
+                                            let message = if missing_image {
+                                        if entry.media_kind.is_animated() {
+                                            "Media missing"
+                                        } else {
+                                            "Image missing"
+                                        }
+                                    } else if missing_thumbnail {
+                                        "Thumbnail missing"
+                                    } else {
+                                        "Preview unavailable"
+                                    };
                                             ui.painter().text(image_rect.center(), egui::Align2::CENTER_CENTER, message, egui::FontId::proportional(11.0), visuals.weak_text_color());
                                         }
                                         let star_rect = egui::Rect::from_min_size(
@@ -1672,7 +1685,11 @@ impl eframe::App for WustApp {
                                 if self.missing_image_ids.contains(&entry.id.to_string()) {
                                     ui.colored_label(
                                         ui.visuals().error_fg_color,
-                                        "Managed image is missing.",
+                                        if entry.media_kind.is_animated() {
+                                            "Managed media file is missing."
+                                        } else {
+                                            "Managed image is missing."
+                                        },
                                     );
                                 }
                             } else if let Some(info) = &self.image_info {
