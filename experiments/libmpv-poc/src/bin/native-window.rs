@@ -14,10 +14,12 @@ use windows_sys::Win32::{
     Foundation::{GetLastError, HWND, LPARAM, LRESULT, WPARAM},
     System::LibraryLoader::GetModuleHandleW,
     UI::WindowsAndMessaging::{
-        CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, PeekMessageW,
-        PostQuitMessage, RegisterClassW, ShowWindow, TranslateMessage, CS_HREDRAW, CS_VREDRAW,
-        CW_USEDEFAULT, MSG, PM_REMOVE, SW_SHOW, WM_DESTROY, WM_QUIT, WNDCLASSW,
-        WS_OVERLAPPEDWINDOW,
+        CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, EnumWindows,
+        FindWindowExW, FindWindowW, GetSystemMetrics, PeekMessageW, PostQuitMessage,
+        RegisterClassW, SendMessageTimeoutW, ShowWindow, TranslateMessage, CS_HREDRAW,
+        CS_VREDRAW, CW_USEDEFAULT, MSG, PM_REMOVE, SM_CXSCREEN, SM_CYSCREEN, SW_SHOW,
+        WM_DESTROY, WM_QUIT, WNDCLASSW, WS_CHILD, WS_CLIPCHILDREN, WS_CLIPSIBLINGS,
+        WS_OVERLAPPEDWINDOW, WS_VISIBLE,
     },
 };
 
@@ -43,6 +45,13 @@ const WINDOW_CLASS: &[u16] = &[
     b'w' as u16,
     0,
 ];
+
+const PROGMAN_CLASS: &[u16] = &[80, 114, 111, 103, 109, 97, 110, 0];
+const DEF_VIEW_CLASS: &[u16] = &[
+    83, 72, 69, 76, 76, 68, 76, 76, 95, 68, 101, 102, 86, 105, 101, 119, 0,
+];
+const WORKER_W_CLASS: &[u16] = &[87, 111, 114, 107, 101, 114, 87, 0];
+const WM_SPAWN_WORKER: u32 = 0x052C;
 
 type MpvCreate = unsafe extern "C" fn() -> *mut c_void;
 type MpvSetOptionString = unsafe extern "C" fn(*mut c_void, *const c_char, *const c_char) -> i32;
@@ -222,7 +231,60 @@ unsafe extern "system" fn window_proc(
     unsafe { DefWindowProcW(hwnd, message, wparam, lparam) }
 }
 
-fn create_host_window() -> Result<HWND, Box<dyn Error>> {
+unsafe extern "system" fn find_desktop_worker(top_level: HWND, parameter: LPARAM) -> i32 {
+    // SAFETY: EnumWindows receives a pointer to a live HWND slot for the duration
+    // of the synchronous enumeration call.
+    let worker_window = unsafe { &mut *(parameter as *mut HWND) };
+    // SAFETY: Both class-name pointers are static, NUL-terminated UTF-16 strings.
+    let desktop_view =
+        unsafe { FindWindowExW(top_level, null_mut(), DEF_VIEW_CLASS.as_ptr(), null()) };
+    if !desktop_view.is_null() {
+        // Find the WorkerW sibling immediately following the window that owns
+        // SHELLDLL_DefView. This convention is undocumented and may vary by shell.
+        // SAFETY: The class-name pointer is static and NUL-terminated.
+        *worker_window =
+            unsafe { FindWindowExW(null_mut(), top_level, WORKER_W_CLASS.as_ptr(), null()) };
+        if !worker_window.is_null() {
+            return 0;
+        }
+    }
+    1
+}
+
+fn locate_desktop_worker() -> Result<HWND, Box<dyn Error>> {
+    // SAFETY: Class-name pointer is static and NUL-terminated.
+    let progman = unsafe { FindWindowW(PROGMAN_CLASS.as_ptr(), null()) };
+    if progman.is_null() {
+        return Err("Could not locate the Windows Progman desktop window".into());
+    }
+
+    let mut message_result = 0usize;
+    // 0x052C is an undocumented Explorer message commonly used to ask
+    // Progman to create the WorkerW layer. The timeout bounds shell interaction.
+    // SAFETY: progman is a live window handle and the call has a finite timeout.
+    unsafe {
+        SendMessageTimeoutW(progman, WM_SPAWN_WORKER, 0, 0, 0, 1000, &mut message_result);
+    }
+
+    let mut worker_window = null_mut();
+    // SAFETY: Enumeration is synchronous and the callback only writes to the
+    // valid HWND slot passed through LPARAM.
+    unsafe {
+        EnumWindows(
+            Some(find_desktop_worker),
+            (&mut worker_window as *mut HWND) as LPARAM,
+        );
+    }
+    if worker_window.is_null() {
+        return Err(
+            "Could not locate the WorkerW desktop layer; Explorer may use an unsupported layout"
+                .into(),
+        );
+    }
+    Ok(worker_window)
+}
+
+fn create_host_window(desktop_host: bool) -> Result<HWND, Box<dyn Error>> {
     // SAFETY: Null requests the current executable module handle.
     let instance = unsafe { GetModuleHandleW(null()) };
     if instance.is_null() {
@@ -247,21 +309,49 @@ fn create_host_window() -> Result<HWND, Box<dyn Error>> {
         return Err(format!("RegisterClassW failed: {}", unsafe { GetLastError() }).into());
     }
 
-    let title = "Wust libmpv native-window PoC\0"
-        .encode_utf16()
-        .collect::<Vec<_>>();
-    // SAFETY: Class and title strings are NUL-terminated and valid for the call.
-    let hwnd = unsafe {
-        CreateWindowExW(
+    let (parent, style, x, y, width, height, title) = if desktop_host {
+        let worker_window = locate_desktop_worker()?;
+        // This first feasibility test covers only the primary display.
+        let width = unsafe { GetSystemMetrics(SM_CXSCREEN) };
+        let height = unsafe { GetSystemMetrics(SM_CYSCREEN) };
+        if width <= 0 || height <= 0 {
+            return Err("Could not determine the primary display dimensions".into());
+        }
+        (
+            worker_window,
+            WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS,
             0,
-            WINDOW_CLASS.as_ptr(),
-            title.as_ptr(),
+            0,
+            width,
+            height,
+            "Wust desktop wallpaper PoC\\0",
+        )
+    } else {
+        (
+            null_mut(),
             WS_OVERLAPPEDWINDOW,
             CW_USEDEFAULT,
             CW_USEDEFAULT,
             960,
             540,
-            null_mut(),
+            "Wust libmpv native-window PoC\\0",
+        )
+    };
+
+    let title = title.encode_utf16().collect::<Vec<_>>();
+    // SAFETY: Class/title strings are NUL-terminated and valid for the call;
+    // parent is either null (top-level) or a live WorkerW handle.
+    let hwnd = unsafe {
+        CreateWindowExW(
+            0,
+            WINDOW_CLASS.as_ptr(),
+            title.as_ptr(),
+            style,
+            x,
+            y,
+            width,
+            height,
+            parent,
             null_mut(),
             instance,
             null(),
@@ -281,13 +371,13 @@ fn create_host_window() -> Result<HWND, Box<dyn Error>> {
 fn run() -> Result<(), Box<dyn Error>> {
     let mut args = env::args_os().skip(1);
     let media = PathBuf::from(args.next().ok_or(
-        "usage: wust-libmpv-native-window <media-file> [--libmpv PATH] [--runtime-seconds N]",
+        "usage: wust-libmpv-native-window <media-file> [--desktop] [--libmpv PATH] [--runtime-seconds N]",
     )?);
     let mut library_path = None;
     let mut runtime_seconds = 60_u64;
 
     while let Some(argument) = args.next() {
-        if argument == "--libmpv" {
+        if argument == "--desktop" {\n            desktop_host = true;\n        } else if argument == "--libmpv" {
             library_path = Some(PathBuf::from(
                 args.next().ok_or("--libmpv requires a path")?,
             ));
@@ -319,7 +409,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     }
     println!("libmpv client API: {major}.{minor}");
 
-    let hwnd = create_host_window()?;
+    let hwnd = create_host_window(desktop_host)?;
     let session = MpvSession::new(api, hwnd)?;
     let canonical_media = media.canonicalize()?;
     let media_argument = canonical_media.to_string_lossy();
