@@ -526,11 +526,10 @@ impl WustApp {
         match self.placement {
             WallpaperPlacement::Fill => {
                 let zoom = self.crop_zoom.clamp(1.0, 4.0) as f64;
-                let travel = 1.0 - zoom.recip();
                 VideoLayout {
                     zoom: zoom.log2(),
-                    pan_x: (0.5 - self.focal_x as f64) * travel,
-                    pan_y: (0.5 - self.focal_y as f64) * travel,
+                    align_x: (self.focal_x as f64 * 2.0 - 1.0).clamp(-1.0, 1.0),
+                    align_y: (self.focal_y as f64 * 2.0 - 1.0).clamp(-1.0, 1.0),
                     panscan: 1.0,
                     keep_aspect: true,
                     unscaled: false,
