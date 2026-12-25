@@ -1,6 +1,6 @@
 # Multimedia engine design (planned)
 
-**Status:** architecture proposal; no production libmpv dependency or playback implementation has been merged. The production workspace contains virtual-desktop policy, persistence, a Windows desktop-event adapter, WorkerW host, and event-driven host router. Renderer integration and live playback remain unimplemented. See [the v0.4 roadmap](roadmap-v0.4.md) and [the rendering/runtime/lifecycle decision record](rendering-runtime-lifecycle-v0.4.md).
+**Status:** initial `wust-media` worker scaffold and Windows smoke binary are now in the production workspace. The main eframe UI is not yet wired to playback, and no Windows runtime acceptance has been recorded. The production workspace also contains virtual-desktop policy, persistence, a Windows desktop-event adapter, WorkerW host, and event-driven host router. See [the v0.4 roadmap](roadmap-v0.4.md) and [the rendering/runtime/lifecycle decision record](rendering-runtime-lifecycle-v0.4.md).
 
 ## Goals
 
@@ -76,6 +76,10 @@ Before selecting a Rust binding or shipping libmpv binaries, document:
 - Memory, CPU, GPU, and audio-device usage under long-running playback.
 
 Do not add libmpv to the production dependency graph until the static wallpaper path, profiling baseline, and native rendering proof of concept are stable.
+
+## Current implementation slice
+
+`crates/wust-media` dynamically loads libmpv, owns the handle and function pointers on one worker thread, accepts typed playback commands, emits typed events, supports position queries, and joins the worker during shutdown. `apps/wust-app/src/bin/live-wallpaper-smoke.rs` combines that worker with a production WorkerW host for a bounded manual Windows test. This is a low-level smoke path only: the primary Wust UI, library import, Global/Per-desktop router, and player re-hosting are not connected yet. Do not call the feature user-ready until Windows tests pass.
 
 ## Implementation sequence
 
