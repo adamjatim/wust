@@ -297,8 +297,9 @@ impl LiveWallpaperRuntime {
                                     router.release_retired_hosts();
                                     let _ = event_sender.send(PlaybackEvent::Error {
                                         operation: "reattach video to desktop".to_owned(),
-                                        message: "The destination desktop has no presentation host."
-                                            .to_owned(),
+                                        message:
+                                            "The destination desktop has no presentation host."
+                                                .to_owned(),
                                     });
                                     restore_after_load = None;
                                 }
@@ -366,8 +367,7 @@ impl LiveWallpaperRuntime {
                                     if let Some((started, spawn_ms)) =
                                         pending_transition_timing.take()
                                     {
-                                        let first_frame_ms =
-                                            started.elapsed().as_millis() as u64;
+                                        let first_frame_ms = started.elapsed().as_millis() as u64;
                                         let teardown_started = std::time::Instant::now();
                                         if let Some(mut old_player) = retired_player.take() {
                                             old_player.shutdown();
