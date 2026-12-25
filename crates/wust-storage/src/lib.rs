@@ -432,9 +432,7 @@ impl LibraryStore {
         } else {
             None
         };
-        let extracted_thumbnail = extracted_frame
-            .as_deref()
-            .and_then(make_video_thumbnail);
+        let extracted_thumbnail = extracted_frame.as_deref().and_then(make_video_thumbnail);
         let poster_relative = PathBuf::from(format!("{id}.poster.jpg"));
         let poster_path = self.resolve_managed_path("library", &poster_relative)?;
         let mut thumbnail_temp = NamedTempFile::new_in(self.thumbnails_dir())?;
