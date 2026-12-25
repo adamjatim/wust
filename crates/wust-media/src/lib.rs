@@ -223,6 +223,13 @@ pub enum PlaybackEvent {
     PositionChanged { seconds: f64 },
     /// Response to one explicit position query; request IDs prevent stale-event reuse.
     PositionQueried { request_id: u64, seconds: f64 },
+    /// Timing breakdown for a virtual-desktop player handoff, measured until
+    /// libmpv reports playback restart on the new host.
+    DesktopTransitionTiming {
+        teardown_ms: u64,
+        spawn_ms: u64,
+        first_frame_ms: u64,
+    },
     EndFile,
     ShutdownComplete,
     Error { operation: String, message: String },
