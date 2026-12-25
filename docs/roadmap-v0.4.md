@@ -1,9 +1,9 @@
 # v0.4.0 design — Animated Wallpapers
 
 **Milestone:** v0.4.0  
-**Status:** Isolated Phase A runtime smoke, Phase B visible H.264 native-window playback, and Phase C primary-desktop WorkerW visual smoke passed using a GPL runtime. Production Global/Per-desktop policy, persistence, Windows virtual-desktop adapter, WorkerW host, and initial event-driven host router exist. The static-image workflow remains stable. The main eframe UI now exposes an experimental Live page with local media selection and Apply/Pause/Resume/Stop controls for one primary-display surface; it has not yet passed Windows runtime acceptance and is not connected to the virtual-desktop router. Rendering/runtime/lifecycle decisions are recorded; eframe compatibility, Windows playback validation, LGPL redistribution verification, and cross-desktop visual behavior remain open.  
+**Status:** The dev branch contains the production-workspace libmpv worker scaffold, the experimental eframe Live page, WorkerW host, virtual-desktop adapter/router, and app-level Global-mode route-to-player orchestration. A router health check now recreates an invalid WorkerW host and emits a route update so the player can rebind. These components compile and are covered by workspace CI, but full Windows visual acceptance remains open. Cross-desktop visibility, Explorer/event-listener recovery, multi-monitor behavior, GIF correctness, clean-machine packaging, and LGPL redistribution verification are not release-validated.  
 **Target branch:** `dev`  
-**Current capability:** static image wallpapers only; GIF and video playback are not implemented.
+**Current capability:** static wallpapers are the established workflow; animated playback is experimental and must not be described as release-ready.
 
 ## 1. Goal
 
@@ -212,12 +212,12 @@ Integration begins only after the playback PoC and Windows hosting PoC expose co
 1. Repeat Phase A with the official LGPL runtime, GIF + H.264 samples, error cases, repeated runs, and recorded hashes. Current evidence and commands are in `experiments/libmpv-poc/README.md`.
 2. Extend Phase B validation with GIF, resize, explicit window close, repeated load/stop, and clean libmpv teardown. The executable is intentionally separate from eframe.
 3. Compare native embedding with the current libmpv render API after verifying eframe's resolved renderer features and context constraints.
-4. Treat the isolated WorkerW/Progman PoC as evidence only: primary-desktop behind-icons playback passed a maintainer smoke test; switching virtual desktops hides the presentation. Host discovery and primary-display child-window lifecycle have now moved into the production Windows platform crate. The root router now performs event-driven re-hosting and emits a route snapshot for the future media worker. Next validate this on the maintainer's Windows 26H2 machine, then harden Explorer/display recovery and attach a media renderer.
+4. Treat the isolated WorkerW/Progman PoC as evidence only: primary-desktop behind-icons playback passed a maintainer smoke test; switching virtual desktops hides the presentation. Host discovery and primary-display child-window lifecycle are in the production Windows platform crate. The router performs event-driven re-hosting, emits route snapshots, and recreates an invalid host so the app runtime can rebind the media worker. Validate actual visibility and recovery on supported Windows builds; a route snapshot is not proof of visible playback.
 5. Implement both approved Windows virtual desktop modes using the root wust-platform-windows adapter: Global (one media source visible on every desktop) and Per-desktop (stable desktop GUID to media assignment). Policy and persistence contracts are already in wust-core and wust-storage. Validate winvd compatibility on Windows 11 26H2 build 26300.10251 and supported stable builds; its internal COM interfaces remain a compatibility risk.
 6. Record compatibility decisions and choose the final presentation path.
-7. Add `wust-media` with typed commands/events and deterministic worker lifecycle only after presentation, hosting, and licensing gates pass.
+7. Harden the existing `wust-media` worker and typed command/event lifecycle; run deterministic shutdown, repeated replacement, error-path, and clean-runtime tests before release.
 8. Add animated media metadata and preferences to storage with schema migration tests.
-9. Integrate playback controls and error states in the UI, then run packaging, recovery, multi-monitor, and long-duration tests.
+9. Continue validating the existing experimental Live page and its app-level router/player orchestration; add Per-desktop assignment UI only after Global-mode visibility and recovery are accepted. Then run packaging, multi-monitor, and long-duration tests.
 10. Update user-facing release claims only after acceptance criteria pass.
 
 ## 12. References
