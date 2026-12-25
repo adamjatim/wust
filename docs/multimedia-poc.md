@@ -1,7 +1,7 @@
 # libmpv proof of concept — implementation plan
 
 **Target:** Windows x64  
-**Status:** isolated Phase A runtime/decode harness implemented under `experiments/libmpv-poc`; no libmpv dependency or native binary has been added to the production workspace.  
+**Status:** Phase A runtime smoke test has passed on the maintainer's Windows x64 machine using the mpv v0.42.0 GPL build. The intended LGPL build still needs a separate verification run. The harness remains isolated under `experiments/libmpv-poc`; no libmpv dependency or native binary has been added to the production workspace.  
 **Related roadmap:** [v0.4 animated wallpaper](roadmap-v0.4.md)
 
 ## 1. Current technical facts
@@ -20,7 +20,7 @@
 
 Do not select a production Rust binding yet. The isolated PoC currently uses direct dynamic loading for the small Phase A API surface. Revisit a maintained wrapper or retain a carefully audited FFI layer only after the runtime and rendering experiments identify the required API surface.
 
-Use the official mpv **v0.42.0 Windows x86_64 LGPL** package as the first runtime candidate: `libmpv-v0.42.0-x86_64-w64-mingw32-lgpl.zip`. The release page identifies the Windows LGPL assets as LGPLv3, while the GPL assets are GPLv3. Avoid the `git-release` development build for the baseline. Verify the archive's license notices and complete dependency stack; do not infer redistribution obligations from the DLL label alone.
+Use the official mpv **v0.42.0 Windows x86_64 LGPL** package as the distribution-oriented runtime candidate: `libmpv-v0.42.0-x86_64-w64-mingw32-lgpl.zip`. The release page identifies the Windows LGPL assets as LGPLv3, while the GPL assets are GPLv3. Avoid the `git-release` development build for the baseline. Verify the archive's license notices and complete dependency stack; do not infer redistribution obligations from the DLL label alone.
 
 Record the exact release tag, binary hashes, API version, and license notices used by the PoC. Never commit DLLs or import libraries into the source repository.
 
@@ -28,21 +28,31 @@ Record the exact release tag, binary hashes, API version, and license notices us
 
 ### Phase A — runtime and decoding
 
-**Implemented scaffold:** `experiments/libmpv-poc` contains a standalone CLI harness that dynamically loads libmpv, checks the client API version, initializes an instance, requests a local file, listens for `file-loaded`, and tears down deterministically. It mutes audio and uses null audio/video outputs, so this is a media-load/runtime smoke test rather than visible playback. `scripts/test-libmpv-poc.ps1` runs multiple samples and records DLL/media SHA-256 values. The harness compiles on Linux and Windows CI; actual DLL loading and codec behavior still require a Windows machine with the selected runtime.
+**Implemented:** `experiments/libmpv-poc` contains a standalone CLI harness that dynamically loads libmpv, checks the client API version, initializes an instance, requests a local file, listens for `file-loaded`, `video-reconfig`, and `playback-restart`, and tears down deterministically. It mutes audio and uses null audio/video outputs, so this is a media-load/playback-start smoke test rather than visible playback. Both PowerShell and Git Bash helpers are provided and capture SHA-256 hashes for the selected DLL and media files.
 
-Build an isolated experiment outside the production workspace. It must:
+**Maintainer runtime evidence (Windows x64):**
 
-1. Load the selected libmpv DLL on Windows x64.
-2. Create and initialize one mpv instance.
-3. Load a local GIF and a local H.264 video.
-4. Confirm file-loaded, playback, end-of-file, and error events.
-5. Verify looping and pause/resume/stop.
-6. Verify audio is muted by default.
-7. Shut down and release the instance cleanly.
+- Shell: Git Bash, also the default terminal in Zed.
+- Runtime package: mpv v0.42.0 x86_64 **GPL** build. It loaded successfully; this does not satisfy the intended LGPL distribution check.
+- Reported client API: 2.6.
+- Sample: local H.264 MP4.
+- Runtime cap: 15 seconds.
+- Observed: `start-file`, `file-loaded`, `video-reconfig` twice, and `playback-restart`.
+- Outcome: PASS; the media loaded and the playback pipeline started.
+- `end-file` was not observed because `loop-file=inf` is enabled and the run stopped at the runtime limit.
+- No visible frame was presented because `vo=null`; this is not a rendering test.
+- DLL/media SHA-256 values were not captured in this first manual run.
 
-The current scaffold is only an initial runtime/API smoke-test harness. It does not yet verify successful DLL loading on a clean Windows machine, decoded-frame output, playback controls, or wallpaper presentation. Complete those checks in the next PoC iteration.
+The test establishes that this particular DLL and media file work in the maintainer's environment. It does not establish clean-machine DLL dependency resolution, LGPL compliance, full codec coverage, visible presentation, playback controls, or wallpaper hosting.
 
-### Phase B — presentation comparison
+Remaining Phase A checks:
+
+1. Repeat using the official LGPL x64 asset and capture hashes.
+2. Test both GIF and H.264 MP4.
+3. Exercise malformed/unsupported media and repeated process runs.
+4. Verify clean shutdown and stable resource counters.
+
+### Phase B — visible presentation
 
 Build two small experiments, keeping each isolated:
 
@@ -51,7 +61,7 @@ Build two small experiments, keeping each isolated:
 
 Do not use the deprecated `opengl-cb` API. Do not copy every decoded frame through CPU memory as the default path.
 
-If native window embedding proves reliable and WorkerW can host it correctly, it may be the pragmatic Windows presentation path. If not, investigate render API integration or a separate presentation process.
+Start with native HWND embedding to validate that the selected libmpv runtime can present frames in a normal window. Then compare with the render API. If native window embedding proves reliable and WorkerW can host it correctly, it may be the pragmatic Windows presentation path. If not, investigate render API integration or a separate presentation process.
 
 ### Phase C — Windows desktop host
 
@@ -76,6 +86,9 @@ experiments/
     Cargo.toml
     src/
       main.rs
+scripts/
+  test-libmpv-poc.ps1
+  test-libmpv-poc.sh
 ```
 
 The experiment is deliberately excluded from the root Cargo workspace. It currently depends only on `libloading`; Wust's production dependency graph remains unchanged. The root workspace manifest excludes the experiment explicitly.
@@ -95,8 +108,10 @@ Do not commit media files unless their redistribution license is clear. Document
 ## 6. Acceptance criteria
 
 - [x] Standalone Phase A harness and documented DLL discovery are implemented.
+- [x] One Windows x64 runtime smoke test loaded an MP4 and observed playback-start events (GPL build; see qualification above).
+- [x] Git Bash/Zed workflow is documented and has a helper script.
 - [ ] libmpv DLL loads from the documented runtime location on a clean Windows x64 machine.
-- [ ] The selected binary is confirmed to be the LGPL build.
+- [ ] The selected LGPL binary is confirmed and its hash recorded.
 - [ ] GIF and H.264 files load successfully in the headless decode smoke test.
 - [ ] GIF and H.264 playback are visible in a standalone window.
 - [ ] Pause, resume, stop, looping, and end-of-file events work.
