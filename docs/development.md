@@ -23,9 +23,13 @@ Wust loads a project-root `.env` file at startup through `dotenvy`. Copy `.env.e
 
 The local `.env` file is ignored by Git. Commit changes to `.env.example` when adding configuration keys; never put secrets or machine-specific absolute paths in the template.
 
-Example libmpv configuration:
+The repository template includes the expected local settings:
 
     WUST_LIBMPV_PATH=vendor/libmpv/windows-x86_64/bin/libmpv-2.dll
+    RUST_LOG=info
+    WUST_ENV=development
+    WUST_FFMPEG_PATH=vendor/ffmpeg/windows-x86_64/bin/ffmpeg.exe
+    WUST_FFPROBE_PATH=vendor/ffmpeg/windows-x86_64/bin/ffprobe.exe
 
 Existing process/OS environment variables take precedence over values in `.env`. To use the `.env` value in Git Bash, clear any existing override:
 
@@ -56,7 +60,7 @@ The Windows CI job is required for Windows-specific compilation. Linux checks do
 - **Library:** import still images/GIF/video, search, favorites, removal, missing-file rescan, and thumbnail gallery.
 - **Settings:** System, Light, and Dark theme preference.
 
-Animated media is imported into the same Library manifest as still images. Video thumbnails are extracted from the midpoint when FFmpeg and FFprobe are available; otherwise Wust falls back to a neutral placeholder. Set `WUST_FFPROBE_PATH` and `WUST_FFMPEG_PATH` when the executables are not available through `PATH`. On Windows, live lifecycle diagnostics are written to `%LOCALAPPDATA%\\Wust\\logs\\live-wallpaper.log`.
+Animated media is imported into the same Library manifest as still images. Video thumbnails are extracted from the midpoint using the FFmpeg and FFprobe paths loaded from the project-root `.env`; otherwise Wust falls back to a neutral placeholder. Keep these paths in `.env` rather than setting them manually in each terminal session. On Windows, live lifecycle diagnostics are written to `%LOCALAPPDATA%\\Wust\\logs\\live-wallpaper.log`.
 
 ## Runtime architecture notes
 
