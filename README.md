@@ -22,7 +22,7 @@ Import currently remains synchronous and is a known profiling target.
 - **v0.1 — Static wallpaper foundation:** implemented.
 - **v0.2 — UI refinement and metadata:** implemented; see [testing guide](docs/testing.md) and [release-readiness audit](docs/release-readiness-v0.2.md).
 - **v0.3 — Wallpaper management:** local library, import, duplicate detection, thumbnails, favorites, safe removal, and crop placement are implemented in the dev branch; validation and Windows acceptance work continue. See [v0.3 roadmap](docs/roadmap-v0.3.md).
-- **v0.4 — Animated wallpapers:** isolated Phase A libmpv runtime/decode harness has passed one maintainer-run Windows smoke test (using the GPL package), and an isolated Phase B native-window presentation experiment is now available for Windows runtime validation. Visible playback is not yet verified; WorkerW/Progman hosting and production integration remain unimplemented. See [v0.4 roadmap](docs/roadmap-v0.4.md) and the [PoC run guide](experiments/libmpv-poc/README.md).
+- **v0.4 — Animated wallpapers:** isolated Phase A runtime/decode and Phase B visible H.264 playback have passed maintainer-run Windows tests using the GPL package. The isolated Phase C PoC now includes an experimental `--desktop` WorkerW host mode, but it still needs Windows compile/runtime validation. Animated wallpaper is not a production feature; LGPL verification, GIF testing, stability checks, and production integration remain open. See [v0.4 roadmap](docs/roadmap-v0.4.md) and the [PoC run guide](experiments/libmpv-poc/README.md).
 
 ## Data and safety
 
