@@ -293,7 +293,7 @@ impl MpvSession {
             ("terminal", "no".to_owned()),
             ("idle", "yes".to_owned()),
             ("vo", vo.to_owned()),
-            ("ao", "null".to_owned()),
+            ("ao", "auto".to_owned()),
             ("mute", if config.muted { "yes" } else { "no" }.to_owned()),
             ("loop-file", if config.looping { "inf" } else { "no" }.to_owned()),
         ];
