@@ -254,4 +254,4 @@ The harness starts the router with a placeholder Global media ID, prints the ini
 - [ ] Confirm icons remain interactive and normal application windows remain above the host on every tested desktop.
 - [ ] Repeat switching and record orphan HWNDs, process/thread/handle counts, and host recreation failures.
 
-The router does not start playback. Global playback continuity requires the future media worker to retain its session and reattach rendering to each new HWND; Per-desktop pause/resume and position restoration are also not implemented.
+The router smoke harness intentionally tests routing only and does not start a player. Separately, the app-level LiveWallpaperRuntime currently consumes Global-mode route updates, stops/joins the previous libmpv session, and starts a new one against the destination HWND while restoring the last observed position and paused state. This is experimental and still requires visible Windows acceptance. Per-desktop playback selection, pause/resume policy, and position restoration are not wired into the app UI/runtime.
