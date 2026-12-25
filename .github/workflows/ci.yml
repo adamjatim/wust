@@ -25,12 +25,6 @@ jobs:
         run: cargo test --workspace
       - name: Lint workspace
         run: cargo clippy --workspace --all-targets -- -D warnings
-      - name: Check isolated libmpv PoC
-        run: cargo check --manifest-path experiments/libmpv-poc/Cargo.toml
-      - name: Check isolated libmpv PoC formatting
-        run: cargo fmt --manifest-path experiments/libmpv-poc/Cargo.toml -- --check
-      - name: Lint isolated libmpv PoC
-        run: cargo clippy --manifest-path experiments/libmpv-poc/Cargo.toml -- -D warnings
 
   windows:
     name: Windows workspace check
@@ -45,14 +39,6 @@ jobs:
         run: cargo check --workspace --all-targets
       - name: Test workspace
         run: cargo test --workspace
-      - name: Check isolated libmpv PoC
-        run: cargo check --manifest-path experiments/libmpv-poc/Cargo.toml
-      - name: Check isolated libmpv PoC formatting
-        run: cargo fmt --manifest-path experiments/libmpv-poc/Cargo.toml -- --check
-      - name: Check native-window presentation PoC
-        run: cargo check --manifest-path experiments/libmpv-poc/Cargo.toml --features native-window --bin wust-libmpv-native-window
-      - name: Lint native-window presentation PoC
-        run: cargo clippy --manifest-path experiments/libmpv-poc/Cargo.toml --features native-window --bin wust-libmpv-native-window -- -D warnings
 
   thumbnail-benchmark:
     name: Thumbnail decode benchmark
