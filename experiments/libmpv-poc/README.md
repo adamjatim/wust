@@ -115,12 +115,25 @@ cargo run --manifest-path experiments/libmpv-poc/Cargo.toml --release --features
 
 The window should display the video. Audio is muted and playback loops. Close the window or wait for the runtime limit. This implementation is a presentation-path experiment, not an eframe integration or desktop wallpaper host. It must be visually tested on Windows; compile success alone does not establish that `wid` works with the selected runtime/driver.
 
+## Recorded Phase B visible-playback result
+
+Maintainer-run Windows x64 test:
+
+- The native-window target compiled successfully with `--features native-window`.
+- The standalone Win32 window visibly played the local H.264 MP4 sample through libmpv's `wid` / `vo=gpu` path.
+- Runtime limit: 60 seconds; playback was reported as smooth.
+- Runtime package: mpv v0.42.0 x86_64 **GPL** build. This is a functional presentation test, not LGPL distribution verification.
+- DLL and media SHA-256 values were not captured.
+- Resize behavior, explicit close-before-timeout, repeated playback cycles, and clean-machine DLL resolution have not yet been separately verified.
+
+This confirms visible standalone presentation in the maintainer's environment. It does not mean Wust's production application supports animated wallpapers; the PoC remains outside the production workspace.
+
 ## Next gates
 
-1. Repeat the Phase A test with the official LGPL x64 package and record the archive/DLL hashes, API version, and license notices.
-2. Run a GIF and H.264 sample, then test malformed/unsupported media and repeated process runs.
-3. Run Phase B and record visible output, resize, close, and shutdown behavior.
+1. Repeat runtime tests with the official LGPL x64 package and record archive/DLL hashes, API version, and license notices.
+2. Test GIF presentation, malformed/unsupported media, and repeated process/playback runs.
+3. Verify resize, explicit close, and clean libmpv shutdown under repeated cycles.
 4. Compare native embedding with the libmpv render API after checking the actual eframe renderer feature graph.
-5. Only after standalone presentation is validated, begin the separate WorkerW/Progman desktop-hosting PoC.
+5. Begin the separate WorkerW/Progman desktop-hosting PoC; standalone visible H.264 presentation has now been demonstrated.
 
 No DLL, import library, or test media is included in this repository.
