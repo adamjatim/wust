@@ -1,7 +1,7 @@
 # v0.4.0 design — Animated Wallpapers
 
 **Milestone:** v0.4.0  
-**Status:** Isolated Phase A runtime smoke, Phase B visible H.264 native-window playback, and Phase C primary-desktop WorkerW visual smoke passed using a GPL runtime. Production Global/Per-desktop policy, persistence, Windows virtual-desktop adapter, WorkerW host, and initial event-driven host router exist. The production app UI still supports static image wallpapers only. An initial worker-owned `wust-media` crate and a bounded `live-wallpaper-smoke` binary now exist in the production workspace; the main eframe UI now exposes a Live page and basic controls, but the player is not yet connected to the virtual-desktop router. Rendering/runtime/lifecycle decisions are recorded; eframe compatibility, Windows playback validation, LGPL redistribution verification, and cross-desktop visual behavior remain open.  
+**Status:** Isolated Phase A runtime smoke, Phase B visible H.264 native-window playback, and Phase C primary-desktop WorkerW visual smoke passed using a GPL runtime. Production Global/Per-desktop policy, persistence, Windows virtual-desktop adapter, WorkerW host, and initial event-driven host router exist. The static-image workflow remains stable. The main eframe UI now exposes an experimental Live page with local media selection and Apply/Pause/Resume/Stop controls for one primary-display surface; it has not yet passed Windows runtime acceptance and is not connected to the virtual-desktop router. Rendering/runtime/lifecycle decisions are recorded; eframe compatibility, Windows playback validation, LGPL redistribution verification, and cross-desktop visual behavior remain open.  
 **Target branch:** `dev`  
 **Current capability:** static image wallpapers only; GIF and video playback are not implemented.
 
@@ -60,7 +60,7 @@ The media engine must not assume a desktop parent window remains valid. Presenta
 
 ## 4. Backend and rendering decision
 
-See [rendering-runtime-lifecycle-v0.4.md](rendering-runtime-lifecycle-v0.4.md) for the full decision record. The initial production candidate is a native libmpv `wid` surface hosted by the WorkerW child HWND, with eframe remaining the UI/control plane. This is separate from rendering mpv frames into an egui texture. A separate OpenGL render API experiment against eframe Glow remains required as a compatibility comparison. The official mpv v0.42.0 x86_64 LGPL asset is only a candidate: archive contents, DLL dependencies, hashes, source provenance, and notices must be audited before redistribution.
+See [rendering-runtime-lifecycle-v0.4.md](rendering-runtime-lifecycle-v0.4.md) for the full decision record. The initial production candidate is a native libmpv `wid` surface hosted by the WorkerW child HWND, with eframe remaining the UI/control plane. This is separate from rendering mpv frames into an egui texture. The app locks eframe 0.31.1, whose default native renderer is Glow; eframe changed the default to wgpu in 0.34.0. A separate OpenGL render API experiment against the eframe Glow context remains required as a compatibility comparison. The official mpv v0.42.0 x86_64 LGPL asset is only a candidate: archive contents, DLL dependencies, hashes, source provenance, and notices must be audited before redistribution.
 
 ## 4.1. Backend decision and rendering gate
 
