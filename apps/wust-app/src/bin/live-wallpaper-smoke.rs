@@ -50,7 +50,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     while Instant::now() < deadline {
         loop {
             match player.try_recv() {
-                Ok(PlaybackEvent::EngineReady { api_major, api_minor }) => {
+                Ok(PlaybackEvent::EngineReady {
+                    api_major,
+                    api_minor,
+                }) => {
                     println!("libmpv client API: {api_major}.{api_minor}");
                 }
                 Ok(PlaybackEvent::StartFile) => println!("event: start-file"),
