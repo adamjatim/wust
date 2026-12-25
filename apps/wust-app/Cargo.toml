@@ -12,4 +12,6 @@ rfd.workspace = true
 wust-core = { path = "../../crates/wust-core" }
 wust-platform-windows = { path = "../../crates/wust-platform-windows" }
 wust-storage = { path = "../../crates/wust-storage" }
+
+[target.'cfg(windows)'.dependencies]
 wust-media = { path = "../../crates/wust-media" }
