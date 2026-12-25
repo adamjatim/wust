@@ -15,8 +15,7 @@ const MPV_EVENT_END_FILE: i32 = 7;
 const MPV_EVENT_FILE_LOADED: i32 = 8;
 
 type MpvCreate = unsafe extern "C" fn() -> *mut c_void;
-type MpvSetOptionString =
-    unsafe extern "C" fn(*mut c_void, *const c_char, *const c_char) -> i32;
+type MpvSetOptionString = unsafe extern "C" fn(*mut c_void, *const c_char, *const c_char) -> i32;
 type MpvInitialize = unsafe extern "C" fn(*mut c_void) -> i32;
 type MpvCommand = unsafe extern "C" fn(*mut c_void, *const *const c_char) -> i32;
 type MpvWaitEvent = unsafe extern "C" fn(*mut c_void, f64) -> *const MpvEvent;
@@ -172,11 +171,7 @@ impl MpvSession {
         // SAFETY: Both C strings live through the call and the handle is initialized
         // as an mpv context (but not yet initialized).
         let result = unsafe {
-            (self.api.set_option_string)(
-                self.handle.as_ptr(),
-                name.as_ptr(),
-                value.as_ptr(),
-            )
+            (self.api.set_option_string)(self.handle.as_ptr(), name.as_ptr(), value.as_ptr())
         };
         self.check(result, "mpv_set_option_string")
     }
@@ -186,7 +181,10 @@ impl MpvSession {
             .iter()
             .map(|value| CString::new(*value))
             .collect::<Result<Vec<_>, _>>()?;
-        let mut pointers = strings.iter().map(|value| value.as_ptr()).collect::<Vec<_>>();
+        let mut pointers = strings
+            .iter()
+            .map(|value| value.as_ptr())
+            .collect::<Vec<_>>();
         pointers.push(std::ptr::null());
 
         // SAFETY: The argument vector is NUL-terminated and every CString remains
@@ -329,9 +327,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         return Err("libmpv did not report file-loaded before the runtime limit".into());
     }
 
-    println!(
-        "PASS: libmpv initialized and loaded the media (end-file observed: {end_file})."
-    );
+    println!("PASS: libmpv initialized and loaded the media (end-file observed: {end_file}).");
     Ok(())
 }
 
