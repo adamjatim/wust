@@ -86,12 +86,14 @@ experiments/
     Cargo.toml
     src/
       main.rs
+      bin/
+        native-window.rs
 scripts/
   test-libmpv-poc.ps1
   test-libmpv-poc.sh
 ```
 
-The experiment is deliberately excluded from the root Cargo workspace. It currently depends only on `libloading`; Wust's production dependency graph remains unchanged. The root workspace manifest excludes the experiment explicitly.
+The experiment is deliberately excluded from the root Cargo workspace. The Phase A CLI depends on `libloading`; the optional `native-window` feature adds `windows-sys` only for the Windows presentation binary. Wust's production dependency graph remains unchanged. The root workspace manifest excludes the experiment explicitly.
 
 ## 5. Required test media
 
