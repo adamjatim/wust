@@ -1,4 +1,5 @@
 use std::collections::{HashMap, HashSet, VecDeque};
+#[cfg(windows)]
 use std::io::Write;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
