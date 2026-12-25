@@ -37,7 +37,7 @@ Do not describe planned multimedia features as available. Do not claim performan
 - Windows WorkerW/Progman desktop hosting is research only.
 - Production libmpv integration, GIF/video/audio playback, pause/resume, seek, FPS limiting, and animated wallpaper lifecycle are not implemented.
 - An isolated libmpv Phase A CLI smoke test has passed once on Windows x64 using the mpv v0.42.0 GPL build (API 2.6; H.264 MP4 reached file-loaded/video-reconfig/playback-restart). It used null video output, so it did not display frames; repeat with the official LGPL package and record hashes.
-- An isolated Phase B native HWND presentation executable exists at `experiments/libmpv-poc/src/bin/native-window.rs`. It creates a standalone Win32 window and configures libmpv `vo=gpu` + `wid`. It is compile-checked by Windows CI but has not yet been run/visually verified on the maintainer's machine.
+- An isolated Phase B native HWND presentation executable exists at `experiments/libmpv-poc/src/bin/native-window.rs`. It creates a standalone Win32 window and configures libmpv `vo=gpu` + `wid`. Windows CI is configured to compile-check it; the job result and a real visual run still need verification.
 - Multi-monitor wallpaper selection and per-monitor playback are not implemented.
 - No release claim should be made before Windows manual acceptance testing.
 
