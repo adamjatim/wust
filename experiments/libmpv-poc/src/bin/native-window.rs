@@ -16,10 +16,9 @@ use windows_sys::Win32::{
     UI::WindowsAndMessaging::{
         CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, EnumWindows,
         FindWindowExW, FindWindowW, GetSystemMetrics, PeekMessageW, PostQuitMessage,
-        RegisterClassW, SendMessageTimeoutW, ShowWindow, TranslateMessage, CS_HREDRAW,
-        CS_VREDRAW, CW_USEDEFAULT, MSG, PM_REMOVE, SM_CXSCREEN, SM_CYSCREEN, SW_SHOW,
-        WM_DESTROY, WM_QUIT, WNDCLASSW, WS_CHILD, WS_CLIPCHILDREN, WS_CLIPSIBLINGS,
-        WS_OVERLAPPEDWINDOW, WS_VISIBLE,
+        RegisterClassW, SendMessageTimeoutW, ShowWindow, TranslateMessage, CS_HREDRAW, CS_VREDRAW,
+        CW_USEDEFAULT, MSG, PM_REMOVE, SM_CXSCREEN, SM_CYSCREEN, SW_SHOW, WM_DESTROY, WM_QUIT,
+        WNDCLASSW, WS_CHILD, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_OVERLAPPEDWINDOW, WS_VISIBLE,
     },
 };
 
