@@ -22,7 +22,7 @@ Import currently remains synchronous and is a known profiling target.
 - **v0.1 — Static wallpaper foundation:** implemented.
 - **v0.2 — UI refinement and metadata:** implemented; see [testing guide](docs/testing.md) and [release-readiness audit](docs/release-readiness-v0.2.md).
 - **v0.3 — Wallpaper management:** local library, import, duplicate detection, thumbnails, favorites, safe removal, and crop placement are implemented in the dev branch; validation and Windows acceptance work continue. See [v0.3 roadmap](docs/roadmap-v0.3.md).
-- **v0.4 — Animated wallpapers:** research and proof-of-concept planning. GIF/video playback, libmpv integration, WorkerW/Progman hosting, audio controls, and FPS pacing are not implemented yet. See [v0.4 roadmap](docs/roadmap-v0.4.md).
+- **v0.4 — Animated wallpapers:** isolated Phase A libmpv runtime/decode harness scaffold is implemented and covered by compile/format CI. Actual Windows DLL loading, visible playback, WorkerW/Progman hosting, audio controls, and FPS pacing are not validated or implemented in the app yet. See [v0.4 roadmap](docs/roadmap-v0.4.md) and the [PoC run guide](experiments/libmpv-poc/README.md).
 
 ## Data and safety
 
