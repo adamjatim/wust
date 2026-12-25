@@ -181,8 +181,8 @@ mod virtual_desktop_windows {
     }
 
     pub fn enumerate() -> Result<Vec<VirtualDesktop>, VirtualDesktopError> {
-        let desktops =
-            winvd::get_desktops().map_err(|error| VirtualDesktopError::Api(format!("{error:?}")))?;
+        let desktops = winvd::get_desktops()
+            .map_err(|error| VirtualDesktopError::Api(format!("{error:?}")))?;
 
         desktops
             .into_iter()

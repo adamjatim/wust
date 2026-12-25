@@ -713,10 +713,7 @@ mod tests {
         store.save_virtual_desktop_settings(&settings).unwrap();
 
         let reopened = LibraryStore::open(store.root()).unwrap();
-        assert_eq!(
-            reopened.load_virtual_desktop_settings().unwrap(),
-            settings
-        );
+        assert_eq!(reopened.load_virtual_desktop_settings().unwrap(), settings);
     }
 
     #[test]

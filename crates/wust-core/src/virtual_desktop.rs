@@ -146,7 +146,9 @@ mod tests {
         settings.set_mode(LiveWallpaperMode::Global);
         assert_eq!(settings.media_for_desktop("desktop-a"), Some("global"));
         assert_eq!(
-            settings.desktop_assignments["desktop-a"].media_id.as_deref(),
+            settings.desktop_assignments["desktop-a"]
+                .media_id
+                .as_deref(),
             Some("specific")
         );
     }
