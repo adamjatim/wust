@@ -636,9 +636,7 @@ impl WustApp {
                     }
                 }
                 Ok(_) => append_live_diagnostic("poster", "full_resolution_poster_missing"),
-                Err(error) => {
-                    append_live_diagnostic("poster", &format!("resolve_failed={error}"))
-                }
+                Err(error) => append_live_diagnostic("poster", &format!("resolve_failed={error}")),
             }
         }
 
