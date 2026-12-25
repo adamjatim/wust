@@ -311,7 +311,9 @@ fn run() -> Result<(), Box<dyn Error>> {
     println!("Audio is muted; playback loops; output is rendered into the Win32 host window.");
 
     let deadline = Instant::now() + Duration::from_secs(runtime_seconds);
-    let mut message = MSG::default();
+    // SAFETY: MSG is a Win32 C-compatible message structure; zero is a valid
+    // initial state before PeekMessageW populates its fields.
+    let mut message: MSG = unsafe { std::mem::zeroed() };
     let mut running = true;
 
     while running && Instant::now() < deadline {
