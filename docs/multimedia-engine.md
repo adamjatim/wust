@@ -37,7 +37,7 @@ The public API exposes command/event channels and a deterministic shutdown metho
 - The Wallpaper workspace selects still or animated media from one Library. Playback controls appear contextually for GIF/video entries; there is no separate Live page.
 - The shared placement model is mapped to libmpv video layout properties, including Fill/Fit/Stretch/Center, zoom, and focal alignment.
 - `LiveWallpaperRuntime` in the app starts the router in Global mode, starts libmpv against the current HWND, and coordinates route changes. It starts the destination player while retaining the previous player/host, then stops the retired player and releases its host after the new session reports `PlaybackRestarted`. This overlaps startup with teardown and reduces the critical path for desktop switching. The runtime restores the last observed position and paused state after FileLoaded.
-- GIF/video files are copied into the same managed Library manifest and media directory as still images. Animated items currently use generated neutral thumbnails; first-frame extraction is still pending.
+- GIF/video files are copied into the same managed Library manifest and media directory as still images. Video imports attempt to extract a representative frame at 50% of the probed duration using FFmpeg/FFprobe; a neutral placeholder is retained as a safe fallback when the tools are unavailable or decoding fails. GIF thumbnail extraction remains pending.
 - Per-desktop assignment types and persistence exist, but the current UI/runtime path configures Global mode only.
 
 ### Validation boundary
@@ -45,6 +45,8 @@ The public API exposes command/event channels and a deterministic shutdown metho
 A successful build or route update is not proof that video is visible behind desktop icons on every virtual desktop. The WorkerW host source documents that it does not pin the surface across virtual desktops. The implementation still needs real Windows acceptance for destination visibility, repeated switching, Explorer restart, host invalidation, multi-monitor/display changes, suspend/resume, GIF transparency and frame timing, error paths, and long-running stability.
 
 Position snapshots now use request-correlated `PositionQueried` responses. The runtime accepts only the response matching its active request ID, preventing an older queued playback notification from being mistaken for the handoff snapshot. Desktop handoffs also emit teardown, player-spawn, and first-frame timing for diagnosis.
+
+On Windows, live wallpaper commands and playback events are appended to `%LOCALAPPDATA%\\Wust\\logs\\live-wallpaper.log`. This diagnostic log is intended to capture lifecycle ordering and playback errors during long-running/idle tests. It is local-only and may contain the selected media path.
 
 ## Runtime configuration
 
@@ -64,6 +66,8 @@ cargo run -p wust-app
 ```
 
 The exact runtime and its dependent DLLs must be available to the process. Do not assume a successful local launch proves clean-machine packaging.
+
+Video thumbnail extraction additionally uses `ffprobe` and `ffmpeg` from `PATH`, or explicit executable paths through `WUST_FFPROBE_PATH` and `WUST_FFMPEG_PATH`. FFprobe supplies the duration; FFmpeg seeks to its midpoint and emits one JPEG frame. If either tool is missing or extraction fails, import continues with a neutral placeholder rather than failing the media import.
 
 ## Smoke tests
 
