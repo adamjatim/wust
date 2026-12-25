@@ -22,6 +22,7 @@ type MpvCommand = unsafe extern "C" fn(*mut c_void, *const *const c_char) -> i32
 type MpvWaitEvent = unsafe extern "C" fn(*mut c_void, f64) -> *const MpvEvent;
 type MpvTerminateDestroy = unsafe extern "C" fn(*mut c_void);
 type MpvErrorString = unsafe extern "C" fn(i32) -> *const c_char;
+type MpvClientApiVersion = unsafe extern "C" fn() -> u64;
 
 #[repr(C)]
 struct MpvEvent {
@@ -40,6 +41,7 @@ struct MpvApi {
     wait_event: MpvWaitEvent,
     terminate_destroy: MpvTerminateDestroy,
     error_string: MpvErrorString,
+    client_api_version: MpvClientApiVersion,
 }
 
 impl MpvApi {
@@ -65,9 +67,16 @@ impl MpvApi {
                 terminate_destroy: *library
                     .get::<MpvTerminateDestroy>(b"mpv_terminate_destroy\0")?,
                 error_string: *library.get::<MpvErrorString>(b"mpv_error_string\0")?,
+                client_api_version: *library
+                    .get::<MpvClientApiVersion>(b"mpv_client_api_version\0")?,
                 _library: library,
             })
         }
+    }
+
+    fn client_api_version(&self) -> u64 {
+        // SAFETY: This is a zero-argument query exported by the loaded libmpv DLL.
+        unsafe { (self.client_api_version)() }
     }
 
     fn error_message(&self, code: i32) -> String {
@@ -182,18 +191,14 @@ impl MpvSession {
 
         // SAFETY: The argument vector is NUL-terminated and every CString remains
         // alive until mpv_command returns.
-        let result = unsafe {
-            (self.api.command)(self.handle.as_ptr(), pointers.as_ptr())
-        };
+        let result = unsafe { (self.api.command)(self.handle.as_ptr(), pointers.as_ptr()) };
         self.check(result, "mpv_command")
     }
 
     fn wait_event(&self, timeout: Duration) -> i32 {
         // SAFETY: The handle is valid; the returned event is inspected only while
         // the next wait_event call has not invalidated its storage.
-        let event = unsafe {
-            (self.api.wait_event)(self.handle.as_ptr(), timeout.as_secs_f64())
-        };
+        let event = unsafe { (self.api.wait_event)(self.handle.as_ptr(), timeout.as_secs_f64()) };
         if event.is_null() {
             return MPV_EVENT_NONE;
         }
@@ -201,7 +206,11 @@ impl MpvSession {
         // SAFETY: libmpv returns a valid mpv_event pointer until the next wait call.
         let event = unsafe { &*event };
         if event.error < 0 {
-            eprintln!("libmpv event {} reported: {}", event.event_id, self.api.error_message(event.error));
+            eprintln!(
+                "libmpv event {} reported: {}",
+                event.event_id,
+                self.api.error_message(event.error)
+            );
         }
         event.event_id
     }
@@ -268,6 +277,13 @@ fn run() -> Result<(), Box<dyn Error>> {
     }
 
     let api = MpvApi::load(library_path.as_deref())?;
+    let api_version = api.client_api_version();
+    let api_major = api_version >> 16;
+    let api_minor = api_version & 0xffff;
+    if api_major < 2 {
+        return Err(format!("libmpv client API {api_major}.{api_minor} is too old; API 2.0 or newer is required").into());
+    }
+    println!("libmpv client API: {api_major}.{api_minor}");
     let session = MpvSession::new(api)?;
     let media_path = media.canonicalize()?;
     let media_argument = media_path.to_string_lossy();
@@ -277,7 +293,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     println!("Runtime limit: {} seconds", runtime.as_secs());
     println!("Policy: muted, no video/audio output, loop enabled.");
 
-    session.command(&["loadfile", &media_argument, "replace"])?;
+    session.command(&["loadfile", media_argument.as_ref(), "replace"])?;
 
     let deadline = Instant::now() + runtime;
     let mut file_loaded = false;
