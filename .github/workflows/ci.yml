@@ -29,6 +29,8 @@ jobs:
         run: cargo check --manifest-path experiments/libmpv-poc/Cargo.toml
       - name: Check isolated libmpv PoC formatting
         run: cargo fmt --manifest-path experiments/libmpv-poc/Cargo.toml -- --check
+      - name: Lint isolated libmpv PoC
+        run: cargo clippy --manifest-path experiments/libmpv-poc/Cargo.toml -- -D warnings
 
   windows:
     name: Windows workspace check
