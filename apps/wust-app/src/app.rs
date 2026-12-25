@@ -53,19 +53,23 @@ fn capture_live_position(
     player: &PlaybackController,
     current_position: &mut f64,
     event_sender: &std::sync::mpsc::Sender<PlaybackEvent>,
+    request_id: u64,
 ) {
-    if player.send(PlaybackCommand::QueryPosition).is_err() {
+    if player.send(PlaybackCommand::QueryPosition { request_id }).is_err() {
         return;
     }
 
     let deadline = std::time::Instant::now() + std::time::Duration::from_millis(500);
     while std::time::Instant::now() < deadline {
         match player.try_recv() {
-            Ok(PlaybackEvent::PositionChanged { seconds }) => {
+            Ok(PlaybackEvent::PositionQueried { request_id: response_id, seconds })
+                if response_id == request_id =>
+            {
                 *current_position = seconds;
                 let _ = event_sender.send(PlaybackEvent::PositionChanged { seconds });
                 return;
             }
+            Ok(PlaybackEvent::PositionQueried { .. }) => {}
             Ok(event) => {
                 let _ = event_sender.send(event);
             }
@@ -133,6 +137,7 @@ impl LiveWallpaperRuntime {
                 let mut paused = false;
                 let mut playback_position = 0.0_f64;
                 let mut restore_after_load: Option<(f64, bool)> = None;
+                let mut position_query_id = 0_u64;
                 let mut shutting_down = false;
 
                 while !shutting_down {
@@ -197,10 +202,12 @@ impl LiveWallpaperRuntime {
                             // HWND remains owned by the router until the player
                             // worker has terminated and released its native target.
                             if let Some(old_player) = player.as_ref() {
+                                position_query_id = position_query_id.wrapping_add(1);
                                 capture_live_position(
                                     old_player,
                                     &mut playback_position,
                                     &event_sender,
+                                    position_query_id,
                                 );
                             }
 
@@ -535,6 +542,7 @@ impl WustApp {
                 Ok(PlaybackEvent::PositionChanged { seconds }) => {
                     self.live_status = format!("Playback position: {seconds:.1}s");
                 }
+                Ok(PlaybackEvent::PositionQueried { .. }) => {}
                 Ok(PlaybackEvent::EndFile) => {
                     self.live_status = "Media reached the end.".to_owned();
                 }
