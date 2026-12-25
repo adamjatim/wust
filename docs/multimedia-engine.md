@@ -1,6 +1,6 @@
 # Multimedia engine design (planned)
 
-**Status:** initial `wust-media` worker scaffold and Windows smoke binary are now in the production workspace. The main eframe UI is not yet wired to playback, and no Windows runtime acceptance has been recorded. The production workspace also contains virtual-desktop policy, persistence, a Windows desktop-event adapter, WorkerW host, and event-driven host router. See [the v0.4 roadmap](roadmap-v0.4.md) and [the rendering/runtime/lifecycle decision record](rendering-runtime-lifecycle-v0.4.md).
+**Status:** initial `wust-media` worker scaffold and Windows smoke binary are now in the production workspace. The main eframe UI now has a Live page with media selection and Apply/Pause/Resume/Stop controls. No Windows runtime acceptance has been recorded yet. The production workspace also contains virtual-desktop policy, persistence, a Windows desktop-event adapter, WorkerW host, and event-driven host router. See [the v0.4 roadmap](roadmap-v0.4.md) and [the rendering/runtime/lifecycle decision record](rendering-runtime-lifecycle-v0.4.md).
 
 ## Goals
 
@@ -79,7 +79,7 @@ Do not add libmpv to the production dependency graph until the static wallpaper 
 
 ## Current implementation slice
 
-`crates/wust-media` dynamically loads libmpv, owns the handle and function pointers on one worker thread, accepts typed playback commands, emits typed events, supports position queries, and joins the worker during shutdown. `apps/wust-app/src/bin/live-wallpaper-smoke.rs` combines that worker with a production WorkerW host for a bounded manual Windows test. This is a low-level smoke path only: the primary Wust UI, library import, Global/Per-desktop router, and player re-hosting are not connected yet. Do not call the feature user-ready until Windows tests pass.
+`crates/wust-media` dynamically loads libmpv, owns the handle and function pointers on one worker thread, accepts typed playback commands, emits typed events, supports position queries, and joins the worker during shutdown. `apps/wust-app/src/bin/live-wallpaper-smoke.rs` combines that worker with a production WorkerW host for a bounded manual Windows test. The main UI now starts this worker for one primary-display surface. Media is read from the selected path and is not copied into the library; Global/Per-desktop router integration and player re-hosting are still pending. Do not call the feature user-ready until Windows tests pass.
 
 ## Implementation sequence
 
