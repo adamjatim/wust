@@ -35,7 +35,16 @@ cargo build --manifest-path experiments/libmpv-poc/Cargo.toml --release
 
 ## Run
 
-Point the harness to the DLL explicitly:
+Use the helper script to run one or more local files and record SHA-256 hashes for the selected DLL and each sample:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/test-libmpv-poc.ps1 `
+  -LibraryPath "C:\path\to\libmpv-2.dll" `
+  -MediaPath "C:\path\to\sample.gif","C:\path\to\sample.mp4" `
+  -RuntimeSeconds 15
+```
+
+The equivalent direct invocation is:
 
 ```powershell
 $env:WUST_LIBMPV_PATH = "C:\path\to\libmpv-2.dll"
