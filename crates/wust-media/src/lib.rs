@@ -26,12 +26,10 @@ const MPV_EVENT_VIDEO_RECONFIG: i32 = 17;
 const MPV_EVENT_PLAYBACK_RESTART: i32 = 21;
 
 type MpvCreate = unsafe extern "C" fn() -> *mut c_void;
-type MpvSetOptionString =
-    unsafe extern "C" fn(*mut c_void, *const c_char, *const c_char) -> i32;
+type MpvSetOptionString = unsafe extern "C" fn(*mut c_void, *const c_char, *const c_char) -> i32;
 type MpvInitialize = unsafe extern "C" fn(*mut c_void) -> i32;
 type MpvCommand = unsafe extern "C" fn(*mut c_void, *const *const c_char) -> i32;
-type MpvGetProperty =
-    unsafe extern "C" fn(*mut c_void, *const c_char, i32, *mut c_void) -> i32;
+type MpvGetProperty = unsafe extern "C" fn(*mut c_void, *const c_char, i32, *mut c_void) -> i32;
 type MpvWaitEvent = unsafe extern "C" fn(*mut c_void, f64) -> *const MpvEvent;
 type MpvTerminateDestroy = unsafe extern "C" fn(*mut c_void);
 type MpvErrorString = unsafe extern "C" fn(i32) -> *const c_char;
@@ -295,7 +293,10 @@ impl MpvSession {
             ("vo", vo.to_owned()),
             ("ao", "auto".to_owned()),
             ("mute", if config.muted { "yes" } else { "no" }.to_owned()),
-            ("loop-file", if config.looping { "inf" } else { "no" }.to_owned()),
+            (
+                "loop-file",
+                if config.looping { "inf" } else { "no" }.to_owned(),
+            ),
         ];
         if let Some(wid) = wid {
             options.push(("wid", wid));
@@ -326,7 +327,10 @@ impl MpvSession {
             .iter()
             .map(|value| CString::new(*value).map_err(|error| error.to_string()))
             .collect::<Result<Vec<_>, _>>()?;
-        let mut pointers = strings.iter().map(|value| value.as_ptr()).collect::<Vec<_>>();
+        let mut pointers = strings
+            .iter()
+            .map(|value| value.as_ptr())
+            .collect::<Vec<_>>();
         pointers.push(std::ptr::null());
         // SAFETY: The argv array is NUL-terminated and each CString outlives the call.
         let result = unsafe { (self.api.command)(self.handle.as_ptr(), pointers.as_ptr()) };
@@ -367,9 +371,7 @@ impl MpvSession {
 
     fn wait_event(&self, timeout: Duration) -> Option<i32> {
         // SAFETY: The handle is valid. Event storage remains valid until the next wait call.
-        let event = unsafe {
-            (self.api.wait_event)(self.handle.as_ptr(), timeout.as_secs_f64())
-        };
+        let event = unsafe { (self.api.wait_event)(self.handle.as_ptr(), timeout.as_secs_f64()) };
         if event.is_null() {
             return None;
         }
@@ -387,7 +389,10 @@ impl MpvSession {
 
     fn check(&self, result: i32, operation: &str) -> Result<(), String> {
         if result < 0 {
-            Err(format!("{operation} failed: {}", self.api.error_message(result)))
+            Err(format!(
+                "{operation} failed: {}",
+                self.api.error_message(result)
+            ))
         } else {
             Ok(())
         }
@@ -467,25 +472,20 @@ fn run_worker(
     let _ = events.send(PlaybackEvent::ShutdownComplete);
 }
 
-fn handle_command(
-    session: &MpvSession,
-    command: PlaybackCommand,
-    events: &Sender<PlaybackEvent>,
-) {
+fn handle_command(session: &MpvSession, command: PlaybackCommand, events: &Sender<PlaybackEvent>) {
     let (operation, result) = match command {
         PlaybackCommand::Load(path) => ("load", session.load(&path)),
-        PlaybackCommand::Play | PlaybackCommand::Resume => (
-            "resume",
-            session.command(&["set", "pause", "no"], "resume"),
-        ),
-        PlaybackCommand::Pause => (
-            "pause",
-            session.command(&["set", "pause", "yes"], "pause"),
-        ),
+        PlaybackCommand::Play | PlaybackCommand::Resume => {
+            ("resume", session.command(&["set", "pause", "no"], "resume"))
+        }
+        PlaybackCommand::Pause => ("pause", session.command(&["set", "pause", "yes"], "pause")),
         PlaybackCommand::Stop => ("stop", session.command(&["stop"], "stop")),
         PlaybackCommand::SeekSeconds(position) => {
             if !position.is_finite() || position < 0.0 {
-                ("seek", Err("Seek position must be a finite non-negative number.".to_owned()))
+                (
+                    "seek",
+                    Err("Seek position must be a finite non-negative number.".to_owned()),
+                )
             } else {
                 (
                     "seek",
@@ -496,15 +496,13 @@ fn handle_command(
                 )
             }
         }
-        PlaybackCommand::QueryPosition => {
-            match session.position_seconds() {
-                Ok(seconds) => {
-                    let _ = events.send(PlaybackEvent::PositionChanged { seconds });
-                    ("query position", Ok(()))
-                }
-                Err(message) => ("query position", Err(message)),
+        PlaybackCommand::QueryPosition => match session.position_seconds() {
+            Ok(seconds) => {
+                let _ = events.send(PlaybackEvent::PositionChanged { seconds });
+                ("query position", Ok(()))
             }
-        }
+            Err(message) => ("query position", Err(message)),
+        },
         PlaybackCommand::SetMuted(muted) => (
             "set mute",
             session.command(
@@ -514,7 +512,10 @@ fn handle_command(
         ),
         PlaybackCommand::SetVolume(volume) => {
             if !volume.is_finite() || !(0.0..=100.0).contains(&volume) {
-                ("set volume", Err("Volume must be between 0 and 100.".to_owned()))
+                (
+                    "set volume",
+                    Err("Volume must be between 0 and 100.".to_owned()),
+                )
             } else {
                 (
                     "set volume",
@@ -542,7 +543,7 @@ fn handle_command(
 
 #[cfg(test)]
 mod tests {
-    use super::{PlaybackConfig, PlaybackEvent, PlaybackCommand, PresentationTarget};
+    use super::{PlaybackCommand, PlaybackConfig, PlaybackEvent, PresentationTarget};
 
     #[test]
     fn default_config_is_muted_headless_and_looping() {
