@@ -13,6 +13,8 @@ const MPV_EVENT_SHUTDOWN: i32 = 1;
 const MPV_EVENT_START_FILE: i32 = 6;
 const MPV_EVENT_END_FILE: i32 = 7;
 const MPV_EVENT_FILE_LOADED: i32 = 8;
+const MPV_EVENT_VIDEO_RECONFIG: i32 = 17;
+const MPV_EVENT_PLAYBACK_RESTART: i32 = 21;
 
 type MpvCreate = unsafe extern "C" fn() -> *mut c_void;
 type MpvSetOptionString = unsafe extern "C" fn(*mut c_void, *const c_char, *const c_char) -> i32;
@@ -309,6 +311,8 @@ fn run() -> Result<(), Box<dyn Error>> {
                 file_loaded = true;
                 println!("event: file-loaded");
             }
+            MPV_EVENT_VIDEO_RECONFIG => println!("event: video-reconfig"),
+            MPV_EVENT_PLAYBACK_RESTART => println!("event: playback-restart"),
             MPV_EVENT_END_FILE => {
                 end_file = true;
                 println!("event: end-file");
@@ -319,7 +323,7 @@ fn run() -> Result<(), Box<dyn Error>> {
                 break;
             }
             MPV_EVENT_NONE => {}
-            other => println!("event: {other}"),
+            other => println!("event: unknown({other})"),
         }
     }
 
