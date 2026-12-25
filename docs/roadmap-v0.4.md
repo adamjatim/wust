@@ -1,7 +1,7 @@
 # v0.4.0 design — Animated Wallpapers
 
 **Milestone:** v0.4.0  
-**Status:** Isolated Phase A runtime smoke, Phase B visible H.264 native-window playback, and Phase C primary-desktop WorkerW visual smoke passed using a GPL runtime. Production Global/Per-desktop policy, persistence, Windows virtual-desktop adapter, WorkerW host, and initial event-driven host router exist. The production app UI still supports static image wallpapers only. An initial worker-owned `wust-media` crate and a bounded `live-wallpaper-smoke` binary now exist in the production workspace; neither is yet wired into the main UI or desktop router. Rendering/runtime/lifecycle decisions are recorded; eframe compatibility, Windows playback validation, LGPL redistribution verification, and cross-desktop visual behavior remain open.  
+**Status:** Isolated Phase A runtime smoke, Phase B visible H.264 native-window playback, and Phase C primary-desktop WorkerW visual smoke passed using a GPL runtime. Production Global/Per-desktop policy, persistence, Windows virtual-desktop adapter, WorkerW host, and initial event-driven host router exist. The production app UI still supports static image wallpapers only. An initial worker-owned `wust-media` crate and a bounded `live-wallpaper-smoke` binary now exist in the production workspace; the main eframe UI now exposes a Live page and basic controls, but the player is not yet connected to the virtual-desktop router. Rendering/runtime/lifecycle decisions are recorded; eframe compatibility, Windows playback validation, LGPL redistribution verification, and cross-desktop visual behavior remain open.  
 **Target branch:** `dev`  
 **Current capability:** static image wallpapers only; GIF and video playback are not implemented.
 
