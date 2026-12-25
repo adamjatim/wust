@@ -287,6 +287,10 @@ impl LiveWallpaperRuntime {
                                     }
                                 }
                                 Ok(PlaybackEvent::PlaybackRestarted) => {
+                                    if event_sender.send(PlaybackEvent::PlaybackRestarted).is_err() {
+                                        shutting_down = true;
+                                        break;
+                                    }
                                     if let Some((started, teardown_ms, spawn_ms)) =
                                         pending_transition_timing.take()
                                     {
@@ -297,10 +301,6 @@ impl LiveWallpaperRuntime {
                                                 first_frame_ms: started.elapsed().as_millis() as u64,
                                             },
                                         );
-                                    }
-                                    if event_sender.send(PlaybackEvent::PlaybackRestarted).is_err() {
-                                        shutting_down = true;
-                                        break;
                                     }
                                 }
                                 Ok(PlaybackEvent::ShutdownComplete) => {
