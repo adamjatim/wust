@@ -92,11 +92,35 @@ Initial Windows x64 test supplied by the project maintainer:
 
 The DLL and media SHA-256 values were not captured for this first manual run. Repeat with the helper script and the official LGPL asset to produce reproducible hashes and a distribution-relevant record.
 
+## Phase B: visible native-window experiment
+
+A separate Windows-only binary creates a normal Win32 top-level window and passes its HWND to libmpv using `wid` with `vo=gpu`. It is deliberately isolated from eframe and the production workspace.
+
+Build from Git Bash on Windows x64:
+
+```bash
+cargo check --manifest-path experiments/libmpv-poc/Cargo.toml --features native-window --bin wust-libmpv-native-window
+cargo build --manifest-path experiments/libmpv-poc/Cargo.toml --release --features native-window --bin wust-libmpv-native-window
+```
+
+Run:
+
+```bash
+export WUST_LIBMPV_PATH="C:/path/to/libmpv-2.dll"
+export PATH="$(dirname "$WUST_LIBMPV_PATH"):$PATH"
+
+cargo run --manifest-path experiments/libmpv-poc/Cargo.toml --release --features native-window --bin wust-libmpv-native-window -- \
+  "C:/path/to/sample.mp4" --runtime-seconds 60
+```
+
+The window should display the video. Audio is muted and playback loops. Close the window or wait for the runtime limit. This implementation is a presentation-path experiment, not an eframe integration or desktop wallpaper host. It must be visually tested on Windows; compile success alone does not establish that `wid` works with the selected runtime/driver.
+
 ## Next gates
 
 1. Repeat the Phase A test with the official LGPL x64 package and record the archive/DLL hashes, API version, and license notices.
 2. Run a GIF and H.264 sample, then test malformed/unsupported media and repeated process runs.
-3. Build a visible-window presentation experiment (native HWND first, then compare with the render API).
-4. Only after presentation is validated, begin the separate WorkerW/Progman desktop-hosting PoC.
+3. Run Phase B and record visible output, resize, close, and shutdown behavior.
+4. Compare native embedding with the libmpv render API after checking the actual eframe renderer feature graph.
+5. Only after standalone presentation is validated, begin the separate WorkerW/Progman desktop-hosting PoC.
 
 No DLL, import library, or test media is included in this repository.
