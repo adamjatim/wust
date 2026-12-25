@@ -6,7 +6,7 @@ use eframe::egui;
 use wust_core::{load_image, FocalPoint, ImageInfo, WallpaperPlacement};
 #[cfg(windows)]
 use wust_core::{LiveWallpaperMode, VirtualDesktopSettings};
-use wust_storage::{ImportOutcome, LibraryEntry, LibraryStore};
+use wust_storage::{ImportOutcome, LibraryEntry, LibraryStore, MediaKind};
 
 #[cfg(windows)]
 use wust_media::{
@@ -390,7 +390,6 @@ pub struct WustApp {
 enum AppPage {
     Wallpaper,
     Library,
-    LiveWallpaper,
     Settings,
 }
 
@@ -708,7 +707,10 @@ impl WustApp {
 
     fn import_to_library(&mut self, context: &egui::Context) {
         let Some(paths) = rfd::FileDialog::new()
-            .add_filter("Images", &["png", "jpg", "jpeg", "webp", "bmp"])
+            .add_filter(
+                "Wallpaper media",
+                &["png", "jpg", "jpeg", "webp", "bmp", "gif", "mp4", "mkv", "webm", "mov", "avi", "m4v"],
+            )
             .pick_files()
         else {
             return;
@@ -719,7 +721,7 @@ impl WustApp {
         let Some(store) = self.library.as_ref() else {
             return;
         };
-        let results = store.import_files(&paths);
+        let results = store.import_media_files(&paths);
         let mut imported = 0usize;
         let mut duplicates = 0usize;
         let mut failures = Vec::new();
@@ -820,10 +822,54 @@ impl WustApp {
         }
     }
 
-    fn select_library_entry(&mut self, entry: &LibraryEntry) {
+    fn select_library_entry(&mut self, entry: &LibraryEntry, context: &egui::Context) {
         let Some(store) = self.library.as_ref() else {
             return;
         };
+        if entry.media_kind.is_animated() {
+            let media_path = match store.resolve_existing_managed_file("library", &entry.image_path) {
+                Ok(path) if path.is_file() => path,
+                Ok(_) => {
+                    self.status = format!("Managed media file is missing: {}", entry.original_name);
+                    return;
+                }
+                Err(error) => {
+                    self.status = format!("Could not resolve library media: {error}");
+                    return;
+                }
+            };
+            let thumbnail_path = match store.resolve_existing_managed_file("thumbnails", &entry.thumbnail_path) {
+                Ok(path) if path.is_file() => path,
+                _ => {
+                    self.status = format!("Preview thumbnail is missing for {}.", entry.original_name);
+                    return;
+                }
+            };
+            match load_image(&thumbnail_path) {
+                Ok(loaded) => {
+                    let rgba = loaded.image.to_rgba8();
+                    let size = [rgba.width() as usize, rgba.height() as usize];
+                    let color_image = egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
+                    self.preview = Some(context.load_texture(
+                        "animated-library-preview",
+                        color_image,
+                        egui::TextureOptions::LINEAR,
+                    ));
+                    self.live_media_path = Some(media_path);
+                    self.selected_path = None;
+                    self.selected_entry = Some(entry.clone());
+                    self.image_info = None;
+                    self.placement = entry.placement;
+                    self.focal_x = entry.focal_point.x;
+                    self.focal_y = entry.focal_point.y;
+                    self.crop_zoom = entry.focal_point.zoom;
+                    self.status = format!("Selected animated media · {}", entry.original_name);
+                }
+                Err(error) => self.status = format!("Could not load media thumbnail: {error}"),
+            }
+            return;
+        }
+        self.live_media_path = None;
         let path = match store.resolve_existing_managed_file("library", &entry.image_path) {
             Ok(path) if path.is_file() => path,
             Ok(_) => {
@@ -918,6 +964,10 @@ impl WustApp {
     }
 
     fn apply_wallpaper(&mut self) {
+        if self.selected_entry.as_ref().is_some_and(|entry| entry.media_kind.is_animated()) {
+            self.apply_live_wallpaper();
+            return;
+        }
         if self.pending_apply.is_some() || !self.save_selected_settings() {
             return;
         }
@@ -1137,8 +1187,7 @@ impl eframe::App for WustApp {
                 for (page, label) in [
                     (AppPage::Wallpaper, "Wallpaper"),
                     (AppPage::Library, "Library"),
-                    (AppPage::LiveWallpaper, "Live"),
-                    (AppPage::Settings, "Settings"),
+(AppPage::Settings, "Settings"),
                 ] {
                     if ui
                         .selectable_label(self.active_page == page, label)
@@ -1152,14 +1201,11 @@ impl eframe::App for WustApp {
                     match self.active_page {
                         AppPage::Wallpaper => {
                             let applying = self.pending_apply.is_some();
+                            let animated_selected = self.selected_entry.as_ref().is_some_and(|entry| entry.media_kind.is_animated());
                             if ui
                                 .add_enabled(
-                                    self.selected_path.is_some() && !applying,
-                                    egui::Button::new(if applying {
-                                        "Applying…"
-                                    } else {
-                                        "Apply"
-                                    }),
+                                    (self.selected_path.is_some() || animated_selected) && !applying,
+                                    egui::Button::new(if applying { "Applying…" } else if animated_selected { "Apply live" } else { "Apply" }),
                                 )
                                 .clicked()
                             {
@@ -1174,7 +1220,7 @@ impl eframe::App for WustApp {
                                 self.import_to_library(context);
                             }
                         }
-                        AppPage::LiveWallpaper | AppPage::Settings => {}
+                        AppPage::Settings => {}
                     }
                 });
             });
@@ -1361,7 +1407,11 @@ impl eframe::App for WustApp {
                                         ui.painter().text(
                                             egui::pos2(tile_rect.left() + 6.0, image_rect.bottom() + 29.0),
                                             egui::Align2::LEFT_CENTER,
-                                            format!("{} × {} · {}", entry.width, entry.height, entry.format),
+                                            if entry.media_kind.is_animated() {
+                                                format!("Animated · {}", entry.format)
+                                            } else {
+                                                format!("{} × {} · {}", entry.width, entry.height, entry.format)
+                                            },
                                             egui::FontId::proportional(10.0),
                                             visuals.weak_text_color(),
                                         );
@@ -1374,7 +1424,7 @@ impl eframe::App for WustApp {
                                             );
                                         }
                                         if tile_response.clicked() && !star_response.clicked() {
-                                            self.select_library_entry(entry);
+                                            self.select_library_entry(entry, context);
                                             self.active_page = AppPage::Wallpaper;
                                         }
                                         if (index + 1) % columns == 0 {
@@ -1395,6 +1445,26 @@ impl eframe::App for WustApp {
                             ui.heading("Wallpaper");
                             if ui.button("Browse library…").clicked() {
                                 self.active_page = AppPage::Library;
+                            }
+                            let animated_selected = self.selected_entry.as_ref().is_some_and(|entry| entry.media_kind.is_animated());
+                            if animated_selected {
+                                ui.add_space(8.0);
+                                ui.label("Animated playback");
+                                #[cfg(windows)]
+                                ui.horizontal_wrapped(|ui| {
+                                    if ui.button("Pause").clicked() {
+                                        self.send_live_command(PlaybackCommand::Pause, "Playback paused.");
+                                    }
+                                    if ui.button("Resume").clicked() {
+                                        self.send_live_command(PlaybackCommand::Resume, "Playback resumed.");
+                                    }
+                                    if ui.button("Stop").clicked() {
+                                        self.stop_live_wallpaper();
+                                    }
+                                });
+                                #[cfg(not(windows))]
+                                ui.label("Live playback is supported on Windows only.");
+                                ui.small(&self.live_status);
                             }
                             if self.selected_entry.is_some() {
                                 if ui.button("Save placement").clicked() {
@@ -1462,7 +1532,11 @@ impl eframe::App for WustApp {
                             ui.heading("Image details");
                             if let Some(entry) = &self.selected_entry {
                                 ui.label(&entry.original_name);
-                                ui.label(format!("{} × {} px", entry.width, entry.height));
+                                if entry.media_kind.is_animated() {
+                                    ui.label(format!("Animated · {}", entry.format));
+                                } else {
+                                    ui.label(format!("{} × {} px", entry.width, entry.height));
+                                }
                                 ui.label(format!(
                                     "{} · {}",
                                     entry.format,
@@ -1500,62 +1574,10 @@ impl eframe::App for WustApp {
                         ui.centered_and_justified(|ui| {
                             ui.vertical_centered(|ui| {
                                 ui.heading("Your wallpaper preview");
-                                ui.label("Choose an image or select one from your library.");
+                                ui.label("Choose an image or select any media from your library.");
                             });
                         });
                     }
-                });
-            }
-            AppPage::LiveWallpaper => {
-                egui::CentralPanel::default().show(context, |ui| {
-                    ui.heading("Live wallpaper");
-                    ui.label("Run a local GIF or video behind the Windows desktop icons.");
-                    ui.add_space(12.0);
-
-                    ui.horizontal_wrapped(|ui| {
-                        if ui.button("Choose GIF / video").clicked() {
-                            self.choose_live_media();
-                        }
-                        if ui
-                            .add_enabled(
-                                self.live_media_path.is_some(),
-                                egui::Button::new("Apply live wallpaper"),
-                            )
-                            .clicked()
-                        {
-                            self.apply_live_wallpaper();
-                        }
-                    });
-
-                    if let Some(path) = self.live_media_path.as_ref() {
-                        ui.label(format!("Selected media: {}", path.display()));
-                    } else {
-                        ui.label("No animated media selected.");
-                    }
-
-                    ui.add_space(12.0);
-                    #[cfg(windows)]
-                    {
-                        ui.horizontal(|ui| {
-                            if ui.button("Pause").clicked() {
-                                self.send_live_command(PlaybackCommand::Pause, "Playback paused.");
-                            }
-                            if ui.button("Resume").clicked() {
-                                self.send_live_command(PlaybackCommand::Resume, "Playback resumed.");
-                            }
-                            if ui.button("Stop").clicked() {
-                                self.stop_live_wallpaper();
-                            }
-                        });
-                    }
-                    #[cfg(not(windows))]
-                    ui.label("Live wallpaper playback is currently available on Windows only.");
-
-                    ui.add_space(8.0);
-                    ui.separator();
-                    ui.label(&self.live_status);
-                    ui.add_space(8.0);
-                    ui.small("Initial v0.4 slice: one primary-display surface, muted by default, looping enabled. Media is loaded from its current file path; it is not copied into the Wust library yet.");
                 });
             }
             AppPage::Settings => {
