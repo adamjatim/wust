@@ -1,7 +1,7 @@
 # v0.4.0 design — Animated Wallpapers
 
 **Milestone:** v0.4.0  
-**Status:** Phase A runtime/decode harness scaffold implemented; native DLL/runtime validation, visible playback, and WorkerW hosting remain open  
+**Status:** Phase A passed one maintainer-run Windows smoke test with the GPL runtime; Phase B native HWND presentation executable is implemented but awaits Windows CI confirmation and visual runtime testing. LGPL verification and WorkerW hosting remain open  
 **Target branch:** `dev`  
 **Current capability:** static image wallpapers only; GIF and video playback are not implemented.
 
@@ -204,15 +204,15 @@ Integration begins only after the playback PoC and Windows hosting PoC expose co
 
 ## 11. Work sequencing
 
-1. Complete backend, licensing, and rendering integration research. The isolated Phase A CLI harness now exists at `experiments/libmpv-poc`; see its run guide for the current scope.
-2. Build independent playback and WorkerW proof of concepts in parallel.
-3. Record compatibility decisions and choose the final presentation path.
-4. Add `wust-media` with typed commands/events and deterministic worker lifecycle.
-5. Add animated media metadata and preferences to storage with schema migration tests.
-6. Integrate playback controls and error states in the UI.
-7. Integrate Windows desktop presentation.
-8. Run packaging, recovery, multi-monitor, and long-duration tests.
-9. Update README, user documentation, and release audit only after acceptance criteria pass.
+1. Repeat Phase A with the official LGPL runtime, GIF + H.264 samples, error cases, repeated runs, and recorded hashes. Current evidence and commands are in `experiments/libmpv-poc/README.md`.
+2. Validate the Phase B native HWND executable on Windows: visible frames, resizing, window close, and clean libmpv teardown. The executable is intentionally separate from eframe.
+3. Compare native embedding with the current libmpv render API after verifying eframe's resolved renderer features and context constraints.
+4. Build and validate the independent WorkerW/Progman desktop-hosting PoC only after standalone visible presentation works.
+5. Record compatibility decisions and choose the final presentation path.
+6. Add `wust-media` with typed commands/events and deterministic worker lifecycle only after presentation, hosting, and licensing gates pass.
+7. Add animated media metadata and preferences to storage with schema migration tests.
+8. Integrate playback controls and error states in the UI, then run packaging, recovery, multi-monitor, and long-duration tests.
+9. Update user-facing release claims only after acceptance criteria pass.
 
 ## 12. References
 
