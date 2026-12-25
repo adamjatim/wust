@@ -266,7 +266,7 @@ fn locate_desktop_worker() -> Result<HWND, Box<dyn Error>> {
         SendMessageTimeoutW(progman, WM_SPAWN_WORKER, 0, 0, 0, 1000, &mut message_result);
     }
 
-    let mut worker_window = null_mut();
+    let mut worker_window: HWND = null_mut();
     // SAFETY: Enumeration is synchronous and the callback only writes to the
     // valid HWND slot passed through LPARAM.
     unsafe {
