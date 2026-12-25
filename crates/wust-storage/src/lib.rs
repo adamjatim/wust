@@ -248,7 +248,11 @@ impl LibraryStore {
     /// into the same managed collection and receives a deterministic placeholder
     /// thumbnail until frame extraction is available in the media backend.
     pub fn import_media_file(&self, source: &Path) -> Result<ImportOutcome, StorageError> {
-        let extension = source.extension().and_then(|value| value.to_str()).unwrap_or("").to_ascii_lowercase();
+        let extension = source
+            .extension()
+            .and_then(|value| value.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
         match extension.as_str() {
             "png" | "jpg" | "jpeg" | "webp" | "bmp" => self.import_file(source),
             "gif" => self.import_animated_file(source, MediaKind::Gif, "gif"),
@@ -265,7 +269,10 @@ impl LibraryStore {
         I: IntoIterator<Item = P>,
         P: AsRef<Path>,
     {
-        sources.into_iter().map(|source| self.import_media_file(source.as_ref())).collect()
+        sources
+            .into_iter()
+            .map(|source| self.import_media_file(source.as_ref()))
+            .collect()
     }
 
     fn import_animated_file(
@@ -289,8 +296,14 @@ impl LibraryStore {
         let digest = Sha256::digest(&source_bytes);
         let content_hash = format!("{digest:x}");
         let mut manifest = self.load_manifest()?;
-        if let Some(existing) = manifest.entries.iter().find(|entry| entry.content_hash == content_hash) {
-            return Ok(ImportOutcome::Duplicate { existing_id: existing.id });
+        if let Some(existing) = manifest
+            .entries
+            .iter()
+            .find(|entry| entry.content_hash == content_hash)
+        {
+            return Ok(ImportOutcome::Duplicate {
+                existing_id: existing.id,
+            });
         }
 
         let id = Uuid::new_v4();
@@ -308,17 +321,24 @@ impl LibraryStore {
         });
         let mut thumbnail_temp = NamedTempFile::new_in(self.thumbnails_dir())?;
         let mut writer = std::io::BufWriter::new(thumbnail_temp.as_file_mut());
-        image::DynamicImage::ImageRgba8(thumbnail).write_to(&mut writer, image::ImageFormat::Jpeg)?;
+        image::DynamicImage::ImageRgba8(thumbnail)
+            .write_to(&mut writer, image::ImageFormat::Jpeg)?;
         writer.flush()?;
         drop(writer);
         thumbnail_temp.as_file().sync_all()?;
 
-        media_temp.persist(&media_path).map_err(|error| error.error)?;
+        media_temp
+            .persist(&media_path)
+            .map_err(|error| error.error)?;
         if let Err(error) = thumbnail_temp.persist(&thumbnail_path) {
             let _ = fs::remove_file(&media_path);
             return Err(StorageError::Io(error.error));
         }
-        let original_name = source.file_name().and_then(|name| name.to_str()).unwrap_or("unnamed-media").to_owned();
+        let original_name = source
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or("unnamed-media")
+            .to_owned();
         let entry = LibraryEntry {
             id,
             media_kind,
@@ -674,12 +694,20 @@ mod tests {
         assert_eq!(entry.format, "MP4");
         assert_eq!(entry.width, 0);
         assert_eq!(entry.height, 0);
-        assert!(store.resolve_existing_managed_file("library", &entry.image_path).unwrap().is_file());
-        assert!(store.resolve_existing_managed_file("thumbnails", &entry.thumbnail_path).unwrap().is_file());
+        assert!(store
+            .resolve_existing_managed_file("library", &entry.image_path)
+            .unwrap()
+            .is_file());
+        assert!(store
+            .resolve_existing_managed_file("thumbnails", &entry.thumbnail_path)
+            .unwrap()
+            .is_file());
 
         assert_eq!(
             store.import_media_file(&source).unwrap(),
-            ImportOutcome::Duplicate { existing_id: entry.id }
+            ImportOutcome::Duplicate {
+                existing_id: entry.id
+            }
         );
         assert_eq!(store.load_manifest().unwrap().entries.len(), 1);
     }
