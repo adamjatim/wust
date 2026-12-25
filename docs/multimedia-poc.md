@@ -54,10 +54,10 @@ Remaining Phase A checks:
 
 ### Phase B — visible presentation
 
-Build two small experiments, keeping each isolated:
+Two presentation paths are being evaluated independently:
 
-- **Native child window:** create a Win32 host window and set mpv's `wid` to that HWND. This is the shortest route to visible playback, but is only a compatibility experiment.
-- **Render API:** create a GL context compatible with the selected eframe renderer and use the current libmpv render API. Verify context ownership, update notifications, resizing, and teardown.
+- **Native child/window embedding:** an initial Windows-only executable now creates a standalone Win32 host window and passes its HWND to libmpv through `wid` (`vo=gpu`). It is a compile-checked experiment only; visible playback, resize behavior, and shutdown still require a real Windows runtime run. This first implementation uses a top-level host window rather than embedding inside eframe, intentionally isolating libmpv's presentation path from the application UI.
+- **Render API:** next compare a GL context compatible with the resolved eframe renderer and use the current libmpv render API. Verify context ownership, update notifications, resizing, and teardown.
 
 Do not use the deprecated `opengl-cb` API. Do not copy every decoded frame through CPU memory as the default path.
 
@@ -131,3 +131,25 @@ Do not commit media files unless their redistribution license is clear. Document
 - [libmpv render API](https://github.com/mpv-player/mpv/blob/master/include/mpv/render.h)
 - [mpv embedding examples](https://github.com/mpv-player/mpv-examples/tree/master/libmpv)
 - [Official mpv releases and Windows LGPL builds](https://github.com/mpv-player/mpv/releases)
+
+
+## 8. Native-window experiment invocation
+
+Build on Windows x64:
+
+```bash
+cargo check --manifest-path experiments/libmpv-poc/Cargo.toml --features native-window --bin wust-libmpv-native-window
+cargo build --manifest-path experiments/libmpv-poc/Cargo.toml --release --features native-window --bin wust-libmpv-native-window
+```
+
+Run from Git Bash (the DLL directory should remain available on `PATH` for dependent DLL resolution):
+
+```bash
+export WUST_LIBMPV_PATH="C:/path/to/libmpv-2.dll"
+export PATH="$(dirname "$WUST_LIBMPV_PATH"):$PATH"
+
+cargo run --manifest-path experiments/libmpv-poc/Cargo.toml --release --features native-window --bin wust-libmpv-native-window -- \
+  "C:/path/to/sample.mp4" --runtime-seconds 60
+```
+
+This executable creates a standalone Win32 window, configures libmpv with `vo=gpu` and the window handle via `wid`, mutes audio, and loops the media. Close the window or wait for the runtime limit. It is not integrated into eframe or the Windows desktop layer. Record whether the window displays frames, whether resizing works, and whether close/shutdown is clean. A successful compile is not evidence of successful presentation.
