@@ -35,7 +35,7 @@ wust-media owns media-engine lifecycle and a narrow playback API. wust-app sends
 
 ## Rendering decision
 
-The current app uses eframe 0.31 without explicitly selecting a renderer in `main.rs`; the workspace configuration does not prove a shared GPU context with libmpv. Do not assume eframe's wgpu device can share resources with libmpv's D3D11 backend.
+The current app locks eframe 0.31.1 and does not explicitly select a renderer in `main.rs`. The upstream changelog makes wgpu the default only in eframe 0.34.0, so the expected native renderer here is Glow with default features. Confirm the resolved feature graph and runtime backend on Windows. The libmpv wallpaper HWND still owns a separate native presentation context; do not assume it shares eframe's GL context or GPU resources.
 
 The initial production candidate is a native libmpv `wid` surface hosted by the WorkerW child HWND, while eframe remains the control plane. This is a separate native presentation surface, not an egui texture. A libmpv OpenGL render API experiment against eframe Glow remains a required compatibility comparison, not proof that wgpu and D3D11 share a device.
 
