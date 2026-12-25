@@ -168,5 +168,8 @@ In desktop mode the video is intended to appear on the desktop layer behind the 
 - This is an experiment, not a supported Windows API integration. The `0x052C` message and WorkerW sibling layout are undocumented Explorer behavior and may change between Windows builds or shell configurations.
 - The first implementation covers only the primary display. Multi-monitor geometry, DPI changes, Explorer restart/recovery, lock/unlock, and sleep/resume are not implemented.
 - Do not run this as an elevated process unless necessary; keep it in the same interactive user session as Explorer.
-- The desktop host mode has been committed but is **not yet runtime-validated**. A successful compile alone is insufficient. Confirm that it stays behind desktop icons, does not cover application windows, and exits cleanly after the runtime limit.
+- The maintainer has confirmed that desktop host mode visibly renders looping H.264 behind desktop icons on the primary virtual desktop and exits cleanly at the configured runtime limit. This is only an initial visual smoke test, not full acceptance.
+- Switching to another Windows virtual desktop makes the wallpaper presentation disappear. Cross-virtual-desktop behavior is not implemented; separately verify whether the PoC process and libmpv playback continue while the host is hidden.
+- Multi-monitor geometry, DPI changes, Explorer restart/recovery, lock/unlock, sleep/resume, and virtual-desktop switching remain open validation items.
 - The previous standalone top-level window test does not count as WorkerW validation.
+- Do not assume the documented `IVirtualDesktopManager` APIs can pin a WorkerW child window to all virtual desktops: `MoveWindowToDesktop` is documented for top-level windows. Avoid undocumented internal virtual-desktop interfaces until their necessity and compatibility risk are reviewed.
