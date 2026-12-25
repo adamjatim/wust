@@ -51,6 +51,8 @@ jobs:
         run: cargo fmt --manifest-path experiments/libmpv-poc/Cargo.toml -- --check
       - name: Check native-window presentation PoC
         run: cargo check --manifest-path experiments/libmpv-poc/Cargo.toml --features native-window --bin wust-libmpv-native-window
+      - name: Lint native-window presentation PoC
+        run: cargo clippy --manifest-path experiments/libmpv-poc/Cargo.toml --features native-window --bin wust-libmpv-native-window -- -D warnings
 
   thumbnail-benchmark:
     name: Thumbnail decode benchmark
