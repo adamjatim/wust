@@ -1,51 +1,62 @@
 # Wust
 
-A lightweight desktop wallpaper manager for Windows, built with Rust.
+A Windows desktop wallpaper manager built with Rust.
 
-Wust is in active pre-release development. The production application currently delivers static wallpaper and local-library management. The root workspace now also contains virtual-desktop policy, persistence, a Windows desktop-event adapter, and a dedicated-thread WorkerW host surface; live animated wallpaper playback and cross-desktop routing are not yet available.
+Wust is in active pre-release development. The static wallpaper and local-library workflows are the established product foundation. The `dev` branch also contains an experimental animated-wallpaper path built around libmpv, a native WorkerW presentation host, and virtual-desktop routing. Animated playback is integrated into the application, but it is not yet release-ready and has not completed the full Windows acceptance matrix.
 
 ## Current capabilities
 
-- Select, validate, preview, and apply static PNG, JPEG, WebP, and BMP wallpapers.
-- Fill, Fit, Stretch, and Center placement with a non-destructive crop viewport, focal position, and aspect-preserving crop zoom.
-- Apply wallpapers at the primary display resolution through the Windows wallpaper API.
-- Import multiple images into a local library, with SHA-256 duplicate detection.
-- Browse/search library entries, inspect metadata, bookmark favorites, rescan missing files, and remove Wust-managed copies.
-- Persist library metadata and placement in an atomic, versioned JSON manifest.
-- Use System, Light, or Dark theme.
-- Keep expensive preview decoding, thumbnail decoding, and wallpaper Apply work off the UI thread. Gallery thumbnail decoding is lazy (visible tiles only), limited to two workers, bounded to 240 x 140 pixels, and retained in a 256-entry texture cache.
+### Static wallpaper and library
 
-Import currently remains synchronous and is a known profiling target.
+- Select, validate, preview, and apply PNG, JPEG, WebP, and BMP wallpapers.
+- Fill, Fit, Stretch, and Center placement with a non-destructive crop viewport, focal position, and aspect-preserving crop zoom.
+- Apply at primary-display resolution through the Windows wallpaper API.
+- Import multiple images into a managed local library, with SHA-256 duplicate detection.
+- Browse and search entries, inspect metadata, favorite items, rescan missing files, and remove Wust-managed copies.
+- Persist library metadata and placement in a versioned JSON manifest with atomic replacement.
+- Use System, Light, or Dark themes.
+- Decode previews and visible gallery thumbnails in bounded background workers; final wallpaper rendering and Apply also run off the UI thread.
+
+Import currently performs storage work synchronously and remains a profiling target.
+
+### Experimental animated wallpaper on `dev`
+
+- The `wust-media` crate dynamically loads libmpv and owns the player session on a dedicated worker thread.
+- Typed playback commands/events cover media loading, play, pause, resume, stop, seek, position, mute, volume, looping, errors, and shutdown.
+- The Windows platform crate provides virtual-desktop discovery/events, a primary-display WorkerW child-window host, and `VirtualDesktopHostRouter`.
+- The eframe application includes a Live page for selecting local GIF/video files and controlling playback.
+- The app-level `LiveWallpaperRuntime` starts the router in Global mode, attaches libmpv to its HWND, and on route changes stops/joins the old player before releasing retired hosts and creating a player for the new route. It restores the last observed position and paused state after the new file loads.
+
+These are implementation facts, not release-acceptance claims. Cross-desktop visibility, Explorer restart recovery, stale-host recovery, multi-monitor behavior, GIF correctness, long-run stability, clean-machine packaging, and LGPL redistribution compliance still require validation. The current app UI uses Global mode; Per-desktop policy and persistence exist in core/storage/router but assignment editing is not exposed in the UI. The WorkerW implementation relies on undocumented Explorer behavior.
 
 ## Project status and roadmap
 
 - **v0.1 — Static wallpaper foundation:** implemented.
-- **v0.2 — UI refinement and metadata:** implemented; see [testing guide](docs/testing.md) and [release-readiness audit](docs/release-readiness-v0.2.md).
-- **v0.3 — Wallpaper management:** local library, import, duplicate detection, thumbnails, favorites, safe removal, and crop placement are implemented in the dev branch; validation and Windows acceptance work continue. See [v0.3 roadmap](docs/roadmap-v0.3.md).
-- **v0.4 — Animated wallpapers:** isolated Phase A runtime/decode, Phase B visible H.264 playback, and primary-desktop WorkerW visual smoke have passed maintainer-run Windows tests using the GPL package. The root workspace now contains Global/Per-desktop assignment models, persistent settings, and a winvd-backed virtual-desktop adapter. These are infrastructure only: WorkerW routing, live playback, mode UI, LGPL verification, GIF support, Explorer recovery, multi-monitor behavior, and stability acceptance remain open. See [v0.4 roadmap](docs/roadmap-v0.4.md) and the [PoC run guide](experiments/libmpv-poc/README.md).
+- **v0.2 — UI refinement and metadata:** implementation delivered; see the historical [release-readiness audit](docs/release-readiness-v0.2.md).
+- **v0.3 — Wallpaper management:** local library, import, duplicate detection, thumbnails, favorites, safe removal, and crop placement are implemented on `dev`; Windows acceptance and profiling follow-up remain. See [v0.3 roadmap](docs/roadmap-v0.3.md).
+- **v0.4 — Animated wallpapers:** production-workspace media worker, Live page, WorkerW host, and Global-mode route orchestration are integrated. Full Windows runtime acceptance and packaging/legal gates remain open. See [v0.4 roadmap](docs/roadmap-v0.4.md), [runtime decision record](docs/rendering-runtime-lifecycle-v0.4.md), and [Windows validation guide](docs/live-video-virtual-desktop-testing.md).
 
 ## Data and safety
 
-On Windows, the managed library is stored under the user's LocalAppData Wust directory. Importing copies files into Wust storage and never moves, modifies, or deletes the original source. Removing an entry deletes only Wust-managed copies. The manifest stores metadata and relative paths; generated JPEG thumbnails have a maximum dimension of 480 px.
+On Windows, managed library data is stored under the user's LocalAppData Wust directory. Import copies files into Wust storage and never moves, modifies, or deletes the original source. Removing an entry deletes only Wust-managed copies. The manifest stores relative paths.
+
+Live media is currently opened from the selected local path; it is not automatically imported into the static wallpaper library.
 
 ## Documentation
 
-Start with the [documentation index](docs/README.md) for the recommended reading order and status of project documents.
+Start with the [documentation index](docs/README.md).
 
-- [Agent handoff and project operating guide](AGENTS.md) — current capabilities, architecture, workflow, and next steps for coding agents.
+- [Agent handoff](AGENTS.md)
 - [Architecture](docs/architecture.md)
-- [Virtual desktop architecture and implementation contract](docs/virtual-desktop-architecture.md)
 - [Development guide](docs/development.md)
+- [Testing guide](docs/testing.md)
+- [Virtual desktop architecture contract](docs/virtual-desktop-architecture.md)
 - [v0.3 roadmap](docs/roadmap-v0.3.md)
 - [v0.4 animated wallpaper roadmap](docs/roadmap-v0.4.md)
-- [libmpv proof-of-concept plan](docs/multimedia-poc.md)
-- [isolated libmpv runtime PoC](experiments/libmpv-poc/README.md)
-- [Git Bash libmpv PoC test runner](scripts/test-libmpv-poc.sh)
-- [PowerShell libmpv PoC test runner](scripts/test-libmpv-poc.ps1)
-- [Windows profiling analysis](docs/performance/profile-analysis-20261225.md)
-- [Performance profiling and benchmark instructions](docs/performance/profiling.md)
-- [Thumbnail benchmark log](docs/performance/thumbnail-benchmark.log)
-- [Multimedia engine / libmpv proposal](docs/multimedia-engine.md)
+- [Rendering/runtime/lifecycle decision record](docs/rendering-runtime-lifecycle-v0.4.md)
+- [Windows live-video validation guide](docs/live-video-virtual-desktop-testing.md)
+- [Multimedia engine and libmpv integration](docs/multimedia-engine.md)
+- [Isolated libmpv proof of concept](experiments/libmpv-poc/README.md)
 
 ## Performance validation
 
