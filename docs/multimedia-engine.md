@@ -1,127 +1,104 @@
-# Multimedia engine design (planned)
+# Multimedia engine and libmpv integration
 
-**Status:** initial `wust-media` worker scaffold and Windows smoke binary are now in the production workspace. The main eframe UI now has a Live page with media selection and Apply/Pause/Resume/Stop controls. No Windows runtime acceptance has been recorded yet. The production workspace also contains virtual-desktop policy, persistence, a Windows desktop-event adapter, WorkerW host, and event-driven host router. See [the v0.4 roadmap](roadmap-v0.4.md) and [the rendering/runtime/lifecycle decision record](rendering-runtime-lifecycle-v0.4.md).
+**Status:** An initial production-workspace `wust-media` worker, a Windows WorkerW + libmpv smoke binary, and an experimental Live page are integrated on `dev`. The app-level runtime also connects the virtual-desktop router to the player in Global mode. Full Windows visual acceptance, robust Explorer recovery, GIF acceptance, packaging, and LGPL redistribution review remain open.
 
-## Goals
+See [the v0.4 roadmap](roadmap-v0.4.md), [virtual-desktop architecture](virtual-desktop-architecture.md), and [rendering/runtime/lifecycle decision record](rendering-runtime-lifecycle-v0.4.md).
 
-The multimedia engine will support animated wallpapers without coupling media decoding to the egui UI or the Windows desktop-hosting layer.
+## Current implementation
 
-Planned capabilities:
+### wust-media
 
-- GIF playback.
-- Video playback through libmpv.
-- Audio playback and volume control.
-- Play, pause, resume, and stop.
-- Seeking where the media format supports it.
-- Configurable playback FPS / frame pacing.
-- Playback state and error reporting.
-- Resource release when a wallpaper is replaced, the app exits, or playback is suspended.
+The `crates/wust-media` crate dynamically loads libmpv using `libloading`. It owns the library handle, function pointers, mpv handle, command processing, event polling, and teardown on a dedicated worker thread.
 
-## Proposed workspace boundary
+Current commands:
 
-Add a wust-media crate after render-path, WorkerW hosting, licensing, and lifecycle gates are met:
+- `Load(PathBuf)`
+- `Play`, `Pause`, `Resume`, `Stop`
+- `SeekSeconds(f64)`, `QueryPosition`
+- `SetMuted(bool)`, `SetVolume(f64)`, `SetLooping(bool)`
+- `Shutdown`
 
-    apps/wust-app
-      - wust-core
-      - wust-storage
-      - wust-platform-windows
-      - wust-media
-           - playback state and commands
-           - libmpv client/event loop
-           - audio policy
-           - frame pacing / telemetry
+Current events:
 
-wust-media owns media-engine lifecycle and a narrow playback API. wust-app sends commands and renders controls; it must not own raw decoder threads. wust-platform-windows owns WorkerW child-window hosting, virtual-desktop discovery/events, host lifecycle, and native presentation integration. Keep the platform-independent media policy separate from Windows WorkerW behavior.
+- `EngineReady { api_major, api_minor }`
+- `StartFile`, `FileLoaded`, `VideoReconfigured`, `PlaybackRestarted`
+- `PositionChanged { seconds }`, `EndFile`
+- `ShutdownComplete`
+- `Error { operation, message }`
 
-## Rendering decision
+The public API exposes command/event channels and a deterministic shutdown method that joins the worker. This is an initial worker scaffold, not a complete product media engine.
 
-The current app locks eframe 0.31.1 and does not explicitly select a renderer in `main.rs`. The upstream changelog makes wgpu the default only in eframe 0.34.0, so the expected native renderer here is Glow with default features. Confirm the resolved feature graph and runtime backend on Windows. The libmpv wallpaper HWND still owns a separate native presentation context; do not assume it shares eframe's GL context or GPU resources.
+### Windows presentation and app integration
 
-The initial production candidate is a native libmpv `wid` surface hosted by the WorkerW child HWND, while eframe remains the control plane. This is a separate native presentation surface, not an egui texture. A libmpv OpenGL render API experiment against eframe Glow remains a required compatibility comparison, not proof that wgpu and D3D11 share a device.
+- `wust-platform-windows` creates a primary-display child HWND under the discovered Explorer WorkerW layer and owns its message pump/thread.
+- `VirtualDesktopHostRouter` listens for desktop events, resolves Global/Per-desktop media assignments, creates a new host on desktop changes, and retains old hosts until the consumer releases them.
+- The eframe Live page selects a local GIF/video file and exposes Apply/Pause/Resume/Stop.
+- `LiveWallpaperRuntime` in the app starts the router in Global mode, starts libmpv against the current HWND, and coordinates route changes. It stops/joins the old player before releasing retired hosts, starts a new player on the new HWND, and restores the last observed position and paused state after FileLoaded.
+- Live media is opened from the selected path; it is not automatically imported into the static wallpaper library.
+- Per-desktop assignment types and persistence exist, but the current UI/runtime path configures Global mode only.
 
-See `rendering-runtime-lifecycle-v0.4.md` for the decision matrix, context/thread rules, host/player teardown order, virtual-desktop re-host transaction, and acceptance criteria.
+### Validation boundary
 
-## Engine model
+A successful build or route update is not proof that video is visible behind desktop icons on every virtual desktop. The WorkerW host source documents that it does not pin the surface across virtual desktops. The implementation still needs real Windows acceptance for destination visibility, repeated switching, Explorer restart, host invalidation, multi-monitor/display changes, suspend/resume, GIF transparency and frame timing, error paths, and long-running stability.
 
-- One engine session owns one libmpv instance.
-- A dedicated worker thread owns libmpv calls and processes a command channel.
-- The worker emits typed events (initialized, file loaded, playback state, time position, end-of-file, error, shutdown).
-- Commands include load, play, pause, resume, stop, seek, set volume, set FPS limit, and shutdown.
-- The worker must drain events and respond to shutdown; never detach an unmanaged playback thread.
-- Media replacement must stop or unload the previous item before releasing its resources.
-- Audio policy must be explicit: mute by default for wallpaper playback, with user-controlled enablement and volume.
-- FPS limiting is a pacing policy; it must not pretend to alter a video's encoded frame rate.
+The app's current position snapshot may consume an older queued `PositionChanged` event. Correlating query responses or maintaining a trustworthy latest-position snapshot is a known lifecycle improvement.
 
-## GIF and video strategy
+## Runtime configuration
 
-The initial production candidate is native libmpv `wid` embedding into the WorkerW child HWND, with eframe Glow remaining the control plane. Verify native-window playback, eframe responsiveness, event handling, pause/resume, mute/volume policy, and clean shutdown on Windows. Separately test the libmpv OpenGL render API against an eframe Glow context for an in-app preview; that experiment does not automatically solve presentation on WorkerW because the two windows own separate graphics contexts.
+The runtime DLL is supplied locally. Set `WUST_LIBMPV_PATH` to the DLL path or use the documented repository-local development layout:
 
-GIF can be supported through libmpv initially if codec/build behavior is validated. A native GIF decoder can be considered later if it provides a clear footprint or latency advantage. Avoid implementing two independent playback stacks before measurement.
-
-## Windows desktop hosting
-
-WorkerW/Progman behavior is Windows-specific and needs an isolated proof of concept. Verify behavior across Explorer restart, display topology changes, lock/unlock, sleep/resume, multiple monitors, and DPI changes. The media engine must not assume that a desktop parent window remains valid forever.
-
-## Dependency and distribution gate
-
-The current runtime candidate is the official mpv v0.42.0 Windows x86_64 libmpv LGPL asset. Its release page labels the Windows LGPL build LGPLv3 and says it is built with `-Dgpl=false` against the LGPL FFmpeg variant. This label does not replace an audit of the actual archive, transitive DLLs, source provenance, hashes, and license notices. Do not bundle the candidate until exact binary-to-source correspondence and obligations for every redistributed dependency are recorded. If source provenance cannot be established, do not redistribute that package.
-
-Before selecting a Rust binding or shipping libmpv binaries, document:
-
-- Supported libmpv API version and binding maintenance status.
-- Windows x64 packaging and runtime DLL discovery.
-- Codec availability and hardware-decoding fallback behavior.
-- License obligations for libmpv and every bundled codec/dependency.
-- Crash isolation and recovery behavior.
-- Memory, CPU, GPU, and audio-device usage under long-running playback.
-
-Do not add libmpv to the production dependency graph until the static wallpaper path, profiling baseline, and native rendering proof of concept are stable.
-
-## Current implementation slice
-
-`crates/wust-media` dynamically loads libmpv, owns the handle and function pointers on one worker thread, accepts typed playback commands, emits typed events, supports position queries, and joins the worker during shutdown. `apps/wust-app/src/bin/live-wallpaper-smoke.rs` combines that worker with a production WorkerW host for a bounded manual Windows test. The main UI now starts this worker for one primary-display surface. Media is read from the selected path and is not copied into the library; Global/Per-desktop router integration and player re-hosting are still pending. Do not call the feature user-ready until Windows tests pass.
-
-## Implementation sequence
-
-1. Research and record libmpv API/binding options.
-2. Build a standalone Windows playback window proof of concept.
-3. Validate video, GIF, audio mute/volume, pause/resume, seeking, FPS cap, and shutdown.
-4. Introduce wust-media with worker-thread ownership and typed commands/events.
-5. Add persistent media library metadata and playback preferences.
-6. Prototype WorkerW desktop hosting behind wust-platform-windows.
-7. Run multi-hour stability and resource profiling before release.
-
-
-## Virtual desktop integration
-
-The media engine must not know about Windows desktop GUIDs. The app/orchestrator resolves the active mode and media identifier through wust-core::VirtualDesktopSettings; wust-platform-windows supplies typed desktop events; wust-storage persists assignments. A future wust-media worker receives only media/session commands and a presentation target abstraction. The current WorkerWHost exposes an HWND-sized integer handle but does not attach or own a libmpv session. Do not create one player per desktop without a bounded resource policy.
-
-
-## Local libmpv runtime (Windows x86_64)
-
-For local development, place the extracted libmpv runtime files in
-`vendor/libmpv/windows-x86_64/bin/`. Keep `libmpv-2.dll` (or the supported
-`mpv-2.dll` name) and all DLL dependencies supplied by the same runtime
-package together in that directory. Do not commit the binary files; this
-repository tracks the directory instructions, setup script, and runtime
-manifest only.
-
-The loader resolution order is:
-
-1. Explicit `WUST_LIBMPV_PATH`, when set.
-2. DLL next to the application executable.
-3. `vendor/libmpv/windows-x86_64/bin/` next to the executable (portable package layout).
-4. The workspace `vendor/libmpv/windows-x86_64/bin/` directory (Cargo development layout).
-5. Existing Windows DLL search locations.
-
-Run the validation helper after copying/extracting the runtime:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts/setup-libmpv.ps1
+```text
+vendor/libmpv/windows-x86_64/bin/libmpv-2.dll
 ```
 
-The helper validates the expected DLL and prints SHA-256 hashes; it does not
-download, modify, or certify the runtime. The selected archive, transitive
-dependencies, codec build options, source correspondence, and LGPL notices
-remain a separate release-audit requirement. Local presence is not approval
-to redistribute.
+Runtime DLLs are intentionally not committed. Use [setup-libmpv.ps1](../scripts/setup-libmpv.ps1) to validate a locally supplied runtime. The script does not download, modify, or certify it.
+
+Example:
+
+```powershell
+$env:WUST_LIBMPV_PATH = "C:\path\to\libmpv-2.dll"
+cargo run -p wust-app
+```
+
+The exact runtime and its dependent DLLs must be available to the process. Do not assume a successful local launch proves clean-machine packaging.
+
+## Smoke tests
+
+Production-workspace smoke binary:
+
+```powershell
+cargo run -p wust-app --release --bin live-wallpaper-smoke -- "C:\path\to\sample.mp4" 120
+```
+
+This isolates the production WorkerW host and libmpv worker from the eframe UI. It is a manual Windows test and does not replace the complete [live-video validation guide](live-video-virtual-desktop-testing.md).
+
+The isolated `experiments/libmpv-poc` binaries remain historical/manual reproduction tools and are excluded from the root workspace.
+
+## Rendering boundary
+
+The current presentation path uses libmpv's native `wid` target with a WorkerW child HWND; eframe remains the control plane. This is distinct from rendering libmpv frames into an egui texture. The app locks eframe 0.31.x; confirm the resolved renderer and feature graph rather than relying solely on upstream defaults. Do not assume libmpv shares eframe's graphics context or resources.
+
+See [rendering/runtime/lifecycle decision record](rendering-runtime-lifecycle-v0.4.md) for thread ownership, presentation alternatives, teardown order, and acceptance gates.
+
+## Packaging and licensing
+
+Do not redistribute a libmpv runtime until the exact archive and all dependent libraries have been audited. Record:
+
+- Archive origin, version, architecture, and cryptographic hashes.
+- Complete DLL/dependency inventory and corresponding license/notice files.
+- Source provenance and build recipe sufficient to establish binary correspondence.
+- Applicable mpv, FFmpeg, and transitive dependency license obligations.
+- Clean Windows x64 behavior without developer PATH leakage.
+- User ability to replace/modify the LGPL library where required.
+
+The mpv v0.42.0 Windows x86_64 LGPL asset is a candidate, not an approved redistributable. This is an engineering compliance checklist, not legal advice.
+
+## Next engineering work
+
+1. Make position capture reliable and model explicit Playing/Paused/Stopped/Failed lifecycle states.
+2. Monitor invalid HWNDs and define recovery after Explorer restart; reconnect or fail clearly when the desktop event stream closes.
+3. Validate visible playback across virtual desktops on supported Windows builds.
+4. Test media replacement, shutdown ordering, rapid switching, and long-duration playback.
+5. Validate GIF transparency/variable frame delays, codecs, and failure reporting.
+6. Validate multi-monitor and display/DPI changes.
+7. Complete runtime provenance, packaging, and LGPL review before distribution.
