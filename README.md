@@ -22,7 +22,7 @@ Import currently remains synchronous and is a known profiling target.
 - **v0.1 — Static wallpaper foundation:** implemented.
 - **v0.2 — UI refinement and metadata:** implemented; see [testing guide](docs/testing.md) and [release-readiness audit](docs/release-readiness-v0.2.md).
 - **v0.3 — Wallpaper management:** local library, import, duplicate detection, thumbnails, favorites, safe removal, and crop placement are implemented in the dev branch; validation and Windows acceptance work continue. See [v0.3 roadmap](docs/roadmap-v0.3.md).
-- **v0.4 — Animated wallpapers:** isolated Phase A libmpv runtime/decode harness scaffold is implemented and covered by compile/format CI. Actual Windows DLL loading, visible playback, WorkerW/Progman hosting, audio controls, and FPS pacing are not validated or implemented in the app yet. See [v0.4 roadmap](docs/roadmap-v0.4.md) and the [PoC run guide](experiments/libmpv-poc/README.md).
+- **v0.4 — Animated wallpapers:** isolated Phase A libmpv runtime/decode harness has passed one maintainer-run Windows smoke test (using the GPL package), and an isolated Phase B native-window presentation experiment is now available for Windows runtime validation. Visible playback is not yet verified; WorkerW/Progman hosting and production integration remain unimplemented. See [v0.4 roadmap](docs/roadmap-v0.4.md) and the [PoC run guide](experiments/libmpv-poc/README.md).
 
 ## Data and safety
 
@@ -37,7 +37,7 @@ On Windows, the managed library is stored under the user's LocalAppData Wust dir
 - [v0.4 animated wallpaper roadmap](docs/roadmap-v0.4.md)
 - [libmpv proof-of-concept plan](docs/multimedia-poc.md)
 - [isolated libmpv runtime PoC](experiments/libmpv-poc/README.md)
-- [Windows libmpv PoC test runner](scripts/test-libmpv-poc.ps1)
+- [Git Bash libmpv PoC test runner](scripts/test-libmpv-poc.sh)\n- [PowerShell libmpv PoC test runner](scripts/test-libmpv-poc.ps1)
 - [Windows profiling analysis](docs/performance/profile-analysis-20261225.md)
 - [Performance profiling and benchmark instructions](docs/performance/profiling.md)
 - [Thumbnail benchmark log](docs/performance/thumbnail-benchmark.log)
