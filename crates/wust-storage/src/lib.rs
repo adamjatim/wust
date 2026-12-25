@@ -599,6 +599,7 @@ mod tests {
         fs::write(store.manifest_path(), manifest).unwrap();
 
         let loaded = store.load_manifest().unwrap();
+        assert_eq!(loaded.entries[0].media_kind, MediaKind::Image);
         assert_eq!(loaded.entries[0].placement, WallpaperPlacement::default());
         assert_eq!(loaded.entries[0].focal_point, FocalPoint::default());
         assert!(!loaded.entries[0].favorite);
@@ -654,6 +655,33 @@ mod tests {
             store.resolve_managed_path("library", Path::new("escaped.png")),
             Err(StorageError::UnsafeManagedPath)
         ));
+    }
+
+    #[test]
+    fn animated_media_uses_the_same_manifest_and_deduplicates_by_content() {
+        let temp = tempdir().unwrap();
+        let source = temp.path().join("loop.mp4");
+        let mut bytes = vec![0_u8; 16];
+        bytes[4..8].copy_from_slice(b"ftyp");
+        bytes[8..12].copy_from_slice(b"isom");
+        fs::write(&source, &bytes).unwrap();
+
+        let store = LibraryStore::open(temp.path().join("store")).unwrap();
+        let ImportOutcome::Imported(entry) = store.import_media_file(&source).unwrap() else {
+            panic!("expected first animated media import");
+        };
+        assert_eq!(entry.media_kind, MediaKind::Video);
+        assert_eq!(entry.format, "MP4");
+        assert_eq!(entry.width, 0);
+        assert_eq!(entry.height, 0);
+        assert!(store.resolve_existing_managed_file("library", &entry.image_path).unwrap().is_file());
+        assert!(store.resolve_existing_managed_file("thumbnails", &entry.thumbnail_path).unwrap().is_file());
+
+        assert_eq!(
+            store.import_media_file(&source).unwrap(),
+            ImportOutcome::Duplicate { existing_id: entry.id }
+        );
+        assert_eq!(store.load_manifest().unwrap().entries.len(), 1);
     }
 
     #[test]
