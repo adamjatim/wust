@@ -1,7 +1,7 @@
 # v0.4.0 design — Animated Wallpapers
 
 **Milestone:** v0.4.0  
-**Status:** Phase A runtime smoke and Phase B visible H.264 playback in a standalone native HWND window passed maintainer-run tests on Windows x64 using the GPL runtime. Phase C WorkerW host discovery now tries multiple Explorer message variants and both classic sibling and direct Progman-child layouts; Windows compile and visual runtime validation are still pending. LGPL verification, resize/shutdown stress tests, and desktop-host recovery remain open  
+**Status:** Phase A runtime smoke, Phase B visible H.264 playback in a standalone native HWND window, and a first Phase C WorkerW visual smoke test have passed maintainer-run tests on Windows x64 using the GPL runtime. The live wallpaper is visible behind desktop icons on the primary virtual desktop, but disappears when switching to another Windows virtual desktop. Cross-virtual-desktop behavior is now a known open hosting requirement. LGPL verification, resize/shutdown stress tests, Explorer recovery, and multi-monitor validation remain open  
 **Target branch:** `dev`  
 **Current capability:** static image wallpapers only; GIF and video playback are not implemented.
 
@@ -196,6 +196,7 @@ Integration begins only after the playback PoC and Windows hosting PoC expose co
 - [ ] Replacing media releases the previous session and its resources.
 - [ ] Shutdown is deterministic; no unmanaged playback threads remain.
 - [ ] Desktop hosting stays behind icons and recovers from Explorer restart.
+- [ ] Define and validate live-wallpaper behavior across Windows virtual desktop switches.
 - [ ] Display changes, lock/unlock, and sleep/resume are handled.
 - [ ] Static wallpaper behavior remains unchanged.
 - [ ] Clean-machine Windows packaging is verified.
@@ -207,12 +208,13 @@ Integration begins only after the playback PoC and Windows hosting PoC expose co
 1. Repeat Phase A with the official LGPL runtime, GIF + H.264 samples, error cases, repeated runs, and recorded hashes. Current evidence and commands are in `experiments/libmpv-poc/README.md`.
 2. Extend Phase B validation with GIF, resize, explicit window close, repeated load/stop, and clean libmpv teardown. The executable is intentionally separate from eframe.
 3. Compare native embedding with the current libmpv render API after verifying eframe's resolved renderer features and context constraints.
-4. Compile and manually validate the new independent WorkerW/Progman `--desktop` PoC mode now that standalone visible H.264 presentation has been demonstrated. The WorkerW discovery technique relies on undocumented Explorer behavior.
-5. Record compatibility decisions and choose the final presentation path.
-6. Add `wust-media` with typed commands/events and deterministic worker lifecycle only after presentation, hosting, and licensing gates pass.
-7. Add animated media metadata and preferences to storage with schema migration tests.
-8. Integrate playback controls and error states in the UI, then run packaging, recovery, multi-monitor, and long-duration tests.
-9. Update user-facing release claims only after acceptance criteria pass.
+4. Compile and manually validate the independent WorkerW/Progman `--desktop` PoC mode. Initial primary-virtual-desktop visual smoke test now passes; continue with virtual-desktop switching, Explorer restart/recovery, and multi-monitor validation. The WorkerW discovery technique relies on undocumented Explorer behavior.
+5. Investigate Windows virtual desktop hosting separately. Decide whether one live wallpaper should appear on every virtual desktop or whether each desktop may have independent wallpaper state; avoid undocumented internal shell APIs without a compatibility review.
+6. Record compatibility decisions and choose the final presentation path.
+7. Add `wust-media` with typed commands/events and deterministic worker lifecycle only after presentation, hosting, and licensing gates pass.
+8. Add animated media metadata and preferences to storage with schema migration tests.
+9. Integrate playback controls and error states in the UI, then run packaging, recovery, multi-monitor, and long-duration tests.
+10. Update user-facing release claims only after acceptance criteria pass.
 
 ## 12. References
 
