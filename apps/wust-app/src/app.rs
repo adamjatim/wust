@@ -137,6 +137,7 @@ impl LiveWallpaperRuntime {
                 let mut paused = false;
                 let mut playback_position = 0.0_f64;
                 let mut restore_after_load: Option<(f64, bool)> = None;
+                let mut pending_transition_timing: Option<(std::time::Instant, u64, u64)> = None;
                 let mut position_query_id = 0_u64;
                 let mut shutting_down = false;
 
@@ -198,6 +199,7 @@ impl LiveWallpaperRuntime {
 
                     match router.poll() {
                         Ok(Some(route)) => {
+                            let transition_started = std::time::Instant::now();
                             // Query the old session before stopping it. The old
                             // HWND remains owned by the router until the player
                             // worker has terminated and released its native target.
@@ -215,7 +217,9 @@ impl LiveWallpaperRuntime {
                                 old_player.shutdown();
                             }
                             router.release_retired_hosts();
+                            let teardown_ms = transition_started.elapsed().as_millis() as u64;
 
+                            let player_spawn_started = std::time::Instant::now();
                             if route.media_id.is_some() {
                                 if let Some(hwnd) = route.host_handle {
                                     match spawn_live_player(hwnd, &current_media_path) {
@@ -235,6 +239,12 @@ impl LiveWallpaperRuntime {
                             } else {
                                 restore_after_load = None;
                             }
+                            let spawn_ms = player_spawn_started.elapsed().as_millis() as u64;
+                            pending_transition_timing = Some((
+                                std::time::Instant::now(),
+                                teardown_ms,
+                                spawn_ms,
+                            ));
                         }
                         Ok(None) => {}
                         Err(error) => {
@@ -272,6 +282,23 @@ impl LiveWallpaperRuntime {
                                         .send(PlaybackEvent::PositionChanged { seconds })
                                         .is_err()
                                     {
+                                        shutting_down = true;
+                                        break;
+                                    }
+                                }
+                                Ok(PlaybackEvent::PlaybackRestarted) => {
+                                    if let Some((started, teardown_ms, spawn_ms)) =
+                                        pending_transition_timing.take()
+                                    {
+                                        let _ = event_sender.send(
+                                            PlaybackEvent::DesktopTransitionTiming {
+                                                teardown_ms,
+                                                spawn_ms,
+                                                first_frame_ms: started.elapsed().as_millis() as u64,
+                                            },
+                                        );
+                                    }
+                                    if event_sender.send(PlaybackEvent::PlaybackRestarted).is_err() {
                                         shutting_down = true;
                                         break;
                                     }
@@ -530,6 +557,15 @@ impl WustApp {
                     self.live_status = format!("Playback position: {seconds:.1}s");
                 }
                 Ok(PlaybackEvent::PositionQueried { .. }) => {}
+                Ok(PlaybackEvent::DesktopTransitionTiming {
+                    teardown_ms,
+                    spawn_ms,
+                    first_frame_ms,
+                }) => {
+                    self.live_status = format!(
+                        "Desktop switch · teardown {teardown_ms} ms · player spawn {spawn_ms} ms · first frame {first_frame_ms} ms"
+                    );
+                }
                 Ok(PlaybackEvent::EndFile) => {
                     self.live_status = "Media reached the end.".to_owned();
                 }
