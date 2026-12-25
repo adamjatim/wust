@@ -23,6 +23,7 @@ Current events:
 - `EngineReady { api_major, api_minor }`
 - `StartFile`, `FileLoaded`, `VideoReconfigured`, `PlaybackRestarted`
 - `PositionChanged { seconds }`, `EndFile`
+- `PositionQueried { request_id, seconds }` — correlated response to an explicit position snapshot request.
 - `ShutdownComplete`
 - `Error { operation, message }`
 
@@ -41,7 +42,7 @@ The public API exposes command/event channels and a deterministic shutdown metho
 
 A successful build or route update is not proof that video is visible behind desktop icons on every virtual desktop. The WorkerW host source documents that it does not pin the surface across virtual desktops. The implementation still needs real Windows acceptance for destination visibility, repeated switching, Explorer restart, host invalidation, multi-monitor/display changes, suspend/resume, GIF transparency and frame timing, error paths, and long-running stability.
 
-The app's current position snapshot may consume an older queued `PositionChanged` event. Correlating query responses or maintaining a trustworthy latest-position snapshot is a known lifecycle improvement.
+Position snapshots now use request-correlated `PositionQueried` responses. The runtime accepts only the response matching its active request ID, preventing an older queued playback notification from being mistaken for the handoff snapshot.
 
 ## Runtime configuration
 
