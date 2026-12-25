@@ -916,18 +916,20 @@ impl WustApp {
             return;
         };
         if entry.media_kind.is_animated() {
+            self.pending_image = None;
             let media_path =
                 match store.resolve_existing_managed_file("library", &entry.image_path) {
-                Ok(path) if path.is_file() => path,
-                Ok(_) => {
-                    self.status = format!("Managed media file is missing: {}", entry.original_name);
-                    return;
-                }
-                Err(error) => {
-                    self.status = format!("Could not resolve library media: {error}");
-                    return;
-                }
-            };
+                    Ok(path) if path.is_file() => path,
+                    Ok(_) => {
+                        self.status =
+                            format!("Managed media file is missing: {}", entry.original_name);
+                        return;
+                    }
+                    Err(error) => {
+                        self.status = format!("Could not resolve library media: {error}");
+                        return;
+                    }
+                };
             let thumbnail_path =
                 match store.resolve_existing_managed_file("thumbnails", &entry.thumbnail_path) {
                     Ok(path) if path.is_file() => path,
@@ -983,6 +985,8 @@ impl WustApp {
         else {
             return;
         };
+        self.selected_entry = None;
+        self.live_media_path = None;
         self.start_image_load(path, None);
     }
 
@@ -1035,10 +1039,14 @@ impl WustApp {
             self.confirm_remove = false;
             return;
         };
+        #[cfg(windows)]
+        self.stop_live_wallpaper();
+        self.live_media_path = None;
         match store.remove(entry.id) {
             Ok(true) => {
                 self.selected_entry = None;
                 self.selected_path = None;
+                self.live_media_path = None;
                 self.image_info = None;
                 self.preview = None;
                 self.status = format!(
