@@ -1,7 +1,7 @@
 # v0.4.0 design — Animated Wallpapers
 
 **Milestone:** v0.4.0  
-**Status:** The production workspace contains the libmpv worker scaffold, Windows WorkerW host, virtual-desktop adapter/router, and an experimental eframe Live page. The app-level LiveWallpaperRuntime connects the router to the player in Global mode and recreates the player when route updates arrive. This integration compiles and is covered by workspace CI, but full Windows visual acceptance remains open. Cross-desktop visibility, Explorer/host recovery, multi-monitor behavior, GIF correctness, long-run stability, clean-machine packaging, and LGPL redistribution verification are not release-validated.  
+**Status:** The production workspace contains the libmpv worker scaffold, Windows WorkerW host, virtual-desktop adapter/router, and a unified eframe Wallpaper workspace. The app-level LiveWallpaperRuntime connects the router to the player in Global mode and recreates the player when route updates arrive. This integration compiles and is covered by workspace CI, but full Windows visual acceptance remains open. Cross-desktop visibility, Explorer/host recovery, multi-monitor behavior, GIF correctness, long-run stability, clean-machine packaging, and LGPL redistribution verification are not release-validated.  
 **Target branch:** `dev`  
 **Current capability:** static wallpapers are the established workflow; animated playback is experimental and not release-ready.
 
@@ -101,12 +101,14 @@ manifest entries deserialize as `image`. Animated items are selectable from the
 Library and open in the shared Wallpaper workspace, where playback controls are
 shown contextually rather than on a separate Live page.
 
-Current limitation: animated imports currently receive a neutral generated
+Current limitations: animated imports currently receive a neutral generated
 thumbnail because video/GIF frame extraction has not yet been integrated.
-Animated source dimensions are not populated yet, and the existing focal-point
-controls are persisted but are not yet applied to libmpv's video output. Do not
-describe animated crop/preview as complete until the backend crop path and
-frame-based preview are implemented and tested.
+Animated source dimensions are not populated yet. Placement and focal-point
+settings are now passed to libmpv through `panscan`, `video-zoom`, and bounded
+`video-align-x` / `video-align-y` settings, but crop behavior still requires
+manual Windows validation across source aspect ratios, zoom levels, and codecs.
+Do not describe frame-based preview as complete until thumbnail extraction is
+implemented and tested.
 
 ## 5. GIF and video policy
 
