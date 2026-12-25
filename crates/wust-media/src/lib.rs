@@ -205,6 +205,24 @@ impl Default for VideoLayout {
     }
 }
 
+impl VideoLayout {
+    pub fn validate(self) -> Result<(), &'static str> {
+        if !self.zoom.is_finite()
+            || !self.align_x.is_finite()
+            || !self.align_y.is_finite()
+            || !(-1.0..=1.0).contains(&self.align_x)
+            || !(-1.0..=1.0).contains(&self.align_y)
+            || !self.panscan.is_finite()
+            || !(0.0..=1.0).contains(&self.panscan)
+        {
+            return Err(
+                "Video layout values must be finite, alignment must be between -1 and 1, and panscan must be between 0 and 1.",
+            );
+        }
+        Ok(())
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct PlaybackConfig {
     pub library_path: Option<PathBuf>,
@@ -337,6 +355,7 @@ struct MpvSession {
 
 impl MpvSession {
     fn new(config: &PlaybackConfig) -> Result<Self, String> {
+        config.video_layout.validate().map_err(str::to_owned)?;
         let api = MpvApi::load(config.library_path.as_deref())?;
         // SAFETY: The symbol was resolved from the retained libmpv library.
         let raw_handle = unsafe { (api.create)() };
@@ -433,19 +452,7 @@ impl MpvSession {
     }
 
     fn set_video_layout(&self, layout: VideoLayout) -> Result<(), String> {
-        if !layout.zoom.is_finite()
-            || !layout.align_x.is_finite()
-            || !layout.align_y.is_finite()
-            || !(-1.0..=1.0).contains(&layout.align_x)
-            || !(-1.0..=1.0).contains(&layout.align_y)
-            || !layout.panscan.is_finite()
-            || !(0.0..=1.0).contains(&layout.panscan)
-        {
-            return Err(
-                "Video layout values must be finite, alignment must be between -1 and 1, and panscan must be between 0 and 1."
-                    .to_owned(),
-            );
-        }
+        layout.validate().map_err(str::to_owned)?;
         self.command(
             &[
                 "set",
@@ -688,6 +695,13 @@ mod tests {
         assert!(config.looping);
         assert!(config.library_path.is_none());
         assert_eq!(config.video_layout, super::VideoLayout::default());
+        assert!(config.video_layout.validate().is_ok());
+        assert!(super::VideoLayout {
+            align_x: 1.5,
+            ..super::VideoLayout::default()
+        }
+        .validate()
+        .is_err());
     }
 
     #[test]
