@@ -281,7 +281,10 @@ fn run() -> Result<(), Box<dyn Error>> {
     let api_major = api_version >> 16;
     let api_minor = api_version & 0xffff;
     if api_major < 2 {
-        return Err(format!("libmpv client API {api_major}.{api_minor} is too old; API 2.0 or newer is required").into());
+        return Err(format!(
+            "libmpv client API {api_major}.{api_minor} is too old; API 2.0 or newer is required"
+        )
+        .into());
     }
     println!("libmpv client API: {api_major}.{api_minor}");
     let session = MpvSession::new(api)?;
