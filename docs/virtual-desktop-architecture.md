@@ -22,7 +22,7 @@ The UI must let the user switch modes. Changing modes must not delete media or s
 - `wust-core`: platform-independent image validation, metadata, placement, focal point, static wallpaper rendering, and LiveWallpaperMode / VirtualDesktopSettings policy types.
 - `wust-storage`: imported image library, manifest, thumbnails, favorites, placement metadata, and separate virtual-desktops.json settings persistence with atomic writes.
 - `wust-platform-windows`: static wallpaper application plus a Windows-only winvd adapter for desktop enumeration, current desktop lookup, and typed desktop events.
-- There is no production `wust-media` crate, no live playback manager, and no production WorkerW host manager.
+- There is no production `wust-media` crate or live playback manager. A primary-display WorkerW child-window host now exists, but there is no cross-desktop host router or renderer integration.
 - The production app does not yet expose a live-wallpaper mode selector, route WorkerW hosts, or start media playback. Assignment policy and persistence APIs are available for subsequent UI/orchestration work.
 
 ### Isolated experiment
