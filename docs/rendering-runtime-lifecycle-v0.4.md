@@ -27,7 +27,7 @@ The initial production candidate is:
 3. A worker-owned libmpv instance uses the native-window `wid` embedding path to present directly into that HWND.
 4. The UI communicates with the playback worker using typed commands and receives typed status/events. UI code must not call libmpv or own its decoder thread.
 
-This is not the same as rendering libmpv frames into an egui texture. It avoids assuming that eframe's default wgpu device can share a D3D11/OpenGL context with libmpv. It also preserves a direct native presentation target behind desktop icons.
+This is not the same as rendering libmpv frames into an egui texture. It avoids assuming that eframe's Glow context can be shared with a separately created WorkerW/VO context. It also preserves a direct native presentation target behind desktop icons.
 
 ### 2.2 Render API comparison remains a required experiment
 
@@ -39,7 +39,7 @@ Run these comparisons in an isolated Windows harness before changing the product
 |---|---|---|---|
 | libmpv native `wid` HWND -> WorkerW child | Direct wallpaper presentation into the native desktop host | Window lifetime, z-order, resize, and re-hosting | **Initial production candidate** |
 | libmpv OpenGL render API -> eframe Glow callback | Direct mpv rendering into an eframe-owned GL context for an in-app preview | Thread/current-context rules; does not automatically target WorkerW | Required compatibility experiment |
-| libmpv D3D11 render API -> eframe wgpu | D3D11/D3D12 or other wgpu backend interop | Device/resource sharing and synchronization are non-trivial | Research only; do not assume feasible |
+| libmpv D3D11 render API -> eframe wgpu (only if explicitly enabled) | D3D11/D3D12 or other wgpu backend interop | Device/resource sharing and synchronization are non-trivial | Research only; not the current eframe renderer |
 | CPU frame copy -> egui texture | Backend-independent fallback | Per-frame CPU copies, upload cost, latency, and memory bandwidth | Reject unless measured and explicitly accepted |
 
 The OpenGL render API experiment must:
