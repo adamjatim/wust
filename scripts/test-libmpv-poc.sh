@@ -59,12 +59,13 @@ command -v cargo >/dev/null 2>&1 || die "cargo was not found; install Rust with 
 
 # Convert Git Bash/MSYS paths to native Windows paths before passing them to
 # the Windows executable. cygpath is supplied by Git for Windows.
+library_path_for_hash="$library_path"
+library_directory="$(dirname "$library_path")"
 if command -v cygpath >/dev/null 2>&1; then
   library_path="$(cygpath -aw "$library_path")"
 fi
 
 export WUST_LIBMPV_PATH="$library_path"
-library_directory="$(dirname "$library_path")"
 export PATH="$library_directory:$PATH"
 
 sha256_file() {
@@ -79,7 +80,7 @@ sha256_file() {
 }
 
 printf 'libmpv path : %s\n' "$WUST_LIBMPV_PATH"
-printf 'libmpv SHA256: %s\n' "$(sha256_file "$library_path")"
+printf 'libmpv SHA256: %s\n' "$(sha256_file "$library_path_for_hash")"
 printf 'Runtime     : %s seconds per media file\n\n' "$runtime_seconds"
 
 for media_path in "${media_paths[@]}"; do
