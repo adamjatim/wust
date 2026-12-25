@@ -358,7 +358,8 @@ impl LiveWallpaperRuntime {
                                     }
                                 }
                                 Ok(PlaybackEvent::PlaybackRestarted) => {
-                                    if event_sender.send(PlaybackEvent::PlaybackRestarted).is_err() {
+                                    if event_sender.send(PlaybackEvent::PlaybackRestarted).is_err()
+                                    {
                                         shutting_down = true;
                                         break;
                                     }
