@@ -1,0 +1,113 @@
+# libmpv proof of concept — implementation plan
+
+**Target:** Windows x64  
+**Status:** research complete enough to begin an isolated PoC; no libmpv dependency has been added to the Wust workspace.  
+**Related roadmap:** [v0.4 animated wallpaper](roadmap-v0.4.md)
+
+## 1. Current technical facts
+
+- Wust is a Rust 2021 workspace and currently uses eframe 0.31 with default features enabled.
+- The application does not explicitly select a renderer in NativeOptions.
+- eframe changed its default renderer to wgpu in version 0.34. The current 0.31 line therefore predates that change; verify the actual resolved feature graph with `cargo tree -e features -i eframe` on the target build before implementing graphics interop.
+- libmpv recommends the render API for GUI embedding. Native window embedding via the `wid` option is simpler but can have GUI toolkit and platform-specific issues.
+- libmpv's current render API exposes OpenGL, Direct3D 11, and software backends. Its OpenGL path requires the same current context on the render thread and strict serialization of render API calls. Do not call client API functions from render callbacks.
+- The render API's update callback is notification-only; it must not call mpv APIs. Rendering/update work must be scheduled onto the correct render thread.
+- The `libmpv2` Rust crate is currently version 7.0.1 and exposes the client API, events, and custom rendering module. It depends on `libmpv2-sys` 4.0.1 and is licensed LGPL-2.1.
+- The Rust wrapper's documented minimum is libmpv API 2.0 / mpv 0.35.0. Its Windows build instructions expect prebuilt 32/64-bit artifacts through `MPV_SOURCE` when using the `build_libmpv` feature.
+
+## 2. Candidate selection
+
+Use `libmpv2 = 7.0.1` as the first binding candidate, not yet a production dependency. Validate its render wrapper and Windows ABI against the exact selected libmpv build before adopting it.
+
+Prefer an official Windows x64 **LGPL** libmpv build for the initial experiment. Do not use a GPL build accidentally. The mpv client API header explains that the default mpv core is GPLv2+ unless built with `-Dgpl=false`, which makes it LGPLv2+. The official Windows release page distinguishes GPL and LGPL libmpv builds.
+
+Record the exact release tag, binary hashes, API version, and license notices used by the PoC. Never commit DLLs or import libraries into the source repository.
+
+## 3. PoC phases
+
+### Phase A — runtime and decoding
+
+Build an isolated experiment outside the production workspace. It must:
+
+1. Load the selected libmpv DLL on Windows x64.
+2. Create and initialize one mpv instance.
+3. Load a local GIF and a local H.264 video.
+4. Confirm file-loaded, playback, end-of-file, and error events.
+5. Verify looping and pause/resume/stop.
+6. Verify audio is muted by default.
+7. Shut down and release the instance cleanly.
+
+This phase proves the binding, ABI, DLL loading, and playback controls. It does not prove wallpaper presentation.
+
+### Phase B — presentation comparison
+
+Build two small experiments, keeping each isolated:
+
+- **Native child window:** create a Win32 host window and set mpv's `wid` to that HWND. This is the shortest route to visible playback, but is only a compatibility experiment.
+- **Render API:** create a GL context compatible with the selected eframe renderer and use the current libmpv render API. Verify context ownership, update notifications, resizing, and teardown.
+
+Do not use the deprecated `opengl-cb` API. Do not copy every decoded frame through CPU memory as the default path.
+
+If native window embedding proves reliable and WorkerW can host it correctly, it may be the pragmatic Windows presentation path. If not, investigate render API integration or a separate presentation process.
+
+### Phase C — Windows desktop host
+
+Only after visible playback works in a standalone window:
+
+1. Create a dedicated desktop-host window.
+2. Attach it to the WorkerW/Progman desktop layer.
+3. Verify it remains behind desktop icons.
+4. Verify Explorer restart and host recreation.
+5. Verify multi-monitor, DPI/resolution changes, lock/unlock, and sleep/resume.
+
+Playback and desktop hosting remain separate modules.
+
+## 4. Proposed experiment layout
+
+Keep the first experiment out of the production Cargo workspace:
+
+```text
+experiments/
+  libmpv-poc/
+    README.md
+    Cargo.toml
+    src/
+      main.rs
+```
+
+The experiment may depend on `libmpv2`, but Wust's `apps/wust-app` and workspace manifests must remain unchanged until the PoC passes the runtime and rendering gates.
+
+## 5. Required test media
+
+Use redistributable local test files and record their SHA-256 hashes:
+
+- Transparent GIF with variable frame delays.
+- Short H.264 MP4 with no audio.
+- Short H.264 MP4 with an audio stream.
+- One additional codec/container supported by the selected LGPL build.
+- Corrupt/truncated file for error-path testing.
+
+Do not commit media files unless their redistribution license is clear. Document where the test files were obtained and their licenses.
+
+## 6. Acceptance criteria
+
+- [ ] libmpv DLL loads from the documented runtime location.
+- [ ] The selected binary is confirmed to be the LGPL build.
+- [ ] GIF and H.264 playback are visible in a standalone window.
+- [ ] Pause, resume, stop, looping, and end-of-file events work.
+- [ ] Audio is muted by default.
+- [ ] Unsupported/corrupt media produces a recoverable error.
+- [ ] Window resize and close do not crash or leak the process.
+- [ ] Repeated load/stop cycles return resource counters to a stable range.
+- [ ] The render API experiment follows the required context/thread rules.
+- [ ] The PoC can be built on a clean Windows x64 machine using documented steps.
+- [ ] Exact third-party versions, binary hashes, and license notices are recorded.
+
+## 7. References
+
+- [libmpv2 7.0.1 documentation](https://docs.rs/libmpv2/7.0.1/libmpv2/)
+- [libmpv2 7.0.1 package manifest and license](https://docs.rs/crate/libmpv2/7.0.1/source/Cargo.toml)
+- [libmpv client API](https://github.com/mpv-player/mpv/blob/master/include/mpv/client.h)
+- [libmpv render API](https://github.com/mpv-player/mpv/blob/master/include/mpv/render.h)
+- [mpv embedding examples](https://github.com/mpv-player/mpv-examples/tree/master/libmpv)
+- [Official mpv releases and Windows LGPL builds](https://github.com/mpv-player/mpv/releases)
