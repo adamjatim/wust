@@ -5,5 +5,21 @@ edition = "2021"
 rust-version = "1.81"
 publish = false
 
+[features]
+default = []
+native-window = ["dep:windows-sys"]
+
 [dependencies]
 libloading = "0.8"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", optional = true, features = [
+    "Win32_Foundation",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[[bin]]
+name = "wust-libmpv-native-window"
+path = "src/bin/native-window.rs"
+required-features = ["native-window"]
