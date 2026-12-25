@@ -179,12 +179,39 @@ pub enum PresentationTarget {
     Headless,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct VideoLayout {
+    /// Additional zoom in log2 units, matching mpv's video-zoom property.
+    pub zoom: f64,
+    /// Pan offsets in fractions of the scaled video dimensions.
+    pub pan_x: f64,
+    pub pan_y: f64,
+    /// 0.0 fits the full frame; 1.0 fills the target viewport.
+    pub panscan: f64,
+    pub keep_aspect: bool,
+    pub unscaled: bool,
+}
+
+impl Default for VideoLayout {
+    fn default() -> Self {
+        Self {
+            zoom: 0.0,
+            pan_x: 0.0,
+            pan_y: 0.0,
+            panscan: 0.0,
+            keep_aspect: true,
+            unscaled: false,
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct PlaybackConfig {
     pub library_path: Option<PathBuf>,
     pub target: PresentationTarget,
     pub muted: bool,
     pub looping: bool,
+    pub video_layout: VideoLayout,
 }
 
 impl Default for PlaybackConfig {
@@ -194,6 +221,7 @@ impl Default for PlaybackConfig {
             target: PresentationTarget::Headless,
             muted: true,
             looping: true,
+            video_layout: VideoLayout::default(),
         }
     }
 }
@@ -210,6 +238,7 @@ pub enum PlaybackCommand {
     SetMuted(bool),
     SetVolume(f64),
     SetLooping(bool),
+    SetVideoLayout(VideoLayout),
     Shutdown,
 }
 
@@ -314,6 +343,12 @@ impl MpvSession {
             ("idle", "yes".to_owned()),
             ("vo", vo.to_owned()),
             ("ao", "auto".to_owned()),
+            ("keepaspect", if config.video_layout.keep_aspect { "yes" } else { "no" }.to_owned()),
+            ("panscan", config.video_layout.panscan.to_string()),
+            ("video-zoom", config.video_layout.zoom.to_string()),
+            ("video-pan-x", config.video_layout.pan_x.to_string()),
+            ("video-pan-y", config.video_layout.pan_y.to_string()),
+            ("video-unscaled", if config.video_layout.unscaled { "yes" } else { "no" }.to_owned()),
             ("mute", if config.muted { "yes" } else { "no" }.to_owned()),
             (
                 "loop-file",
@@ -368,6 +403,29 @@ impl MpvSession {
             .map_err(|error| format!("Could not resolve media path: {error}"))?;
         let value = absolute.to_string_lossy();
         self.command(&["loadfile", value.as_ref(), "replace"], "loadfile")
+    }
+
+    fn set_video_layout(&self, layout: VideoLayout) -> Result<(), String> {
+        if !layout.zoom.is_finite()
+            || !layout.pan_x.is_finite()
+            || !layout.pan_y.is_finite()
+            || !layout.panscan.is_finite()
+            || !(0.0..=1.0).contains(&layout.panscan)
+        {
+            return Err("Video layout values must be finite and panscan must be between 0 and 1.".to_owned());
+        }
+        self.command(
+            &["set", "keepaspect", if layout.keep_aspect { "yes" } else { "no" }],
+            "set keepaspect",
+        )?;
+        self.command(&["set", "panscan", &layout.panscan.to_string()], "set panscan")?;
+        self.command(&["set", "video-zoom", &layout.zoom.to_string()], "set video-zoom")?;
+        self.command(&["set", "video-pan-x", &layout.pan_x.to_string()], "set video-pan-x")?;
+        self.command(&["set", "video-pan-y", &layout.pan_y.to_string()], "set video-pan-y")?;
+        self.command(
+            &["set", "video-unscaled", if layout.unscaled { "yes" } else { "no" }],
+            "set video-unscaled",
+        )
     }
 
     fn position_seconds(&self) -> Result<f64, String> {
@@ -549,6 +607,9 @@ fn handle_command(session: &MpvSession, command: PlaybackCommand, events: &Sende
                 "set loop-file",
             ),
         ),
+        PlaybackCommand::SetVideoLayout(layout) => {
+            ("set video layout", session.set_video_layout(layout))
+        }
         PlaybackCommand::Shutdown => ("shutdown", Ok(())),
     };
 
@@ -571,6 +632,7 @@ mod tests {
         assert!(config.muted);
         assert!(config.looping);
         assert!(config.library_path.is_none());
+        assert_eq!(config.video_layout, super::VideoLayout::default());
     }
 
     #[test]
@@ -580,6 +642,7 @@ mod tests {
             PlaybackCommand::Pause,
             PlaybackCommand::Resume,
             PlaybackCommand::Stop,
+            PlaybackCommand::SetVideoLayout(super::VideoLayout::default()),
             PlaybackCommand::Shutdown,
         ];
         assert_eq!(commands.len(), 5);
