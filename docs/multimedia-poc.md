@@ -1,7 +1,7 @@
 # libmpv proof of concept — implementation plan
 
 **Target:** Windows x64  
-**Status:** Phase A runtime smoke test has passed on the maintainer's Windows x64 machine using the mpv v0.42.0 GPL build. The intended LGPL build still needs a separate verification run. The harness remains isolated under `experiments/libmpv-poc`; no libmpv dependency or native binary has been added to the production workspace.  
+**Status:** Phase A runtime smoke test and Phase B visible native-window playback have both passed on the maintainer's Windows x64 machine using the mpv v0.42.0 GPL build. The intended LGPL build still needs a separate verification run. The harness remains isolated under `experiments/libmpv-poc`; no libmpv dependency or native binary has been added to the production workspace.  
 **Related roadmap:** [v0.4 animated wallpaper](roadmap-v0.4.md)
 
 ## 1. Current technical facts
@@ -54,9 +54,20 @@ Remaining Phase A checks:
 
 ### Phase B — visible presentation
 
+**Maintainer runtime evidence (Windows x64):**
+
+- The `wust-libmpv-native-window` target compiled successfully with the `native-window` feature after enabling the required `windows-sys` bindings.
+- The standalone Win32 host window displayed and played the local H.264 MP4 sample successfully using `vo=gpu` and `wid`.
+- Runtime invocation used the 60-second limit; the maintainer reported smooth playback.
+- Runtime package was the mpv v0.42.0 x86_64 **GPL** build. This confirms the presentation path in this environment, not the intended LGPL distribution candidate.
+- DLL/media hashes were not captured in this manual run.
+- Resize behavior, explicit close-before-timeout behavior, repeated load/stop cycles, and clean-machine DLL resolution remain to be tested separately.
+
+This is a successful standalone visible-presentation proof, not an eframe integration or desktop wallpaper host.
+
 Two presentation paths are being evaluated independently:
 
-- **Native child/window embedding:** an initial Windows-only executable now creates a standalone Win32 host window and passes its HWND to libmpv through `wid` (`vo=gpu`). A Windows CI compile-and-lint check is configured for this target; its result is not yet available, and visible playback, resize behavior, and shutdown still require a real Windows runtime run. This first implementation uses a top-level host window rather than embedding inside eframe, intentionally isolating libmpv's presentation path from the application UI.
+- **Native child/window embedding:** the standalone top-level Win32 host-window experiment has passed a maintainer-run visible H.264 playback test on Windows x64 using `wid` (`vo=gpu`). It remains separate from eframe. Resize behavior, explicit close, and shutdown stress tests remain open.
 - **Render API:** next compare a GL context compatible with the resolved eframe renderer and use the current libmpv render API. Verify context ownership, update notifications, resizing, and teardown.
 
 Do not use the deprecated `opengl-cb` API. Do not copy every decoded frame through CPU memory as the default path.
@@ -115,7 +126,8 @@ Do not commit media files unless their redistribution license is clear. Document
 - [ ] libmpv DLL loads from the documented runtime location on a clean Windows x64 machine.
 - [ ] The selected LGPL binary is confirmed and its hash recorded.
 - [ ] GIF and H.264 files load successfully in the headless decode smoke test.
-- [ ] GIF and H.264 playback are visible in a standalone window.
+- [x] H.264 playback is visible in a standalone Win32 window (one maintainer-run Windows x64 test; GPL runtime).
+- [ ] GIF playback is visible in a standalone window.
 - [ ] Pause, resume, stop, looping, and end-of-file events work.
 - [ ] Audio is muted by default.
 - [ ] Unsupported/corrupt media produces a recoverable error.
