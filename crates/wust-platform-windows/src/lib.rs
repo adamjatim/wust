@@ -112,12 +112,30 @@ pub struct VirtualDesktop {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum VirtualDesktopEvent {
-    Created { desktop_id: String },
-    Destroyed { desktop_id: String, fallback_id: String },
-    Changed { old_id: String, new_id: String },
-    Renamed { desktop_id: String, name: String },
-    WallpaperChanged { desktop_id: String, path: String },
-    Reordered { desktop_id: String, old_index: i64, new_index: i64 },
+    Created {
+        desktop_id: String,
+    },
+    Destroyed {
+        desktop_id: String,
+        fallback_id: String,
+    },
+    Changed {
+        old_id: String,
+        new_id: String,
+    },
+    Renamed {
+        desktop_id: String,
+        name: String,
+    },
+    WallpaperChanged {
+        desktop_id: String,
+        path: String,
+    },
+    Reordered {
+        desktop_id: String,
+        old_index: i64,
+        new_index: i64,
+    },
 }
 
 #[derive(Debug, Error)]
@@ -132,6 +150,7 @@ pub enum VirtualDesktopError {
 mod virtual_desktop_windows {
     use std::sync::mpsc::{self, Receiver, TryRecvError};
     use std::thread::JoinHandle;
+
     use windows_core::GUID;
 
     use super::{VirtualDesktop, VirtualDesktopError, VirtualDesktopEvent};
@@ -139,39 +158,59 @@ mod virtual_desktop_windows {
     fn format_guid(id: GUID) -> String {
         format!(
             "{:08x}-{:04x}-{:04x}-{:02x}{:02x}-{:02x}{:02x}{:02x}{:02x}{:02x}{:02x}",
-            id.data1, id.data2, id.data3,
-            id.data4[0], id.data4[1], id.data4[2], id.data4[3],
-            id.data4[4], id.data4[5], id.data4[6], id.data4[7]
+            id.data1,
+            id.data2,
+            id.data3,
+            id.data4[0],
+            id.data4[1],
+            id.data4[2],
+            id.data4[3],
+            id.data4[4],
+            id.data4[5],
+            id.data4[6],
+            id.data4[7]
         )
     }
 
     fn stable_id(desktop: &winvd::Desktop) -> Result<String, VirtualDesktopError> {
-        desktop.get_id()
+        desktop
+            .get_id()
             .map(format_guid)
             .map_err(|error| VirtualDesktopError::Api(error.to_string()))
     }
 
     pub fn enumerate() -> Result<Vec<VirtualDesktop>, VirtualDesktopError> {
-        let desktops = winvd::get_desktops()
-            .map_err(|error| VirtualDesktopError::Api(error.to_string()))?;
-        desktops.into_iter().map(|desktop| {
-            Ok(VirtualDesktop {
-                id: stable_id(&desktop)?,
-                index: desktop.get_index()
-                    .map_err(|error| VirtualDesktopError::Api(error.to_string()))?,
-                name: desktop.get_name().unwrap_or_else(|_| "Desktop".to_owned()),
+        let desktops =
+            winvd::get_desktops().map_err(|error| VirtualDesktopError::Api(error.to_string()))?;
+
+        desktops
+            .into_iter()
+            .map(|desktop| {
+                Ok(VirtualDesktop {
+                    id: stable_id(&desktop)?,
+                    index: desktop
+                        .get_index()
+                        .map_err(|error| VirtualDesktopError::Api(error.to_string()))?,
+                    name: desktop
+                        .get_name()
+                        .unwrap_or_else(|_| "Desktop".to_owned()),
+                })
             })
-        }).collect()
+            .collect()
     }
 
     pub fn current() -> Result<VirtualDesktop, VirtualDesktopError> {
         let desktop = winvd::get_current_desktop()
             .map_err(|error| VirtualDesktopError::Api(error.to_string()))?;
+
         Ok(VirtualDesktop {
             id: stable_id(&desktop)?,
-            index: desktop.get_index()
+            index: desktop
+                .get_index()
                 .map_err(|error| VirtualDesktopError::Api(error.to_string()))?,
-            name: desktop.get_name().unwrap_or_else(|_| "Desktop".to_owned()),
+            name: desktop
+                .get_name()
+                .unwrap_or_else(|_| "Desktop".to_owned()),
         })
     }
 
@@ -181,6 +220,7 @@ mod virtual_desktop_windows {
 
     fn convert_event(event: winvd::DesktopEvent) -> Option<VirtualDesktopEvent> {
         use winvd::DesktopEvent as Event;
+
         match event {
             Event::DesktopCreated(desktop) => Some(VirtualDesktopEvent::Created {
                 desktop_id: event_id(&desktop)?,
@@ -205,17 +245,20 @@ mod virtual_desktop_windows {
                     path,
                 })
             }
-            Event::DesktopMoved { desktop, old_index, new_index } => {
-                Some(VirtualDesktopEvent::Reordered {
-                    desktop_id: event_id(&desktop)?,
-                    old_index,
-                    new_index,
-                })
-            }
+            Event::DesktopMoved {
+                desktop,
+                old_index,
+                new_index,
+            } => Some(VirtualDesktopEvent::Reordered {
+                desktop_id: event_id(&desktop)?,
+                old_index,
+                new_index,
+            }),
             Event::WindowChanged(_) => None,
         }
     }
 
+    /// Owns the native notification thread. Dropping it stops and joins both workers.
     pub struct VirtualDesktopEventListener {
         receiver: Receiver<VirtualDesktopEvent>,
         native_listener: Option<winvd::DesktopEventThread>,
@@ -230,7 +273,7 @@ mod virtual_desktop_windows {
 
     impl Drop for VirtualDesktopEventListener {
         fn drop(&mut self) {
-            self.native_listener.take();
+            drop(self.native_listener.take());
             if let Some(mapper) = self.mapper_thread.take() {
                 let _ = mapper.join();
             }
@@ -242,6 +285,7 @@ mod virtual_desktop_windows {
         let native_listener = winvd::listen_desktop_events(native_sender)
             .map_err(|error| VirtualDesktopError::Api(error.to_string()))?;
         let (sender, receiver) = mpsc::channel();
+
         let mapper_thread = std::thread::Builder::new()
             .name("wust-virtual-desktop-events".to_owned())
             .spawn(move || {
@@ -265,8 +309,6 @@ mod virtual_desktop_windows {
 
 #[cfg(windows)]
 pub use virtual_desktop_windows::{
-    current as current_virtual_desktop,
-    enumerate as enumerate_virtual_desktops,
-    listen as listen_virtual_desktop_events,
-    VirtualDesktopEventListener,
+    current as current_virtual_desktop, enumerate as enumerate_virtual_desktops,
+    listen as listen_virtual_desktop_events, VirtualDesktopEventListener,
 };
