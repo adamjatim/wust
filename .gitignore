@@ -1,4 +1,5 @@
 /target
+/experiments/libmpv-poc/target
 /dist
 *.log
 .env
