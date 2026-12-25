@@ -308,3 +308,10 @@ pub use virtual_desktop_windows::{
     current as current_virtual_desktop, enumerate as enumerate_virtual_desktops,
     listen as listen_virtual_desktop_events, VirtualDesktopEventListener,
 };
+
+
+#[cfg(windows)]
+mod desktop_host;
+
+#[cfg(windows)]
+pub use desktop_host::{DesktopHostError, WorkerWHost};
