@@ -1,84 +1,100 @@
 # Architecture
 
-Wust is a Windows desktop wallpaper manager built as a small Rust workspace. The application UI is intentionally separate from image-domain logic, persistence, and operating-system integration.
+Wust is a Windows desktop wallpaper manager built as a Rust workspace. The application UI is separated from image-domain logic, persistence, operating-system integration, and media playback.
 
 ## Workspace responsibilities
 
-1. **wust-app** owns the eframe/egui desktop UI, page navigation, user interactions, and worker orchestration.
-2. **wust-core** contains platform-independent image validation, metadata extraction, focal/crop settings, and exact-resolution wallpaper rendering.
-3. **wust-storage** owns the local wallpaper library's filesystem layout, import transactions, thumbnails, favorites, placement metadata, and versioned manifest.
-4. **wust-platform-windows** contains Windows display discovery, wallpaper image persistence, Windows desktop wallpaper API integration, a winvd-backed virtual-desktop adapter, and the primary-display WorkerW child-window host lifecycle.
-5. **wust-media** is a proposed future crate; it does not exist in the current workspace.
+1. **wust-app** owns the eframe/egui UI, page navigation, user interactions, background task coordination, and live-runtime orchestration.
+2. **wust-core** contains platform-independent image validation, metadata, placement/focal/crop settings, exact-resolution wallpaper rendering, and Global/Per-desktop assignment policy.
+3. **wust-storage** owns the managed image library, safe managed paths, import transactions, thumbnails, favorites, placement metadata, versioned manifests, and virtual-desktop settings persistence.
+4. **wust-platform-windows** contains display discovery, static wallpaper API integration, virtual-desktop enumeration/events, WorkerW child-window lifecycle, and `VirtualDesktopHostRouter`.
+5. **wust-media** dynamically loads libmpv and owns its session and event loop on a dedicated worker thread. It exposes typed commands/events and does not expose libmpv handles to the UI.
 
 Dependency direction:
 
-    wust-app
-      - wust-core
-      - wust-storage -> wust-core
-      - wust-platform-windows -> wust-core
-            - winvd (Windows target only; internal Windows virtual desktop API wrapper)
+```text
+wust-app
+  ├── wust-core
+  ├── wust-storage -> wust-core
+  ├── wust-platform-windows -> wust-core
+  └── wust-media (Windows target)
+```
 
-wust-core must not depend on egui, storage, or Windows APIs. LiveWallpaperMode and VirtualDesktopSettings are platform-independent policy/data contracts.
+Keep wust-core independent from egui, storage, and Windows APIs. Keep libmpv handles, function pointers, event polling, and player teardown inside the wust-media worker.
 
 ## Static wallpaper flow
 
-1. The user selects a supported static image (PNG, JPEG, WebP, or BMP) through the native file picker or local library.
-2. wust-core validates the file and extracts dimensions, format, and file size.
-3. Full-resolution decode and preview downscaling happen in a worker thread. The UI preview is bounded to 1280 px on its longest edge.
-4. The UI renders Fill, Fit, Stretch, or Center placement. Fill supports a normalized focal point and an aspect-preserving crop zoom. The dashed crop viewport is non-destructive; it describes the visible region and does not modify the source file.
-5. On Apply, a worker calls the Windows platform crate. wust-core renders the final wallpaper at the primary display dimensions; the platform crate persists a BMP and invokes the Windows wallpaper API.
-6. The UI receives completion/error state through a channel rather than waiting synchronously.
+1. The user selects a supported static image through the file picker or local library.
+2. wust-core validates and decodes the image and extracts dimensions, format, and file size.
+3. Full-resolution decode and preview downscaling run in a worker; the UI preview is bounded.
+4. The UI previews Fill, Fit, Stretch, or Center placement. Fill supports focal positioning and aspect-preserving crop zoom; the crop viewport is non-destructive.
+5. On Apply, a worker renders the final image at primary-display resolution and the Windows platform crate persists a BMP and invokes the Windows wallpaper API.
+6. The UI receives completion/error state through a channel.
 
 The cached BMP is retained because Windows needs a stable file path after the operation returns.
 
 ## Library flow
 
-The v0.3 library stores imported copies under %LOCALAPPDATA%/Wust on Windows:
+The managed library lives under `%LOCALAPPDATA%/Wust` on Windows.
 
-    Wust/
-      library/
-      thumbnails/
-      manifest.json
-      wallpaper.bmp
-
-- Import supports multiple PNG, JPEG, WebP, and BMP files.
-- Imports copy files; originals remain untouched.
-- SHA-256 detects identical content regardless of filename.
-- JPEG thumbnails are generated during import with a 480 px maximum dimension.
-- Gallery thumbnail decoding is lazy (visible tiles only), asynchronous, limited to two concurrent decoder workers, and bounded to 240 x 140 pixels before UI texture upload. The texture cache retains at most 256 entries and evicts older items.
-- The UI caches successful and failed thumbnail loads to avoid repeated work.
-- The JSON manifest stores relative paths, metadata, favorite state, placement, and focal point/crop zoom. Manifest writes use atomic replacement.
+- Import copies supported images; originals remain untouched.
+- SHA-256 detects duplicate content independently of filename.
+- JPEG thumbnails are generated with a bounded maximum dimension.
+- Visible thumbnail decoding is lazy, asynchronous, and concurrency-limited.
+- The manifest stores relative paths, metadata, favorite state, placement, and focal/crop settings; writes use atomic replacement.
 - Managed path APIs validate paths before reading or deleting files.
 - Missing image/thumbnail state can be rescanned and surfaced in the UI.
 
-## UI responsibilities
+## UI pages
 
-The toolbar exposes Wallpaper, Library, and Settings navigation plus contextual primary actions. The Wallpaper page contains placement controls, crop controls, metadata, and a preview. The Library page contains search, import, favorites, rescan, and a thumbnail grid. Settings contains theme preferences.
+- **Wallpaper:** static image selection, placement/crop controls, metadata, preview, and Apply.
+- **Library:** search, import, favorites, rescan, and thumbnail grid.
+- **Live:** experimental local GIF/video selection and Apply/Pause/Resume/Stop controls on Windows.
+- **Settings:** theme preferences.
 
-Preview and crop selection never modify the original image. Crop zoom and focal position are persisted with library entries and passed to the same platform-independent renderer used for the final output.
+The Live page is integrated, but its presence does not mean the feature is release-ready. It currently uses one selected local media path and Global routing. Per-desktop assignment policy and persistence exist in core/storage/router, but assignment editing is not exposed in the app UI.
 
 ## Worker and responsiveness policy
 
 Potentially expensive work must not execute inside the egui update loop:
 
-- Full-resolution image decode and preview downscale: worker thread.
-- Thumbnail decode and downscale: at most two background workers.
-- Final wallpaper render, BMP write, and Windows apply: worker thread.
-- Import remains a known synchronous path and is a profiling target.
+- Image decode and preview downscale: worker thread.
+- Thumbnail decode/downscale: bounded background workers.
+- Final wallpaper render, file write, and Windows apply: worker thread.
+- Live playback: dedicated libmpv worker plus an app-level orchestration worker.
+- Import currently performs storage work synchronously and remains a profiling target.
 
-UI texture creation/upload occurs on the UI thread, but the pixel payload is bounded before upload.
+UI texture creation/upload occurs on the UI thread, with pixel payloads bounded before upload.
 
-## Future multimedia architecture
+## Live playback and virtual-desktop routing (experimental)
 
-Animated wallpaper support is not implemented. See [multimedia-engine.md](multimedia-engine.md) for the engine proposal and [v0.4 roadmap](roadmap-v0.4.md) for the proof-of-concept gates, parallel work tracks, and acceptance criteria. The intended boundary is a future wust-media crate owning a libmpv session on a dedicated worker thread, while wust-platform-windows owns WorkerW/Progman desktop hosting. GIF, video, audio, pause/resume, seek, volume, and FPS pacing are planned capabilities only.
+The current app-level runtime uses this ownership model:
 
+1. wust-platform-windows owns the virtual-desktop event subscription and WorkerW host HWNDs.
+2. VirtualDesktopHostRouter resolves the active desktop's media assignment and creates a fresh primary-display WorkerW host when the active desktop changes.
+3. The router retains retired hosts until the playback consumer has stopped and joined the player, then the consumer acknowledges them with `release_retired_hosts()`.
+4. wust-media owns libmpv and its native-window presentation target on a dedicated worker thread.
+5. wust-app starts the router in Global mode, starts the player against the active HWND, and coordinates route changes. On a route update it captures the last observed position/state, stops and joins the old player, releases retired hosts, starts a new player on the new HWND, and restores state after `FileLoaded`.
 
-## Virtual desktop policy and platform adapter
+The app currently configures Global mode only. Per-desktop assignment policy and persistence are implemented below the UI layer but are not yet user-configurable.
 
-The root workspace contains the first production foundation for two approved policies: Global resolves one media identifier for every desktop; Per-desktop resolves a stable desktop GUID to its own media identifier.
+### Known limitations and validation gates
 
-wust-core::VirtualDesktopSettings stores this policy without Windows types. wust-storage persists it separately from the image-library manifest in virtual-desktops.json using atomic replacement and an independent schema version. Switching modes preserves dormant assignments.
+- The WorkerW/Progman host relies on undocumented Explorer behavior. Its source documentation explicitly warns that it does not pin the surface across virtual desktops.
+- The router currently reacts to virtual-desktop notifications; it does not yet monitor host validity or automatically recover from an Explorer restart that invalidates HWNDs.
+- The runtime's position capture can consume an older queued `PositionChanged` event; correlated query responses or a robust latest-position snapshot are still needed.
+- Creating a new HWND and receiving a route event do not prove that video is visible on the destination desktop.
+- Multi-monitor routing, display/DPI changes, lock/unlock, suspend/resume, event-listener reconnection, and long-duration playback still require Windows testing.
+- GIF transparency/frame timing, codec failures, and repeated media replacement need explicit acceptance tests.
+- The exact libmpv runtime, dependent DLLs, source provenance, hashes, notices, and LGPL obligations must be audited before redistribution.
 
-On Windows, wust-platform-windows wraps winvd behind Wust-owned VirtualDesktop, VirtualDesktopEvent, and listener types. The adapter enumerates desktops, identifies the current desktop, and receives create/destroy/switch/rename/reorder notifications. The WorkerW host creates a primary-display child HWND under the discovered WorkerW layer and owns its message pump/lifecycle on a dedicated thread. It does not yet pin or re-host the surface across virtual desktops, attach a media renderer, or control playback. The API relies on internal Windows interfaces and must fail gracefully on unsupported builds.
+Static wallpaper apply remains an independent path and must not regress.
 
-See [virtual desktop architecture](virtual-desktop-architecture.md) for the complete contract and acceptance criteria.
+## Related documents
+
+- [Documentation index](README.md)
+- [Development guide](development.md)
+- [Testing guide](testing.md)
+- [Virtual desktop architecture contract](virtual-desktop-architecture.md)
+- [v0.4 animated wallpaper roadmap](roadmap-v0.4.md)
+- [Rendering/runtime/lifecycle decision record](rendering-runtime-lifecycle-v0.4.md)
