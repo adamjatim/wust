@@ -19,6 +19,12 @@ Run from the repository root on Windows:
 
     powershell -ExecutionPolicy Bypass -File scripts/benchmark-thumbnails.ps1
 
+For a release-profile comparison, use:
+
+    powershell -ExecutionPolicy Bypass -File scripts/benchmark-thumbnails.ps1 -Release
+
+The script records the selected build profile in each appended entry. Keep test-profile and release-profile results separate; compare runs only when the machine, power mode, and scenario are equivalent.
+
 The ignored benchmark measures two scenarios: 32 synthetic 480 x 270 JPEGs representing Wust's maximum-size stored gallery thumbnails, and 8 synthetic 1600 x 900 JPEGs as an oversized-input stress case. Both are decoded/downscaled to at most 240 x 140, checked for output bounds, and reported with source bytes, output pixels, and elapsed time. Results append to docs/performance/thumbnail-benchmark.log.
 
 This is a repeatable regression baseline for the thumbnail decode/downscale stage. It is not a complete UI benchmark and does not measure texture upload, scrolling latency, cold disk cache, or end-to-end gallery time. Compare results on the same machine, power mode, build profile, and storage device.
