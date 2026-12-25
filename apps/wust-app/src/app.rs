@@ -152,6 +152,7 @@ impl LiveWallpaperRuntime {
                 let mut playback_position = 0.0_f64;
                 let mut restore_after_load: Option<(f64, bool)> = None;
                 let mut pending_transition_timing: Option<(std::time::Instant, u64, u64)> = None;
+                let mut retired_player: Option<PlaybackController> = None;
                 let mut position_query_id = 0_u64;
                 let mut shutting_down = false;
 
@@ -226,10 +227,18 @@ impl LiveWallpaperRuntime {
 
                     match router.poll() {
                         Ok(Some(route)) => {
-                            let transition_started = std::time::Instant::now();
-                            // Query the old session before stopping it. The old
-                            // HWND remains owned by the router until the player
-                            // worker has terminated and released its native target.
+                            // A rapid second switch can arrive before the previous
+                            // destination is ready. Retire that older player first
+                            // so its HWND can be released before another handoff.
+                            if let Some(mut previous_retired) = retired_player.take() {
+                                previous_retired.shutdown();
+                                router.release_retired_hosts();
+                            }
+
+                            // Snapshot the active session, but keep it alive while
+                            // the destination player starts. Its host remains owned
+                            // by the router until the new player reports its first
+                            // playback restart.
                             if let Some(old_player) = player.as_ref() {
                                 position_query_id = position_query_id.wrapping_add(1);
                                 capture_live_position(
@@ -240,12 +249,6 @@ impl LiveWallpaperRuntime {
                                 );
                             }
 
-                            if let Some(mut old_player) = player.take() {
-                                old_player.shutdown();
-                            }
-                            router.release_retired_hosts();
-                            let teardown_ms = transition_started.elapsed().as_millis() as u64;
-
                             let player_spawn_started = std::time::Instant::now();
                             if route.media_id.is_some() {
                                 if let Some(hwnd) = route.host_handle {
@@ -255,10 +258,18 @@ impl LiveWallpaperRuntime {
                                         current_video_layout,
                                     ) {
                                         Ok(new_player) => {
+                                            retired_player = player.take();
                                             player = Some(new_player);
                                             restore_after_load = Some((playback_position, paused));
                                         }
                                         Err(message) => {
+                                            if let Some(mut old_player) = player.take() {
+                                                old_player.shutdown();
+                                            }
+                                            if let Some(mut old_player) = retired_player.take() {
+                                                old_player.shutdown();
+                                            }
+                                            router.release_retired_hosts();
                                             let _ = event_sender.send(PlaybackEvent::Error {
                                                 operation: "reattach video to desktop".to_owned(),
                                                 message,
@@ -266,13 +277,23 @@ impl LiveWallpaperRuntime {
                                             restore_after_load = None;
                                         }
                                     }
+                                } else {
+                                    restore_after_load = None;
                                 }
                             } else {
+                                if let Some(mut old_player) = player.take() {
+                                    old_player.shutdown();
+                                }
                                 restore_after_load = None;
                             }
                             let spawn_ms = player_spawn_started.elapsed().as_millis() as u64;
-                            pending_transition_timing =
-                                Some((std::time::Instant::now(), teardown_ms, spawn_ms));
+                            if player.is_some() {
+                                pending_transition_timing =
+                                    Some((std::time::Instant::now(), 0, spawn_ms));
+                            } else {
+                                router.release_retired_hosts();
+                                pending_transition_timing = None;
+                            }
                         }
                         Ok(None) => {}
                         Err(error) => {
@@ -319,15 +340,23 @@ impl LiveWallpaperRuntime {
                                         shutting_down = true;
                                         break;
                                     }
-                                    if let Some((started, teardown_ms, spawn_ms)) =
+                                    if let Some((started, _teardown_ms, spawn_ms)) =
                                         pending_transition_timing.take()
                                     {
+                                        let first_frame_ms =
+                                            started.elapsed().as_millis() as u64;
+                                        let teardown_started = std::time::Instant::now();
+                                        if let Some(mut old_player) = retired_player.take() {
+                                            old_player.shutdown();
+                                            router.release_retired_hosts();
+                                        }
+                                        let teardown_ms =
+                                            teardown_started.elapsed().as_millis() as u64;
                                         let _ = event_sender.send(
                                             PlaybackEvent::DesktopTransitionTiming {
                                                 teardown_ms,
                                                 spawn_ms,
-                                                first_frame_ms: started.elapsed().as_millis()
-                                                    as u64,
+                                                first_frame_ms,
                                             },
                                         );
                                     }
@@ -357,6 +386,9 @@ impl LiveWallpaperRuntime {
                 // only after PlaybackController::shutdown has joined libmpv.
                 if let Some(mut active_player) = player.take() {
                     active_player.shutdown();
+                }
+                if let Some(mut old_player) = retired_player.take() {
+                    old_player.shutdown();
                 }
                 router.release_retired_hosts();
                 drop(router);
