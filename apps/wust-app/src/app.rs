@@ -268,7 +268,10 @@ impl WustApp {
 
     fn choose_live_media(&mut self) {
         if let Some(path) = rfd::FileDialog::new()
-            .add_filter("Animated media", &["gif", "mp4", "mkv", "webm", "mov", "avi"])
+            .add_filter(
+                "Animated media",
+                &["gif", "mp4", "mkv", "webm", "mov", "avi"],
+            )
             .pick_file()
         {
             self.live_status = format!("Selected: {}", path.display());
@@ -302,8 +305,8 @@ impl WustApp {
 
     #[cfg(not(windows))]
     fn apply_live_wallpaper(&mut self) {
-        self.live_status = "Live wallpaper playback is currently supported on Windows only."
-            .to_owned();
+        self.live_status =
+            "Live wallpaper playback is currently supported on Windows only.".to_owned();
     }
 
     #[cfg(windows)]
@@ -335,8 +338,12 @@ impl WustApp {
         let mut had_error = false;
         loop {
             match runtime.try_recv() {
-                Ok(PlaybackEvent::EngineReady { api_major, api_minor }) => {
-                    self.live_status = format!("Player ready (libmpv API {api_major}.{api_minor}).");
+                Ok(PlaybackEvent::EngineReady {
+                    api_major,
+                    api_minor,
+                }) => {
+                    self.live_status =
+                        format!("Player ready (libmpv API {api_major}.{api_minor}).");
                 }
                 Ok(PlaybackEvent::StartFile) => {
                     self.live_status = "Opening media…".to_owned();
