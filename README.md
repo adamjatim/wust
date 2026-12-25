@@ -37,6 +37,7 @@ On Windows, the managed library is stored under the user's LocalAppData Wust dir
 - [v0.4 animated wallpaper roadmap](docs/roadmap-v0.4.md)
 - [libmpv proof-of-concept plan](docs/multimedia-poc.md)
 - [isolated libmpv runtime PoC](experiments/libmpv-poc/README.md)
+- [Windows libmpv PoC test runner](scripts/test-libmpv-poc.ps1)
 - [Windows profiling analysis](docs/performance/profile-analysis-20261225.md)
 - [Performance profiling and benchmark instructions](docs/performance/profiling.md)
 - [Thumbnail benchmark log](docs/performance/thumbnail-benchmark.log)
