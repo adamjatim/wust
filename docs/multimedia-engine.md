@@ -95,3 +95,33 @@ Do not add libmpv to the production dependency graph until the static wallpaper 
 ## Virtual desktop integration
 
 The media engine must not know about Windows desktop GUIDs. The app/orchestrator resolves the active mode and media identifier through wust-core::VirtualDesktopSettings; wust-platform-windows supplies typed desktop events; wust-storage persists assignments. A future wust-media worker receives only media/session commands and a presentation target abstraction. The current WorkerWHost exposes an HWND-sized integer handle but does not attach or own a libmpv session. Do not create one player per desktop without a bounded resource policy.
+
+
+## Local libmpv runtime (Windows x86_64)
+
+For local development, place the extracted libmpv runtime files in
+`vendor/libmpv/windows-x86_64/bin/`. Keep `libmpv-2.dll` (or the supported
+`mpv-2.dll` name) and all DLL dependencies supplied by the same runtime
+package together in that directory. Do not commit the binary files; this
+repository tracks the directory instructions, setup script, and runtime
+manifest only.
+
+The loader resolution order is:
+
+1. Explicit `WUST_LIBMPV_PATH`, when set.
+2. DLL next to the application executable.
+3. `vendor/libmpv/windows-x86_64/bin/` next to the executable (portable package layout).
+4. The workspace `vendor/libmpv/windows-x86_64/bin/` directory (Cargo development layout).
+5. Existing Windows DLL search locations.
+
+Run the validation helper after copying/extracting the runtime:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/setup-libmpv.ps1
+```
+
+The helper validates the expected DLL and prints SHA-256 hashes; it does not
+download, modify, or certify the runtime. The selected archive, transitive
+dependencies, codec build options, source correspondence, and LGPL notices
+remain a separate release-audit requirement. Local presence is not approval
+to redistribute.
