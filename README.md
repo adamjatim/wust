@@ -22,7 +22,7 @@ Import currently remains synchronous and is a known profiling target.
 - **v0.1 — Static wallpaper foundation:** implemented.
 - **v0.2 — UI refinement and metadata:** implemented; see [testing guide](docs/testing.md) and [release-readiness audit](docs/release-readiness-v0.2.md).
 - **v0.3 — Wallpaper management:** local library, import, duplicate detection, thumbnails, favorites, safe removal, and crop placement are implemented in the dev branch; validation and Windows acceptance work continue. See [v0.3 roadmap](docs/roadmap-v0.3.md).
-- **v0.4 — Multimedia research:** planned WorkerW/Progman desktop hosting and libmpv proof of concept. GIF, video, audio, pause/resume, seeking, and FPS controls are not implemented yet.
+- **v0.4 — Animated wallpapers:** research and proof-of-concept planning. GIF/video playback, libmpv integration, WorkerW/Progman hosting, audio controls, and FPS pacing are not implemented yet. See [v0.4 roadmap](docs/roadmap-v0.4.md).
 
 ## Data and safety
 
@@ -34,6 +34,7 @@ On Windows, the managed library is stored under the user's LocalAppData Wust dir
 - [Architecture](docs/architecture.md)
 - [Development guide](docs/development.md)
 - [v0.3 roadmap](docs/roadmap-v0.3.md)
+- [v0.4 animated wallpaper roadmap](docs/roadmap-v0.4.md)
 - [Performance profiling and benchmark instructions](docs/performance/profiling.md)
 - [Thumbnail benchmark log](docs/performance/thumbnail-benchmark.log)
 - [Multimedia engine / libmpv proposal](docs/multimedia-engine.md)
@@ -43,6 +44,10 @@ On Windows, the managed library is stored under the user's LocalAppData Wust dir
 Run the repeatable thumbnail benchmark on Windows:
 
     powershell -ExecutionPolicy Bypass -File scripts/benchmark-thumbnails.ps1
+
+For release-profile thumbnail measurements:
+
+    powershell -ExecutionPolicy Bypass -File scripts/benchmark-thumbnails.ps1 -Release
 
 For CPU and memory samples, start Wust with a representative library loaded and run:
 
