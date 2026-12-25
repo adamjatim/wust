@@ -1,6 +1,6 @@
 # Virtual desktop architecture and implementation contract
 
-**Status:** Product behavior approved. Core policy types, independent atomic settings persistence, and a Windows virtual-desktop discovery/event adapter are implemented in the production workspace. WorkerW hosting/routing and live media playback are not implemented.
+**Status:** Product behavior approved. Core policy types, independent atomic settings persistence, a Windows virtual-desktop discovery/event adapter, and a primary-display WorkerW child-window host lifecycle are implemented in the production workspace. Cross-desktop host routing and live media playback are not implemented.
 **Scope:** Windows virtual desktops, live wallpaper hosting, media assignment, and the boundary between the UI, platform adapter, and future media engine.
 
 This document is the implementation contract for coding agents. It deliberately distinguishes observed PoC behavior, public Windows APIs, internal Windows APIs, and production acceptance. Do not mark either mode implemented until its end-to-end Windows acceptance tests pass.
@@ -184,4 +184,4 @@ This conceptual shape is represented by wust_core::VirtualDesktopSettings and pe
 - wust-storage: LibraryStore::load_virtual_desktop_settings and save_virtual_desktop_settings. Settings are written to virtual-desktops.json independently from manifest.json; writes use a temporary sibling file and atomic replacement. Unknown schema versions are rejected.
 - wust-platform-windows: enumerate_virtual_desktops, current_virtual_desktop, and listen_virtual_desktop_events. GUIDs are normalized to lowercase hyphenated strings. The listener owns and joins its native and mapping threads on drop.
 
-These APIs are infrastructure, not a completed live wallpaper feature. No production player or WorkerW host is started by the current UI.
+These APIs are infrastructure, not a completed live wallpaper feature. No production player or WorkerW host is started by the current UI. The host API is available to the future media/orchestration worker but has not yet been runtime-tested outside the isolated PoC.

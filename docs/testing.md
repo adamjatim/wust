@@ -183,7 +183,7 @@ Do not mark performance optimized based only on code inspection. Record actual W
 
 ## Virtual desktop adapter (Windows 11)
 
-The root production workspace now contains a Windows-only adapter for virtual desktop enumeration and notifications. This is infrastructure testing, not live-wallpaper acceptance.
+The root production workspace now contains a Windows-only adapter for virtual desktop enumeration/notifications and a primary-display WorkerW child-window host. This is infrastructure testing, not live-wallpaper acceptance.
 
 - [ ] Record exact Windows edition, display version, OS build, architecture, and Rust toolchain.
 - [ ] Enumerate all current virtual desktops and confirm each has a unique stable GUID string.
@@ -220,3 +220,14 @@ These checks must remain unchecked until production WorkerW hosting and a produc
 - [ ] Lock/unlock, sleep/resume, resolution changes, and multi-monitor changes recover correctly.
 - [ ] App shutdown joins all desktop-event, host, and media workers.
 - [ ] Player/window/handle/memory use remains bounded during multi-hour playback.
+
+
+## Production WorkerW host smoke test (not yet runtime-verified)
+
+- [ ] Start WorkerWHost::spawn_primary_display on Windows 11 and confirm startup returns a valid HWND.
+- [ ] Confirm the child surface is behind desktop icons and does not block icon interaction.
+- [ ] Change primary display resolution and confirm the host resizes.
+- [ ] Drop WorkerWHost and confirm its window/message thread exits without hanging.
+- [ ] Restart Explorer and confirm the host reports invalidity rather than dereferencing a stale HWND; automatic recovery is a later acceptance gate.
+
+The isolated PoC demonstrated the visual WorkerW placement. The new root-workspace WorkerWHost has not yet been manually validated on the maintainer's Windows 11 26H2 build 26300.10251.

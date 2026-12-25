@@ -2,7 +2,7 @@
 
 A lightweight desktop wallpaper manager for Windows, built with Rust.
 
-Wust is in active pre-release development. The production application currently delivers static wallpaper and local-library management. The root workspace now also contains virtual-desktop policy, persistence, and a Windows desktop-event adapter; live animated wallpaper hosting and playback are not yet available.
+Wust is in active pre-release development. The production application currently delivers static wallpaper and local-library management. The root workspace now also contains virtual-desktop policy, persistence, a Windows desktop-event adapter, and a dedicated-thread WorkerW host surface; live animated wallpaper playback and cross-desktop routing are not yet available.
 
 ## Current capabilities
 

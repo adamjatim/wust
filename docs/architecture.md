@@ -79,6 +79,6 @@ The root workspace contains the first production foundation for two approved pol
 
 wust-core::VirtualDesktopSettings stores this policy without Windows types. wust-storage persists it separately from the image-library manifest in virtual-desktops.json using atomic replacement and an independent schema version. Switching modes preserves dormant assignments.
 
-On Windows, wust-platform-windows wraps winvd behind Wust-owned VirtualDesktop, VirtualDesktopEvent, and listener types. The adapter enumerates desktops, identifies the current desktop, and receives create/destroy/switch/rename/reorder notifications. It does not yet host WorkerW windows, pin a wallpaper surface, or control playback. The API relies on internal Windows interfaces and must fail gracefully on unsupported builds.
+On Windows, wust-platform-windows wraps winvd behind Wust-owned VirtualDesktop, VirtualDesktopEvent, and listener types. The adapter enumerates desktops, identifies the current desktop, and receives create/destroy/switch/rename/reorder notifications. The WorkerW host creates a primary-display child HWND under the discovered WorkerW layer and owns its message pump/lifecycle on a dedicated thread. It does not yet pin or re-host the surface across virtual desktops, attach a media renderer, or control playback. The API relies on internal Windows interfaces and must fail gracefully on unsupported builds.
 
 See [virtual desktop architecture](virtual-desktop-architecture.md) for the complete contract and acceptance criteria.

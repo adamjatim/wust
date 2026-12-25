@@ -31,7 +31,7 @@ Add a wust-media crate after render-path, WorkerW hosting, licensing, and lifecy
            - audio policy
            - frame pacing / telemetry
 
-wust-media owns media-engine lifecycle and a narrow playback API. wust-app sends commands and renders controls; it must not own raw decoder threads. wust-platform-windows owns desktop-window hosting, virtual-desktop discovery/events, and native presentation integration. Keep the platform-independent media policy separate from Windows WorkerW behavior.
+wust-media owns media-engine lifecycle and a narrow playback API. wust-app sends commands and renders controls; it must not own raw decoder threads. wust-platform-windows owns WorkerW child-window hosting, virtual-desktop discovery/events, host lifecycle, and native presentation integration. Keep the platform-independent media policy separate from Windows WorkerW behavior.
 
 ## Engine model
 
@@ -80,4 +80,4 @@ Do not add libmpv to the production dependency graph until the static wallpaper 
 
 ## Virtual desktop integration
 
-The media engine must not know about Windows desktop GUIDs. The app/orchestrator resolves the active mode and media identifier through wust-core::VirtualDesktopSettings; wust-platform-windows supplies typed desktop events; wust-storage persists assignments. A future wust-media worker receives only media/session commands and a presentation target abstraction. Do not create one player per desktop without a bounded resource policy.
+The media engine must not know about Windows desktop GUIDs. The app/orchestrator resolves the active mode and media identifier through wust-core::VirtualDesktopSettings; wust-platform-windows supplies typed desktop events; wust-storage persists assignments. A future wust-media worker receives only media/session commands and a presentation target abstraction. The current WorkerWHost exposes an HWND-sized integer handle but does not attach or own a libmpv session. Do not create one player per desktop without a bounded resource policy.
