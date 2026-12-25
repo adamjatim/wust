@@ -1,6 +1,8 @@
 # Testing guide
 
-This document defines the manual acceptance checks for Wust v0.2. Automated CI is necessary, but it does not replace testing the application on a real Windows desktop.
+> **Scope note:** The checklist below is the historical/manual acceptance suite for the static v0.2 UI and wallpaper workflow. It is not a complete test plan for the current v0.3 library or experimental v0.4 live runtime. Use [live-video-virtual-desktop-testing.md](live-video-virtual-desktop-testing.md) for animated playback and desktop-switch validation, and the versioned roadmaps for remaining acceptance gates.
+
+This document defines the manual acceptance checks originally prepared for Wust v0.2. Automated CI is necessary, but it does not replace testing the application on a real Windows desktop.
 
 ## Test environment
 
