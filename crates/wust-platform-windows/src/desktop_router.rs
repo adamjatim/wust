@@ -63,6 +63,9 @@ pub struct VirtualDesktopHostRouter {
     listener: VirtualDesktopEventListener,
     active_desktop: VirtualDesktop,
     host: Option<WorkerWHost>,
+    // Previous hosts remain alive until the playback consumer has stopped using
+    // their HWNDs and explicitly acknowledges the route transition.
+    retired_hosts: Vec<WorkerWHost>,
     generation: u64,
 }
 
@@ -87,6 +90,7 @@ impl VirtualDesktopHostRouter {
             listener,
             active_desktop,
             host,
+            retired_hosts: Vec::new(),
             generation: 1,
         })
     }
@@ -126,6 +130,9 @@ impl VirtualDesktopHostRouter {
 
         self.settings = settings;
         if old_media != new_media {
+            if let Some(old_host) = self.host.take() {
+                self.retired_hosts.push(old_host);
+            }
             self.host = next_host;
         }
         self.generation = self.generation.saturating_add(1);
@@ -182,9 +189,26 @@ impl VirtualDesktopHostRouter {
         };
 
         self.active_desktop = current;
+        if let Some(old_host) = self.host.take() {
+            self.retired_hosts.push(old_host);
+        }
         self.host = next_host;
         self.generation = self.generation.saturating_add(1);
         Ok(Some(self.snapshot(DesktopRouteReason::DesktopChanged)))
+    }
+
+    /// Releases hosts retired by previous route changes.
+    ///
+    /// The playback consumer must call this only after the renderer/player has
+    /// stopped and its worker thread has joined, guaranteeing that no libmpv
+    /// session can still reference one of the retired HWNDs.
+    pub fn release_retired_hosts(&mut self) {
+        self.retired_hosts.clear();
+    }
+
+    /// Number of retired HWND owners still waiting for playback acknowledgement.
+    pub fn retired_host_count(&self) -> usize {
+        self.retired_hosts.len()
     }
 
     fn snapshot(&self, reason: DesktopRouteReason) -> DesktopRouteUpdate {
