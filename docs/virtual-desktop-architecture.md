@@ -29,7 +29,7 @@ The UI must let the user switch modes. Changing modes must not delete media or s
 
 `experiments/libmpv-poc` contains a standalone libmpv CLI/native-window experiment. Its `--desktop` mode discovers a WorkerW host and creates a child HWND. The maintainer confirmed visible looping H.264 playback behind desktop icons on the primary virtual desktop. On switching to another Windows virtual desktop, the wallpaper presentation disappears. This proves one WorkerW presentation path in one environment; it does not prove virtual desktop enumeration, pinning, event handling, recovery, or production lifecycle.
 
-Do not describe the experiment as production functionality. Keep libmpv out of the production dependency graph until the media-engine and licensing decisions are explicitly completed.
+Do not describe the isolated experiment as production functionality. The production workspace already contains the wust-media crate; do not redistribute its locally supplied libmpv runtime until the exact binary, dependencies, source provenance, and license obligations have been audited.
 
 ## Windows API constraints
 
