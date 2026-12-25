@@ -20,7 +20,7 @@
 
 Do not select a production Rust binding yet. The isolated PoC currently uses direct dynamic loading for the small Phase A API surface. Revisit a maintained wrapper or retain a carefully audited FFI layer only after the runtime and rendering experiments identify the required API surface.
 
-Prefer an official Windows x64 **LGPL** libmpv build for the initial experiment. Do not use a GPL build accidentally. The official Windows release page distinguishes GPL and LGPL libmpv builds and labels the LGPL Windows assets as LGPLv3. Select the LGPL x64 asset and verify the license notices shipped with the exact release; do not infer the complete redistribution obligations from the DLL label alone.
+Use the official mpv **v0.42.0 Windows x86_64 LGPL** package as the first runtime candidate: `libmpv-v0.42.0-x86_64-w64-mingw32-lgpl.zip`. The release page identifies the Windows LGPL assets as LGPLv3, while the GPL assets are GPLv3. Avoid the `git-release` development build for the baseline. Verify the archive's license notices and complete dependency stack; do not infer redistribution obligations from the DLL label alone.
 
 Record the exact release tag, binary hashes, API version, and license notices used by the PoC. Never commit DLLs or import libraries into the source repository.
 
