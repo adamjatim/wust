@@ -649,7 +649,7 @@ impl LibraryStore {
         let thumbnail = self.resolve_existing_managed_file("thumbnails", &entry.thumbnail_path)?;
         let poster = self.resolve_existing_managed_file(
             "library",
-            &PathBuf::from(format!("{}.poster.jpg", entry.id)),
+            &PathBuf::from(format!("{}.poster.png", entry.id)),
         )?;
 
         manifest.entries.remove(index);
