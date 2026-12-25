@@ -56,7 +56,7 @@ Remaining Phase A checks:
 
 Two presentation paths are being evaluated independently:
 
-- **Native child/window embedding:** an initial Windows-only executable now creates a standalone Win32 host window and passes its HWND to libmpv through `wid` (`vo=gpu`). It is a compile-checked experiment only; visible playback, resize behavior, and shutdown still require a real Windows runtime run. This first implementation uses a top-level host window rather than embedding inside eframe, intentionally isolating libmpv's presentation path from the application UI.
+- **Native child/window embedding:** an initial Windows-only executable now creates a standalone Win32 host window and passes its HWND to libmpv through `wid` (`vo=gpu`). A Windows CI compile-and-lint check is configured for this target; its result is not yet available, and visible playback, resize behavior, and shutdown still require a real Windows runtime run. This first implementation uses a top-level host window rather than embedding inside eframe, intentionally isolating libmpv's presentation path from the application UI.
 - **Render API:** next compare a GL context compatible with the resolved eframe renderer and use the current libmpv render API. Verify context ownership, update notifications, resizing, and teardown.
 
 Do not use the deprecated `opengl-cb` API. Do not copy every decoded frame through CPU memory as the default path.
