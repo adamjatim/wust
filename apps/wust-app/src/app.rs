@@ -1034,14 +1034,14 @@ impl WustApp {
             self.confirm_remove = false;
             return;
         };
+        #[cfg(windows)]
+        self.stop_live_wallpaper();
+        self.live_media_path = None;
         let Some(store) = self.library.as_ref() else {
             self.status = "Wallpaper library is unavailable.".to_owned();
             self.confirm_remove = false;
             return;
         };
-        #[cfg(windows)]
-        self.stop_live_wallpaper();
-        self.live_media_path = None;
         match store.remove(entry.id) {
             Ok(true) => {
                 self.selected_entry = None;
