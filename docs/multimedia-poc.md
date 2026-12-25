@@ -40,7 +40,7 @@ Build an isolated experiment outside the production workspace. It must:
 6. Verify audio is muted by default.
 7. Shut down and release the instance cleanly.
 
-This phase proves the binding, ABI, DLL loading, and playback controls. It does not prove wallpaper presentation.
+The current scaffold is only an initial runtime/API smoke-test harness. It does not yet verify successful DLL loading on a clean Windows machine, decoded-frame output, playback controls, or wallpaper presentation. Complete those checks in the next PoC iteration.
 
 ### Phase B — presentation comparison
 
