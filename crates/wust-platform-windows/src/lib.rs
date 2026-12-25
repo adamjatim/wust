@@ -101,8 +101,6 @@ pub fn apply_static_wallpaper_with_placement(
     Err(WallpaperError::UnsupportedPlatform)
 }
 
-
-
 /// A Windows virtual desktop identified by its stable shell GUID.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VirtualDesktop {
