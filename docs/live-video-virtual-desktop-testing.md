@@ -5,7 +5,7 @@ This guide validates the Windows video presentation lifecycle after connecting
 
 ## Current implementation scope
 
-- The app's current live-media picker routes the selected file in **Global** mode.
+- The Wallpaper workspace selects an animated entry from the shared Library and routes it in **Global** mode.
 - Each active virtual desktop receives a fresh WorkerW child HWND.
 - The runtime captures the old libmpv playback position, stops and joins the old
   playback worker, releases retired HWND owners, and starts a new libmpv session
@@ -35,21 +35,31 @@ Use a local MP4 with a visible moving subject and a duration long enough to
 observe playback continuity. Ensure the configured libmpv runtime and all of
 its dependent DLLs are available.
 
-1. Start Wust, choose the MP4, and apply live wallpaper.
+1. Start Wust, import an MP4 into Library, select it, and apply live wallpaper from the shared Wallpaper workspace.
 2. Confirm the video is visible and moving on the first virtual desktop.
 3. Switch to a second virtual desktop. Confirm the video reappears and continues
    near the previous playback position.
 4. Switch back to the first desktop and repeat the observation.
 5. Pause playback, switch desktops, and confirm the video remains paused at the
    restored position. Resume and confirm motion continues.
-6. Repeat several rapid desktop switches. Confirm there are no stale surfaces,
+6. Change Fill/Fit/Stretch/Center, crop zoom, and focal X/Y; apply again and
+   verify the video framing follows the shared placement settings. Record source
+   aspect ratio and any clipping/letterboxing behavior.
+7. Repeat several rapid desktop switches. Confirm there are no stale surfaces,
    frozen frames, crashes, or accumulating Wust WorkerW windows.
-7. Replace the selected video while playback is active, then switch desktops.
+8. Replace the selected video while playback is active, then switch desktops.
    Confirm the newly selected file is retained.
-8. Stop playback and close Wust. Confirm the worker exits and no Wust-owned
+9. Stop playback and close Wust. Confirm the worker exits and no Wust-owned
    WorkerW child remains.
 
-## Playback-position handoff regression
+## Transition timing and playback-position handoff regression
+
+After a desktop switch, the Wallpaper page reports teardown, player-spawn, and
+first-frame timings. Record these values for repeated switches; they help locate
+whether the delay is dominated by player shutdown, libmpv startup, or media
+readiness. They are diagnostic measurements, not a performance pass/fail budget.
+
+
 
 The runtime uses request-correlated position snapshots when moving between desktop hosts. During manual switching, verify that the destination session resumes near the position observed immediately before the switch, rather than an older queued notification. Repeat switches while playback is active and while paused.
 
