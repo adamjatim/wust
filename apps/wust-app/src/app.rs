@@ -616,7 +616,7 @@ impl WustApp {
         // WorkerW/libmpv surface then covers it as soon as its first frame is
         // ready, so startup latency never exposes an unrelated old wallpaper.
         if let (Some(entry), Some(store)) = (self.selected_entry.as_ref(), self.library.as_ref()) {
-            let poster_relative = std::path::PathBuf::from(format!("{}.poster.jpg", entry.id));
+            let poster_relative = std::path::PathBuf::from(format!("{}.poster.png", entry.id));
             match store.resolve_existing_managed_file("library", &poster_relative) {
                 Ok(poster_path) if poster_path.is_file() => {
                     let focal =
