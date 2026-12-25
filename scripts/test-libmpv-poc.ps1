@@ -22,6 +22,8 @@ if ([Environment]::Is64BitOperatingSystem -and -not [Environment]::Is64BitProces
 }
 
 $env:WUST_LIBMPV_PATH = $resolvedLibrary
+$libraryDirectory = Split-Path -Parent $resolvedLibrary
+$env:PATH = "$libraryDirectory;$env:PATH"
 $libraryHash = (Get-FileHash -LiteralPath $resolvedLibrary -Algorithm SHA256).Hash
 
 Write-Host "libmpv path : $resolvedLibrary"
