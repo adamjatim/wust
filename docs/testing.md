@@ -230,4 +230,4 @@ These checks must remain unchecked until production WorkerW hosting and a produc
 - [ ] Drop WorkerWHost and confirm its window/message thread exits without hanging.
 - [ ] Restart Explorer and confirm the host reports invalidity rather than dereferencing a stale HWND; automatic recovery is a later acceptance gate.
 
-The isolated PoC demonstrated the visual WorkerW placement. The new root-workspace WorkerWHost has not yet been manually validated on the maintainer's Windows 11 26H2 build 26300.10251.
+The isolated PoC demonstrated the visual WorkerW placement. The new root-workspace WorkerWHost has not yet been manually validated on the maintainer's Windows 11 26H2 build 26300.10251. Run the production smoke example from the repository root with `cargo run -p wust-platform-windows --example workerw-host-smoke`; press Enter to close the host.
