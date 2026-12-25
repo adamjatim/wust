@@ -728,6 +728,20 @@ mod tests {
     }
 
     #[test]
+    fn rejects_animated_media_with_invalid_container_signature() {
+        let temp = tempdir().unwrap();
+        let source = temp.path().join("not-a-video.mp4");
+        fs::write(&source, b"this is not an mp4 container").unwrap();
+        let store = LibraryStore::open(temp.path().join("store")).unwrap();
+
+        assert!(matches!(
+            store.import_media_file(&source),
+            Err(StorageError::UnsupportedMediaFormat)
+        ));
+        assert!(store.load_manifest().unwrap().entries.is_empty());
+    }
+
+    #[test]
     fn import_copies_source_and_generates_bounded_thumbnail() {
         let temp = tempdir().unwrap();
         let source = temp.path().join("portrait.png");
