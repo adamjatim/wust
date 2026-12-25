@@ -82,7 +82,7 @@ The app currently configures Global mode only. Per-desktop assignment policy and
 
 - The WorkerW/Progman host relies on undocumented Explorer behavior. Its source documentation explicitly warns that it does not pin the surface across virtual desktops.
 - The router currently reacts to virtual-desktop notifications; it does not yet monitor host validity or automatically recover from an Explorer restart that invalidates HWNDs.
-- The runtime's position capture can consume an older queued `PositionChanged` event; correlated query responses or a robust latest-position snapshot are still needed.
+- Route handoff requests an explicit position snapshot with a monotonically advancing request ID; only the matching `PositionQueried` response can update the saved playback position. Ordinary position notifications cannot satisfy the handoff query.
 - Creating a new HWND and receiving a route event do not prove that video is visible on the destination desktop.
 - Multi-monitor routing, display/DPI changes, lock/unlock, suspend/resume, event-listener reconnection, and long-duration playback still require Windows testing.
 - GIF transparency/frame timing, codec failures, and repeated media replacement need explicit acceptance tests.
