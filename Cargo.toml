@@ -5,6 +5,7 @@ members = [
     "crates/wust-platform-windows",
     "crates/wust-storage",
 ]
+exclude = ["experiments/libmpv-poc"]
 resolver = "2"
 
 [workspace.package]
