@@ -92,6 +92,22 @@ If eframe's active renderer cannot share a compatible context safely, compare th
 
 Do not silently fall back to copying every decoded frame through CPU memory. Any software-frame path must be measured and explicitly accepted.
 
+## 4.2. Unified media library implementation status
+
+The app now imports GIF and common local video containers into the same managed
+`library/` collection and the same manifest as still images. Each entry records
+a backward-compatible `media_kind` field (`image`, `gif`, or `video`); existing
+manifest entries deserialize as `image`. Animated items are selectable from the
+Library and open in the shared Wallpaper workspace, where playback controls are
+shown contextually rather than on a separate Live page.
+
+Current limitation: animated imports currently receive a neutral generated
+thumbnail because video/GIF frame extraction has not yet been integrated.
+Animated source dimensions are not populated yet, and the existing focal-point
+controls are persisted but are not yet applied to libmpv's video output. Do not
+describe animated crop/preview as complete until the backend crop path and
+frame-based preview are implemented and tested.
+
 ## 5. GIF and video policy
 
 Start with one backend for GIF and video if the proof of concept confirms reliable behavior. Avoid implementing a second GIF decoder before measuring a concrete need.
