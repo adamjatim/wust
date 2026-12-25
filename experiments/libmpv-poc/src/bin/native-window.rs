@@ -324,7 +324,7 @@ fn create_host_window(desktop_host: bool) -> Result<HWND, Box<dyn Error>> {
             0,
             width,
             height,
-            "Wust desktop wallpaper PoC\\0",
+            "Wust desktop wallpaper PoC\0",
         )
     } else {
         (
@@ -334,7 +334,7 @@ fn create_host_window(desktop_host: bool) -> Result<HWND, Box<dyn Error>> {
             CW_USEDEFAULT,
             960,
             540,
-            "Wust libmpv native-window PoC\\0",
+            "Wust libmpv native-window PoC\0",
         )
     };
 
@@ -375,9 +375,12 @@ fn run() -> Result<(), Box<dyn Error>> {
     )?);
     let mut library_path = None;
     let mut runtime_seconds = 60_u64;
+    let mut desktop_host = false;
 
     while let Some(argument) = args.next() {
-        if argument == "--desktop" {\n            desktop_host = true;\n        } else if argument == "--libmpv" {
+        if argument == "--desktop" {
+            desktop_host = true;
+        } else if argument == "--libmpv" {
             library_path = Some(PathBuf::from(
                 args.next().ok_or("--libmpv requires a path")?,
             ));
