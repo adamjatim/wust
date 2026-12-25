@@ -1,7 +1,7 @@
 # libmpv proof of concept — implementation plan
 
 **Target:** Windows x64  
-**Status:** Phase A runtime smoke and Phase B visible native-window playback have passed maintainer-run Windows x64 tests using the mpv v0.42.0 GPL build. Phase C WorkerW host mode is now implemented in the isolated PoC, but its Windows compile and visual runtime validation are still pending. The intended LGPL build still needs separate verification. No libmpv dependency or native binary has been added to the production workspace.  
+**Status:** Phase A runtime smoke, Phase B visible native-window playback, and the first Phase C WorkerW desktop-host smoke test have passed maintainer-run Windows x64 tests using the mpv v0.42.0 GPL build. The maintainer confirmed that H.264 video renders behind desktop icons on the primary virtual desktop and that the PoC reaches its clean runtime-limit shutdown. Switching to another Windows virtual desktop makes the wallpaper presentation disappear; cross-virtual-desktop behavior is not implemented or validated. The intended LGPL build still needs separate verification. No libmpv dependency or native binary has been added to the production workspace.  
 **Related roadmap:** [v0.4 animated wallpaper](roadmap-v0.4.md)
 
 ## 1. Current technical facts
@@ -76,7 +76,7 @@ Start with native HWND embedding to validate that the selected libmpv runtime ca
 
 ### Phase C — Windows desktop host
 
-**Implemented, runtime validation pending:** the isolated native-window PoC accepts `--desktop`. It locates `Progman`, tries three commonly used parameter variants of the undocumented Explorer message `0x052C` with a one-second timeout each, then checks both the classic top-level `WorkerW` sibling following the window containing `SHELLDLL_DefView` and a direct `WorkerW` child of `Progman`. A candidate is checked with `IsWindow` before it is used as the parent of a child host window sized to the primary display. libmpv receives that child HWND through `wid` and continues to use `vo=gpu`.
+**Implemented and visually smoke-tested on the maintainer's Windows machine:** the isolated native-window PoC accepts `--desktop`. It locates `Progman`, tries three commonly used parameter variants of the undocumented Explorer message `0x052C` with a one-second timeout each, then checks both the classic top-level `WorkerW` sibling following the window containing `SHELLDLL_DefView` and a direct `WorkerW` child of `Progman`. A candidate is checked with `IsWindow` before it is used as the parent of a child host window sized to the primary display. libmpv receives that child HWND through `wid` and continues to use `vo=gpu`. The maintainer confirmed visible looping H.264 playback behind desktop icons on the primary virtual desktop. When switching to another Windows virtual desktop, the wallpaper presentation disappears. This is a known limitation of the current WorkerW child-host experiment, not evidence that decoding or playback stopped; process behavior during the switch still needs a separate observation.
 
 This is a feasibility experiment, not a stable Windows API contract. The technique depends on undocumented Explorer behavior and may differ across Windows builds. It currently targets only the primary display.
 
@@ -89,6 +89,12 @@ Required manual validation:
 5. Test multi-monitor, DPI/resolution changes, lock/unlock, and sleep/resume.
 
 Playback and desktop hosting remain separate modules. A successful standalone HWND test does not count as WorkerW validation.
+
+### Virtual desktop behavior
+
+The first WorkerW smoke test is confirmed only on the virtual desktop where the PoC starts. The host is a child HWND of an Explorer `WorkerW`; when Windows switches virtual desktops, that shell host may no longer be the visible desktop surface, so the child wallpaper is not visible on the newly active desktop. This is currently an observed limitation, not a supported cross-desktop behavior.
+
+Do not try to solve this by calling `IVirtualDesktopManager::MoveWindowToDesktop` on the child HWND: the documented API operates on top-level windows and is intended to move an auxiliary window alongside its owning application's window, not to pin a wallpaper child to every desktop. Avoid undocumented `IVirtualDesktopManagerInternal` interfaces until a separately justified compatibility decision exists. First decide whether Wust requires one identical live wallpaper on every virtual desktop or independent wallpaper state per desktop, then prototype and validate the least invasive supported hosting strategy. Record whether the PoC process and libmpv playback remain alive while the wallpaper is hidden.
 
 ## 4. Experiment layout
 
@@ -138,7 +144,7 @@ Do not commit media files unless their redistribution license is clear. Document
 - [ ] Window resize and close do not crash or leak the process.
 - [ ] Repeated load/stop cycles return resource counters to a stable range.
 - [ ] The render API experiment follows the required context/thread rules.
-- [ ] WorkerW desktop-host mode compiles and visibly renders behind desktop icons on Windows.
+- [x] WorkerW desktop-host mode compiles and visibly renders behind desktop icons on the primary virtual desktop (maintainer smoke test; not full acceptance).
 - [ ] The PoC can be built on a clean Windows x64 machine using documented steps.
 - [ ] Exact third-party versions, binary hashes, and license notices are recorded.
 
