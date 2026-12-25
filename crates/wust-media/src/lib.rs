@@ -39,8 +39,8 @@ type MpvClientApiVersion = unsafe extern "C" fn() -> u64;
 struct MpvEvent {
     event_id: i32,
     error: i32,
-    reply_userdata: u64,
-    data: *mut c_void,
+    _reply_userdata: u64,
+    _data: *mut c_void,
 }
 
 struct MpvApi {
