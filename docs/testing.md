@@ -235,7 +235,11 @@ The isolated PoC demonstrated the visual WorkerW placement. The new root-workspa
 
 ## Production virtual desktop host router (Windows only; runtime validation pending)
 
-Build and test the production workspace, then run a small integration harness or app-owned worker that starts VirtualDesktopHostRouter with persisted VirtualDesktopSettings. The router is infrastructure and is not started by the current UI.
+Run the production smoke harness from the repository root:
+
+    cargo run -p wust-platform-windows --example virtual-desktop-router-smoke
+
+The harness starts the router with a placeholder Global media ID, prints the initial desktop/host route, polls desktop events for 60 seconds, prints route changes, and then shuts down. It does not start a media player or render visible wallpaper frames.
 
 - [ ] Start the router with Global mode and a valid global media ID; confirm the initial route includes the active desktop GUID, media ID, generation, and a valid HWND.
 - [ ] Switch virtual desktops manually; confirm poll() emits exactly one route update for the destination GUID and advances the generation.
