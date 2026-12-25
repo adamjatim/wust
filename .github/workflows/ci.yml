@@ -49,6 +49,8 @@ jobs:
         run: cargo check --manifest-path experiments/libmpv-poc/Cargo.toml
       - name: Check isolated libmpv PoC formatting
         run: cargo fmt --manifest-path experiments/libmpv-poc/Cargo.toml -- --check
+      - name: Check native-window presentation PoC
+        run: cargo check --manifest-path experiments/libmpv-poc/Cargo.toml --features native-window --bin wust-libmpv-native-window
 
   thumbnail-benchmark:
     name: Thumbnail decode benchmark
