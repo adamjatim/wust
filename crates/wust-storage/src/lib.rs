@@ -114,7 +114,7 @@ fn configured_media_tool(variable: &str, fallback: &str) -> PathBuf {
         .unwrap_or_else(|| PathBuf::from(fallback))
 }
 
-fn extract_video_thumbnail(source: &Path) -> Option<Vec<u8>> {
+fn extract_video_frame(source: &Path) -> Option<Vec<u8>> {
     let ffprobe = configured_media_tool("WUST_FFPROBE_PATH", "ffprobe");
     let probe = Command::new(ffprobe)
         .args([
@@ -153,10 +153,8 @@ fn extract_video_thumbnail(source: &Path) -> Option<Vec<u8>> {
         .args([
             "-frames:v",
             "1",
-            "-vf",
-            "scale=480:270:force_original_aspect_ratio=decrease,pad=480:270:(ow-iw)/2:(oh-ih)/2",
             "-q:v",
-            "3",
+            "2",
             "-f",
             "image2pipe",
             "-vcodec",
@@ -169,6 +167,16 @@ fn extract_video_thumbnail(source: &Path) -> Option<Vec<u8>> {
         return None;
     }
     Some(output.stdout)
+}
+
+fn make_video_thumbnail(frame: &[u8]) -> Option<Vec<u8>> {
+    let image = image::load_from_memory(frame).ok()?;
+    let thumbnail = image.thumbnail(480, 270).to_rgb8();
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgb8(thumbnail)
+        .write_to(&mut bytes, image::ImageFormat::Jpeg)
+        .ok()?;
+    Some(bytes.into_inner())
 }
 
 fn valid_animated_container(media_kind: MediaKind, extension: &str, bytes: &[u8]) -> bool {
@@ -384,15 +392,25 @@ impl LibraryStore {
             // Re-importing an older video can repair its placeholder or missing
             // thumbnail without creating a duplicate library entry.
             if media_kind == MediaKind::Video {
-                if let Some(thumbnail_bytes) = extract_video_thumbnail(source) {
+                if let Some(frame_bytes) = extract_video_frame(source) {
+                    let poster_relative = PathBuf::from(format!("{}.poster.jpg", existing.id));
+                    let poster_path = self.resolve_managed_path("library", &poster_relative)?;
                     let thumbnail_path =
                         self.resolve_managed_path("thumbnails", &existing.thumbnail_path)?;
-                    let mut thumbnail_temp = NamedTempFile::new_in(self.thumbnails_dir())?;
-                    thumbnail_temp.write_all(&thumbnail_bytes)?;
-                    thumbnail_temp.as_file().sync_all()?;
-                    thumbnail_temp
-                        .persist(thumbnail_path)
+                    let mut poster_temp = NamedTempFile::new_in(self.library_dir())?;
+                    poster_temp.write_all(&frame_bytes)?;
+                    poster_temp.as_file().sync_all()?;
+                    poster_temp
+                        .persist(poster_path)
                         .map_err(|error| error.error)?;
+                    if let Some(thumbnail_bytes) = make_video_thumbnail(&frame_bytes) {
+                        let mut thumbnail_temp = NamedTempFile::new_in(self.thumbnails_dir())?;
+                        thumbnail_temp.write_all(&thumbnail_bytes)?;
+                        thumbnail_temp.as_file().sync_all()?;
+                        thumbnail_temp
+                            .persist(thumbnail_path)
+                            .map_err(|error| error.error)?;
+                    }
                 }
             }
             return Ok(ImportOutcome::Duplicate {
@@ -409,11 +427,16 @@ impl LibraryStore {
         media_temp.write_all(&source_bytes)?;
         media_temp.as_file().sync_all()?;
 
-        let extracted_thumbnail = if media_kind == MediaKind::Video {
-            extract_video_thumbnail(source)
+        let extracted_frame = if media_kind == MediaKind::Video {
+            extract_video_frame(source)
         } else {
             None
         };
+        let extracted_thumbnail = extracted_frame
+            .as_deref()
+            .and_then(make_video_thumbnail);
+        let poster_relative = PathBuf::from(format!("{id}.poster.jpg"));
+        let poster_path = self.resolve_managed_path("library", &poster_relative)?;
         let mut thumbnail_temp = NamedTempFile::new_in(self.thumbnails_dir())?;
         let mut writer = std::io::BufWriter::new(thumbnail_temp.as_file_mut());
         if let Some(thumbnail_bytes) = extracted_thumbnail {
@@ -429,6 +452,14 @@ impl LibraryStore {
         writer.flush()?;
         drop(writer);
         thumbnail_temp.as_file().sync_all()?;
+        let mut poster_temp = if let Some(frame_bytes) = extracted_frame.as_ref() {
+            let mut temporary = NamedTempFile::new_in(self.library_dir())?;
+            temporary.write_all(frame_bytes)?;
+            temporary.as_file().sync_all()?;
+            Some(temporary)
+        } else {
+            None
+        };
 
         media_temp
             .persist(&media_path)
@@ -436,6 +467,13 @@ impl LibraryStore {
         if let Err(error) = thumbnail_temp.persist(&thumbnail_path) {
             let _ = fs::remove_file(&media_path);
             return Err(StorageError::Io(error.error));
+        }
+        if let Some(temporary) = poster_temp.take() {
+            if let Err(error) = temporary.persist(&poster_path) {
+                let _ = fs::remove_file(&media_path);
+                let _ = fs::remove_file(&thumbnail_path);
+                return Err(StorageError::Io(error.error));
+            }
         }
         let original_name = source
             .file_name()
@@ -613,6 +651,10 @@ impl LibraryStore {
         let entry = manifest.entries[index].clone();
         let image = self.resolve_existing_managed_file("library", &entry.image_path)?;
         let thumbnail = self.resolve_existing_managed_file("thumbnails", &entry.thumbnail_path)?;
+        let poster = self.resolve_existing_managed_file(
+            "library",
+            &PathBuf::from(format!("{}.poster.jpg", entry.id)),
+        )?;
 
         manifest.entries.remove(index);
         self.save_manifest(&manifest)?;
@@ -622,6 +664,9 @@ impl LibraryStore {
         }
         if thumbnail.exists() {
             fs::remove_file(thumbnail)?;
+        }
+        if poster.exists() {
+            fs::remove_file(poster)?;
         }
         Ok(true)
     }
