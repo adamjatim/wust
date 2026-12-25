@@ -183,9 +183,9 @@ pub enum PresentationTarget {
 pub struct VideoLayout {
     /// Additional zoom in log2 units, matching mpv's video-zoom property.
     pub zoom: f64,
-    /// Pan offsets in fractions of the scaled video dimensions.
-    pub pan_x: f64,
-    pub pan_y: f64,
+    /// Alignment across the available crop range (-1 = leading edge, 1 = trailing edge).
+    pub align_x: f64,
+    pub align_y: f64,
     /// 0.0 fits the full frame; 1.0 fills the target viewport.
     pub panscan: f64,
     pub keep_aspect: bool,
@@ -196,8 +196,8 @@ impl Default for VideoLayout {
     fn default() -> Self {
         Self {
             zoom: 0.0,
-            pan_x: 0.0,
-            pan_y: 0.0,
+            align_x: 0.0,
+            align_y: 0.0,
             panscan: 0.0,
             keep_aspect: true,
             unscaled: false,
@@ -346,8 +346,8 @@ impl MpvSession {
             ("keepaspect", if config.video_layout.keep_aspect { "yes" } else { "no" }.to_owned()),
             ("panscan", config.video_layout.panscan.to_string()),
             ("video-zoom", config.video_layout.zoom.to_string()),
-            ("video-pan-x", config.video_layout.pan_x.to_string()),
-            ("video-pan-y", config.video_layout.pan_y.to_string()),
+            ("video-align-x", config.video_layout.align_x.to_string()),
+            ("video-align-y", config.video_layout.align_y.to_string()),
             ("video-unscaled", if config.video_layout.unscaled { "yes" } else { "no" }.to_owned()),
             ("mute", if config.muted { "yes" } else { "no" }.to_owned()),
             (
@@ -407,8 +407,10 @@ impl MpvSession {
 
     fn set_video_layout(&self, layout: VideoLayout) -> Result<(), String> {
         if !layout.zoom.is_finite()
-            || !layout.pan_x.is_finite()
-            || !layout.pan_y.is_finite()
+            || !layout.align_x.is_finite()
+            || !layout.align_y.is_finite()
+            || !(-1.0..=1.0).contains(&layout.align_x)
+            || !(-1.0..=1.0).contains(&layout.align_y)
             || !layout.panscan.is_finite()
             || !(0.0..=1.0).contains(&layout.panscan)
         {
@@ -420,8 +422,8 @@ impl MpvSession {
         )?;
         self.command(&["set", "panscan", &layout.panscan.to_string()], "set panscan")?;
         self.command(&["set", "video-zoom", &layout.zoom.to_string()], "set video-zoom")?;
-        self.command(&["set", "video-pan-x", &layout.pan_x.to_string()], "set video-pan-x")?;
-        self.command(&["set", "video-pan-y", &layout.pan_y.to_string()], "set video-pan-y")?;
+        self.command(&["set", "video-align-x", &layout.align_x.to_string()], "set video-align-x")?;
+        self.command(&["set", "video-align-y", &layout.align_y.to_string()], "set video-align-y")?;
         self.command(
             &["set", "video-unscaled", if layout.unscaled { "yes" } else { "no" }],
             "set video-unscaled",
