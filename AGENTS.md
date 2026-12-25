@@ -4,7 +4,7 @@ This file is the first-stop project brief for coding agents. Read it before chan
 
 ## Product identity and current stage
 
-Wust is a lightweight Windows desktop wallpaper manager written in Rust. It is in active pre-release development on the dev branch. The current implementation is the static wallpaper and local-library foundation (v0.3 work in progress). Animated wallpaper is planned, not implemented.
+Wust is a lightweight Windows desktop wallpaper manager written in Rust. It is in active pre-release development on the dev branch. The current implementation is the static wallpaper and local-library foundation (v0.3 work in progress). Animated wallpaper remains a research/PoC track, not a production feature.
 
 Do not describe planned multimedia features as available. Do not claim performance is optimized or measured unless a benchmark/profile log exists for the relevant scenario.
 
@@ -35,7 +35,9 @@ Do not describe planned multimedia features as available. Do not claim performan
 - Thumbnail benchmark harness exists, but no accepted performance baseline is recorded until it is run on a Windows development machine.
 - CPU/memory profiling scripts exist; real workload measurements still need to be captured and committed.
 - Windows WorkerW/Progman desktop hosting is research only.
-- libmpv integration, GIF/video/audio playback, pause/resume, seek, FPS limiting, and animated wallpaper lifecycle are not implemented.
+- Production libmpv integration, GIF/video/audio playback, pause/resume, seek, FPS limiting, and animated wallpaper lifecycle are not implemented.
+- An isolated libmpv Phase A CLI smoke test has passed once on Windows x64 using the mpv v0.42.0 GPL build (API 2.6; H.264 MP4 reached file-loaded/video-reconfig/playback-restart). It used null video output, so it did not display frames; repeat with the official LGPL package and record hashes.
+- An isolated Phase B native HWND presentation executable exists at `experiments/libmpv-poc/src/bin/native-window.rs`. It creates a standalone Win32 window and configures libmpv `vo=gpu` + `wid`. It is compile-checked by Windows CI but has not yet been run/visually verified on the maintainer's machine.
 - Multi-monitor wallpaper selection and per-monitor playback are not implemented.
 - No release claim should be made before Windows manual acceptance testing.
 
@@ -52,7 +54,7 @@ Dependency direction:
 - wust-app -> wust-core, wust-storage, wust-platform-windows.
 - wust-storage -> wust-core.
 - wust-core must not depend on egui, storage, or Windows APIs.
-- wust-media is a future crate and must not be added until its design gates are met.
+- wust-media is a future crate and must not be added until the native-window/render-API presentation PoC, WorkerW feasibility, packaging/licensing review, and resource-lifecycle gates are met.
 
 ## Key runtime flows
 
@@ -108,7 +110,7 @@ Keep benchmark/profile outputs with machine specs, build profile, library size, 
 - Keep old manifest compatibility with serde defaults when adding optional fields.
 - Add unit tests for core placement and storage behavior. Add regression tests for serialization/migration.
 - Keep README, docs/architecture.md, docs/development.md, and this file synchronized when capabilities change.
-- Do not add libmpv until the standalone rendering proof of concept, packaging/licensing review, and profiling gates are completed.
+- Do not add libmpv to production app dependencies or create wust-media until standalone visible presentation, WorkerW feasibility, packaging/licensing review, and profiling gates are completed.
 
 ## Roadmap
 
@@ -118,10 +120,11 @@ Keep benchmark/profile outputs with machine specs, build profile, library size, 
 4. Move import to a background worker if profiling confirms a visible stall; profile before/after.
 5. Verify crop preview and final applied output match, including crop zoom persistence.
 6. Complete Windows manual acceptance and update release-readiness documentation.
-7. Research WorkerW and libmpv API/bindings, packaging, codecs, and licensing.
-8. Build a standalone libmpv video/audio proof of concept.
-9. Add wust-media with a worker-owned libmpv session, typed commands/events, pause/resume, seeking, volume/mute, and FPS pacing.
-10. Integrate GIF/video/audio wallpaper and test long-running resource stability.
+7. Complete Phase A libmpv verification with the official LGPL runtime, GIF + H.264, error cases, repeated runs, and binary hashes (see `docs/multimedia-poc.md`).
+8. Run the Phase B native HWND executable and verify visible playback, resizing, and clean shutdown; then compare against the libmpv render API.
+9. Research and validate WorkerW/Progman hosting only after standalone presentation works.
+10. Complete packaging/licensing, codec coverage, and long-run resource tests before designing a production `wust-media` crate.
+11. Only then consider `wust-media` with a worker-owned libmpv session, typed commands/events, pause/resume, seeking, volume/mute, and FPS pacing.
 
 ## Required handoff discipline
 
