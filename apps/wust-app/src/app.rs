@@ -151,7 +151,7 @@ impl LiveWallpaperRuntime {
                 let mut paused = false;
                 let mut playback_position = 0.0_f64;
                 let mut restore_after_load: Option<(f64, bool)> = None;
-                let mut pending_transition_timing: Option<(std::time::Instant, u64)> = None;
+                let mut pending_transition_timing: Option<(std::time::Instant, u64, u64)> = None;
                 let mut retired_player: Option<PlaybackController> = None;
                 let mut position_query_id = 0_u64;
                 let mut shutting_down = false;
@@ -253,7 +253,9 @@ impl LiveWallpaperRuntime {
                             // players now target HWNDs in the router's retired set.
                             // Stop both before releasing that set; never destroy the
                             // current player's HWND while its worker is still alive.
+                            let mut pre_spawn_teardown_ms = 0_u64;
                             if retired_player.is_some() {
+                                let teardown_started = std::time::Instant::now();
                                 if let Some(mut interrupted_player) = player.take() {
                                     interrupted_player.shutdown();
                                 }
@@ -261,6 +263,8 @@ impl LiveWallpaperRuntime {
                                     previous_retired.shutdown();
                                 }
                                 router.release_retired_hosts();
+                                pre_spawn_teardown_ms =
+                                    teardown_started.elapsed().as_millis() as u64;
                             }
                             pending_transition_timing = None;
 
@@ -316,8 +320,11 @@ impl LiveWallpaperRuntime {
                             }
                             let spawn_ms = player_spawn_started.elapsed().as_millis() as u64;
                             if player.is_some() {
-                                pending_transition_timing =
-                                    Some((std::time::Instant::now(), spawn_ms));
+                                pending_transition_timing = Some((
+                                    std::time::Instant::now(),
+                                    spawn_ms,
+                                    pre_spawn_teardown_ms,
+                                ));
                             } else {
                                 router.release_retired_hosts();
                                 pending_transition_timing = None;
@@ -369,7 +376,7 @@ impl LiveWallpaperRuntime {
                                         shutting_down = true;
                                         break;
                                     }
-                                    if let Some((started, spawn_ms)) =
+                                    if let Some((started, spawn_ms, pre_spawn_teardown_ms)) =
                                         pending_transition_timing.take()
                                     {
                                         let first_frame_ms = started.elapsed().as_millis() as u64;
@@ -378,8 +385,8 @@ impl LiveWallpaperRuntime {
                                             old_player.shutdown();
                                             router.release_retired_hosts();
                                         }
-                                        let teardown_ms =
-                                            teardown_started.elapsed().as_millis() as u64;
+                                        let teardown_ms = pre_spawn_teardown_ms
+                                            + teardown_started.elapsed().as_millis() as u64;
                                         let _ = event_sender.send(
                                             PlaybackEvent::DesktopTransitionTiming {
                                                 teardown_ms,
