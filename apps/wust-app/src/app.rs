@@ -322,10 +322,14 @@ impl WustApp {
 
     #[cfg(windows)]
     fn stop_live_wallpaper(&mut self) {
-        if let Some(mut runtime) = self.live_wallpaper.take() {
-            runtime.shutdown();
+        if let Some(runtime) = self.live_wallpaper.as_ref() {
+            match runtime.send(PlaybackCommand::Shutdown) {
+                Ok(()) => self.live_status = "Stopping live wallpaper…".to_owned(),
+                Err(error) => self.live_status = error,
+            }
+        } else {
+            self.live_status = "No live wallpaper is running.".to_owned();
         }
-        self.live_status = "Live wallpaper stopped; the desktop host was released.".to_owned();
     }
 
     #[cfg(windows)]
