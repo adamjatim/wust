@@ -6,8 +6,160 @@ use eframe::egui;
 use wust_core::{load_image, FocalPoint, ImageInfo, WallpaperPlacement};
 use wust_storage::{ImportOutcome, LibraryEntry, LibraryStore};
 
+#[cfg(windows)]
+use wust_media::{
+    PlaybackCommand, PlaybackConfig, PlaybackController, PlaybackEvent, PresentationTarget,
+};
+#[cfg(windows)]
+use wust_platform_windows::WorkerWHost;
+
 struct PendingApply {
     receiver: Receiver<Result<PathBuf, String>>,
+}
+
+#[cfg(windows)]
+struct LiveWallpaperRuntime {
+    commands: std::sync::mpsc::Sender<PlaybackCommand>,
+    events: Receiver<PlaybackEvent>,
+    worker: Option<std::thread::JoinHandle<()>>,
+}
+
+#[cfg(windows)]
+impl LiveWallpaperRuntime {
+    fn spawn(media_path: PathBuf) -> Result<Self, String> {
+        let (command_sender, command_receiver) = mpsc::channel();
+        let (event_sender, event_receiver) = mpsc::channel();
+
+        let worker = std::thread::Builder::new()
+            .name("wust-live-wallpaper".to_owned())
+            .spawn(move || {
+                let host = match WorkerWHost::spawn_primary_display() {
+                    Ok(host) => host,
+                    Err(error) => {
+                        let _ = event_sender.send(PlaybackEvent::Error {
+                            operation: "create desktop host".to_owned(),
+                            message: error.to_string(),
+                        });
+                        let _ = event_sender.send(PlaybackEvent::ShutdownComplete);
+                        return;
+                    }
+                };
+
+                let library_path = std::env::var_os("WUST_LIBMPV_PATH").map(PathBuf::from);
+                let mut player = match PlaybackController::spawn(PlaybackConfig {
+                    library_path,
+                    target: PresentationTarget::NativeWindow(host.native_handle()),
+                    muted: true,
+                    looping: true,
+                }) {
+                    Ok(player) => player,
+                    Err(error) => {
+                        let _ = event_sender.send(PlaybackEvent::Error {
+                            operation: "start playback worker".to_owned(),
+                            message: error.to_string(),
+                        });
+                        drop(host);
+                        let _ = event_sender.send(PlaybackEvent::ShutdownComplete);
+                        return;
+                    }
+                };
+
+                if let Err(error) = player.send(PlaybackCommand::Load(media_path)) {
+                    let _ = event_sender.send(PlaybackEvent::Error {
+                        operation: "load media".to_owned(),
+                        message: error.to_string(),
+                    });
+                    player.shutdown();
+                    drop(host);
+                    let _ = event_sender.send(PlaybackEvent::ShutdownComplete);
+                    return;
+                }
+
+                let mut shutting_down = false;
+                while !shutting_down {
+                    match command_receiver.recv_timeout(std::time::Duration::from_millis(25)) {
+                        Ok(PlaybackCommand::Shutdown)
+                        | Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+                            shutting_down = true;
+                        }
+                        Ok(command) => {
+                            if let Err(error) = player.send(command) {
+                                let _ = event_sender.send(PlaybackEvent::Error {
+                                    operation: "send playback command".to_owned(),
+                                    message: error.to_string(),
+                                });
+                                shutting_down = true;
+                            }
+                        }
+                        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+                    }
+
+                    loop {
+                        match player.try_recv() {
+                            Ok(PlaybackEvent::ShutdownComplete) => {
+                                shutting_down = true;
+                                break;
+                            }
+                            Ok(event) => {
+                                if event_sender.send(event).is_err() {
+                                    shutting_down = true;
+                                    break;
+                                }
+                            }
+                            Err(TryRecvError::Empty) => break,
+                            Err(TryRecvError::Disconnected) => {
+                                shutting_down = true;
+                                break;
+                            }
+                        }
+                    }
+
+                    if !host.is_valid() {
+                        let _ = event_sender.send(PlaybackEvent::Error {
+                            operation: "desktop host".to_owned(),
+                            message: "The WorkerW host HWND became invalid.".to_owned(),
+                        });
+                        shutting_down = true;
+                    }
+                }
+
+                // Destroy the player before releasing the HWND it may still target.
+                player.shutdown();
+                drop(host);
+                let _ = event_sender.send(PlaybackEvent::ShutdownComplete);
+            })
+            .map_err(|error| format!("Could not start live wallpaper worker: {error}"))?;
+
+        Ok(Self {
+            commands: command_sender,
+            events: event_receiver,
+            worker: Some(worker),
+        })
+    }
+
+    fn send(&self, command: PlaybackCommand) -> Result<(), String> {
+        self.commands
+            .send(command)
+            .map_err(|_| "The live wallpaper worker has stopped.".to_owned())
+    }
+
+    fn try_recv(&self) -> Result<PlaybackEvent, TryRecvError> {
+        self.events.try_recv()
+    }
+
+    fn shutdown(&mut self) {
+        if let Some(worker) = self.worker.take() {
+            let _ = self.commands.send(PlaybackCommand::Shutdown);
+            let _ = worker.join();
+        }
+    }
+}
+
+#[cfg(windows)]
+impl Drop for LiveWallpaperRuntime {
+    fn drop(&mut self) {
+        self.shutdown();
+    }
 }
 
 const MAX_CACHED_THUMBNAILS: usize = 256;
@@ -50,12 +202,17 @@ pub struct WustApp {
     active_page: AppPage,
     pending_image: Option<PendingImageLoad>,
     pending_apply: Option<PendingApply>,
+    live_media_path: Option<PathBuf>,
+    live_status: String,
+    #[cfg(windows)]
+    live_wallpaper: Option<LiveWallpaperRuntime>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum AppPage {
     Wallpaper,
     Library,
+    LiveWallpaper,
     Settings,
 }
 
@@ -88,6 +245,10 @@ impl Default for WustApp {
             active_page: AppPage::Wallpaper,
             pending_image: None,
             pending_apply: None,
+            live_media_path: None,
+            live_status: "Choose a GIF or video file to get started.".to_owned(),
+            #[cfg(windows)]
+            live_wallpaper: None,
         }
     }
 }
@@ -103,6 +264,119 @@ impl WustApp {
             }
         }
         app
+    }
+
+    fn choose_live_media(&mut self) {
+        if let Some(path) = rfd::FileDialog::new()
+            .add_filter("Animated media", &["gif", "mp4", "mkv", "webm", "mov", "avi"])
+            .pick_file()
+        {
+            self.live_status = format!("Selected: {}", path.display());
+            self.live_media_path = Some(path);
+        }
+    }
+
+    #[cfg(windows)]
+    fn apply_live_wallpaper(&mut self) {
+        let Some(path) = self.live_media_path.clone() else {
+            self.live_status = "Choose a GIF or video file first.".to_owned();
+            return;
+        };
+
+        if let Some(runtime) = self.live_wallpaper.as_ref() {
+            if runtime.send(PlaybackCommand::Load(path.clone())).is_ok() {
+                self.live_status = format!("Loading: {}", path.display());
+                return;
+            }
+        }
+
+        self.live_wallpaper.take();
+        match LiveWallpaperRuntime::spawn(path.clone()) {
+            Ok(runtime) => {
+                self.live_wallpaper = Some(runtime);
+                self.live_status = format!("Starting live wallpaper: {}", path.display());
+            }
+            Err(error) => self.live_status = format!("Could not start live wallpaper: {error}"),
+        }
+    }
+
+    #[cfg(not(windows))]
+    fn apply_live_wallpaper(&mut self) {
+        self.live_status = "Live wallpaper playback is currently supported on Windows only."
+            .to_owned();
+    }
+
+    #[cfg(windows)]
+    fn send_live_command(&mut self, command: PlaybackCommand, status: &str) {
+        match self.live_wallpaper.as_ref() {
+            Some(runtime) => match runtime.send(command) {
+                Ok(()) => self.live_status = status.to_owned(),
+                Err(error) => self.live_status = error,
+            },
+            None => self.live_status = "No live wallpaper is running.".to_owned(),
+        }
+    }
+
+    #[cfg(windows)]
+    fn stop_live_wallpaper(&mut self) {
+        if let Some(mut runtime) = self.live_wallpaper.take() {
+            runtime.shutdown();
+        }
+        self.live_status = "Live wallpaper stopped; the desktop host was released.".to_owned();
+    }
+
+    #[cfg(windows)]
+    fn poll_live_wallpaper(&mut self, context: &egui::Context) {
+        let Some(runtime) = self.live_wallpaper.as_ref() else {
+            return;
+        };
+
+        let mut completed = false;
+        loop {
+            match runtime.try_recv() {
+                Ok(PlaybackEvent::EngineReady { api_major, api_minor }) => {
+                    self.live_status = format!("Player ready (libmpv API {api_major}.{api_minor}).");
+                }
+                Ok(PlaybackEvent::StartFile) => {
+                    self.live_status = "Opening media…".to_owned();
+                }
+                Ok(PlaybackEvent::FileLoaded) => {
+                    self.live_status = "Live wallpaper is loaded.".to_owned();
+                }
+                Ok(PlaybackEvent::VideoReconfigured) => {
+                    self.live_status = "Video surface configured.".to_owned();
+                }
+                Ok(PlaybackEvent::PlaybackRestarted) => {
+                    self.live_status = "Live wallpaper is playing.".to_owned();
+                }
+                Ok(PlaybackEvent::PositionChanged { seconds }) => {
+                    self.live_status = format!("Playback position: {seconds:.1}s");
+                }
+                Ok(PlaybackEvent::EndFile) => {
+                    self.live_status = "Media reached the end.".to_owned();
+                }
+                Ok(PlaybackEvent::Error { operation, message }) => {
+                    self.live_status = format!("{operation}: {message}");
+                }
+                Ok(PlaybackEvent::ShutdownComplete) => {
+                    completed = true;
+                    self.live_status = "Live wallpaper stopped.".to_owned();
+                    break;
+                }
+                Err(TryRecvError::Empty) => break,
+                Err(TryRecvError::Disconnected) => {
+                    completed = true;
+                    self.live_status = "Live wallpaper worker disconnected.".to_owned();
+                    break;
+                }
+            }
+        }
+
+        if completed {
+            self.live_wallpaper.take();
+        } else {
+            context.request_repaint_after(std::time::Duration::from_millis(100));
+        }
     }
 
     fn apply_theme_preference(&self, context: &egui::Context) {
@@ -659,6 +933,8 @@ impl eframe::App for WustApp {
         }
         self.poll_pending_image(context);
         self.poll_pending_apply(context);
+        #[cfg(windows)]
+        self.poll_live_wallpaper(context);
 
         egui::TopBottomPanel::top("toolbar").show(context, |ui| {
             ui.horizontal(|ui| {
@@ -667,6 +943,7 @@ impl eframe::App for WustApp {
                 for (page, label) in [
                     (AppPage::Wallpaper, "Wallpaper"),
                     (AppPage::Library, "Library"),
+                    (AppPage::LiveWallpaper, "Live"),
                     (AppPage::Settings, "Settings"),
                 ] {
                     if ui
@@ -703,7 +980,7 @@ impl eframe::App for WustApp {
                                 self.import_to_library(context);
                             }
                         }
-                        AppPage::Settings => {}
+                        AppPage::LiveWallpaper | AppPage::Settings => {}
                     }
                 });
             });
@@ -1033,6 +1310,58 @@ impl eframe::App for WustApp {
                             });
                         });
                     }
+                });
+            }
+            AppPage::LiveWallpaper => {
+                egui::CentralPanel::default().show(context, |ui| {
+                    ui.heading("Live wallpaper");
+                    ui.label("Run a local GIF or video behind the Windows desktop icons.");
+                    ui.add_space(12.0);
+
+                    ui.horizontal_wrapped(|ui| {
+                        if ui.button("Choose GIF / video").clicked() {
+                            self.choose_live_media();
+                        }
+                        if ui
+                            .add_enabled(
+                                self.live_media_path.is_some(),
+                                egui::Button::new("Apply live wallpaper"),
+                            )
+                            .clicked()
+                        {
+                            self.apply_live_wallpaper();
+                        }
+                    });
+
+                    if let Some(path) = self.live_media_path.as_ref() {
+                        ui.label(format!("Selected media: {}", path.display()));
+                    } else {
+                        ui.label("No animated media selected.");
+                    }
+
+                    ui.add_space(12.0);
+                    #[cfg(windows)]
+                    {
+                        ui.horizontal(|ui| {
+                            if ui.button("Pause").clicked() {
+                                self.send_live_command(PlaybackCommand::Pause, "Playback paused.");
+                            }
+                            if ui.button("Resume").clicked() {
+                                self.send_live_command(PlaybackCommand::Resume, "Playback resumed.");
+                            }
+                            if ui.button("Stop").clicked() {
+                                self.stop_live_wallpaper();
+                            }
+                        });
+                    }
+                    #[cfg(not(windows))]
+                    ui.label("Live wallpaper playback is currently available on Windows only.");
+
+                    ui.add_space(8.0);
+                    ui.separator();
+                    ui.label(&self.live_status);
+                    ui.add_space(8.0);
+                    ui.small("Initial v0.4 slice: one primary-display surface, muted by default, looping enabled. Media is loaded from its current file path; it is not copied into the Wust library yet.");
                 });
             }
             AppPage::Settings => {
