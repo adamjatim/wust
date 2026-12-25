@@ -150,16 +150,13 @@ impl VirtualDesktopHostRouter {
         // case the child HWND may be destroyed while the event subscription stays
         // alive. Recreate the presentation host and let the consumer rebind its
         // renderer before processing further desktop notifications.
-        if self
-            .host
-            .as_ref()
-            .is_some_and(|host| !host.is_valid())
-        {
-            let next_host = if self
+        let host_is_invalid = self.host.as_ref().is_some_and(|host| !host.is_valid());
+        if host_is_invalid {
+            let has_media = self
                 .settings
                 .media_for_desktop(&self.active_desktop.id)
-                .is_some()
-            {
+                .is_some();
+            let next_host = if has_media {
                 Some(WorkerWHost::spawn_primary_display()?)
             } else {
                 None
