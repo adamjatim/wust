@@ -15,7 +15,7 @@ use windows_sys::Win32::{
     System::LibraryLoader::GetModuleHandleW,
     UI::WindowsAndMessaging::{
         CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, PeekMessageW,
-        PostQuitMessage, RegisterClassW, ShowWindow, TranslateMessage, UpdateWindow, CS_HREDRAW,
+        PostQuitMessage, RegisterClassW, ShowWindow, TranslateMessage, CS_HREDRAW,
         CS_VREDRAW, CW_USEDEFAULT, MSG, PM_REMOVE, SW_SHOW, WM_DESTROY, WM_QUIT,
         WNDCLASSW, WS_OVERLAPPEDWINDOW,
     },
@@ -257,7 +257,6 @@ fn create_host_window() -> Result<HWND, Box<dyn Error>> {
     // SAFETY: hwnd is a valid window returned by CreateWindowExW.
     unsafe {
         ShowWindow(hwnd, SW_SHOW);
-        UpdateWindow(hwnd);
     }
     Ok(hwnd)
 }
