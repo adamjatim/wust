@@ -20,7 +20,7 @@
 
 Do not select a production Rust binding yet. The isolated PoC currently uses direct dynamic loading for the small Phase A API surface. Revisit a maintained wrapper or retain a carefully audited FFI layer only after the runtime and rendering experiments identify the required API surface.
 
-Prefer an official Windows x64 **LGPL** libmpv build for the initial experiment. Do not use a GPL build accidentally. The mpv client API header explains that the default mpv core is GPLv2+ unless built with `-Dgpl=false`, which makes it LGPLv2+. The official Windows release page distinguishes GPL and LGPL libmpv builds.
+Prefer an official Windows x64 **LGPL** libmpv build for the initial experiment. Do not use a GPL build accidentally. The official Windows release page distinguishes GPL and LGPL libmpv builds and labels the LGPL Windows assets as LGPLv3. Select the LGPL x64 asset and verify the license notices shipped with the exact release; do not infer the complete redistribution obligations from the DLL label alone.
 
 Record the exact release tag, binary hashes, API version, and license notices used by the PoC. Never commit DLLs or import libraries into the source repository.
 
@@ -28,7 +28,7 @@ Record the exact release tag, binary hashes, API version, and license notices us
 
 ### Phase A — runtime and decoding
 
-**Implemented scaffold:** `experiments/libmpv-poc` contains a standalone CLI harness that dynamically loads libmpv, checks the client API version, initializes an instance, requests a local file, listens for `file-loaded`, and tears down deterministically. It mutes audio and uses null audio/video outputs, so this is a decode/runtime smoke test rather than visible playback. CI checks that the harness compiles on Linux and Windows; actual DLL loading and codec behavior still require a Windows machine with the selected runtime.
+**Implemented scaffold:** `experiments/libmpv-poc` contains a standalone CLI harness that dynamically loads libmpv, checks the client API version, initializes an instance, requests a local file, listens for `file-loaded`, and tears down deterministically. It mutes audio and uses null audio/video outputs, so this is a media-load/runtime smoke test rather than visible playback. `scripts/test-libmpv-poc.ps1` runs multiple samples and records DLL/media SHA-256 values. The harness compiles on Linux and Windows CI; actual DLL loading and codec behavior still require a Windows machine with the selected runtime.
 
 Build an isolated experiment outside the production workspace. It must:
 
