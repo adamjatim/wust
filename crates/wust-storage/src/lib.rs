@@ -90,6 +90,8 @@ pub enum StorageError {
     ImageEncoding(#[from] image::ImageError),
     #[error("The selected image format cannot be stored by Wust.")]
     UnsupportedImageFormat,
+    #[error("The selected animated media container is invalid or unsupported.")]
+    UnsupportedMediaFormat,
     #[error("The managed file could not be safely resolved beneath the library directory.")]
     UnsafeManagedPath,
     #[error(
@@ -102,6 +104,19 @@ pub enum StorageError {
 pub enum ImportOutcome {
     Imported(LibraryEntry),
     Duplicate { existing_id: Uuid },
+}
+
+fn valid_animated_container(media_kind: MediaKind, extension: &str, bytes: &[u8]) -> bool {
+    match media_kind {
+        MediaKind::Image => false,
+        MediaKind::Gif => bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a"),
+        MediaKind::Video => match extension {
+            "mp4" | "m4v" | "mov" => bytes.get(4..8) == Some(b"ftyp"),
+            "mkv" | "webm" => bytes.starts_with(b"\x1A\x45\xDF\xA3"),
+            "avi" => bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"AVI "),
+            _ => false,
+        },
+    }
 }
 
 /// Owns the manifest and directory layout for one Wust library.
@@ -259,7 +274,7 @@ impl LibraryStore {
             "mp4" | "mkv" | "webm" | "mov" | "avi" | "m4v" => {
                 self.import_animated_file(source, MediaKind::Video, &extension)
             }
-            _ => Err(StorageError::UnsupportedImageFormat),
+            _ => Err(StorageError::UnsupportedMediaFormat),
         }
     }
 
@@ -290,8 +305,8 @@ impl LibraryStore {
         let mut source_file = File::open(source)?;
         let mut source_bytes = Vec::new();
         source_file.read_to_end(&mut source_bytes)?;
-        if source_bytes.is_empty() {
-            return Err(StorageError::UnsupportedImageFormat);
+        if !valid_animated_container(media_kind, extension, &source_bytes) {
+            return Err(StorageError::UnsupportedMediaFormat);
         }
         let digest = Sha256::digest(&source_bytes);
         let content_hash = format!("{digest:x}");
