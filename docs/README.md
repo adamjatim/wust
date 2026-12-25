@@ -27,6 +27,7 @@ If two documents disagree, prefer current code/tests, then this index and the cu
 | architecture.md | Current crates, dependency direction, static wallpaper flow, storage, and worker policy | Current |
 | virtual-desktop-architecture.md | Global/Per-desktop semantics, stable IDs, adapter, persistence, host strategy, acceptance | Current authoritative feature contract |
 | multimedia-engine.md | Future wust-media worker/session design and libmpv integration gates | Proposal; no production player |
+| rendering-runtime-lifecycle-v0.4.md | eframe/libmpv presentation decision, LGPL packaging audit, worker lifecycle, and first live-wallpaper slice | Decision record; runtime/legal acceptance open |
 | technical-spec.md | Original MVP 0.1 goals and constraints | Historical snapshot |
 | reverse-engineering.md | Evidence and hypotheses from static inspection of DesktopHut | Research notes; not implementation source |
 
