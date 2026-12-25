@@ -58,16 +58,19 @@ vendor/libmpv/windows-x86_64/bin/libmpv-2.dll
 
 Runtime DLLs are intentionally not committed. Use [setup-libmpv.ps1](../scripts/setup-libmpv.ps1) to validate a locally supplied runtime. The script does not download, modify, or certify it.
 
-Example:
+Configure the local paths in the project-root `.env` (copied from `.env.example`):
 
-```powershell
-$env:WUST_LIBMPV_PATH = "C:\path\to\libmpv-2.dll"
-cargo run -p wust-app
+```dotenv
+WUST_LIBMPV_PATH=vendor/libmpv/windows-x86_64/bin/libmpv-2.dll
+RUST_LOG=info
+WUST_ENV=development
+WUST_FFMPEG_PATH=vendor/ffmpeg/windows-x86_64/bin/ffmpeg.exe
+WUST_FFPROBE_PATH=vendor/ffmpeg/windows-x86_64/bin/ffprobe.exe
 ```
 
-The exact runtime and its dependent DLLs must be available to the process. Do not assume a successful local launch proves clean-machine packaging.
+The app loads `.env` at startup through `dotenvy`; existing process/OS environment variables retain precedence. Relative paths are resolved from the process working directory, so launch development commands from the repository root. The exact runtime and its dependent DLLs must be available to the process. Do not assume a successful local launch proves clean-machine packaging.
 
-Video thumbnail extraction additionally uses `ffprobe` and `ffmpeg` from `PATH`, or explicit executable paths through `WUST_FFPROBE_PATH` and `WUST_FFMPEG_PATH`. FFprobe supplies the duration; FFmpeg seeks to its midpoint and emits one JPEG frame. If either tool is missing or extraction fails, import continues with a neutral placeholder rather than failing the media import.
+FFprobe supplies the duration; FFmpeg seeks to its midpoint and emits one JPEG frame. If either tool is missing or extraction fails, import continues with a neutral placeholder rather than failing the media import.
 
 ## Smoke tests
 
