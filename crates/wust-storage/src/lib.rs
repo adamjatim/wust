@@ -739,6 +739,7 @@ mod tests {
         symlink(&outside, store.library_dir().join("linked.png")).unwrap();
         let entry = LibraryEntry {
             id: Uuid::new_v4(),
+            media_kind: MediaKind::Image,
             original_name: "linked.png".to_owned(),
             image_path: PathBuf::from("linked.png"),
             thumbnail_path: PathBuf::from("missing.jpg"),
