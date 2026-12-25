@@ -978,6 +978,9 @@ impl WustApp {
         };
         if entry.media_kind.is_animated() {
             self.pending_image = None;
+            self.selected_path = None;
+            self.selected_entry = None;
+            self.live_media_path = None;
             let media_path = match store.resolve_existing_managed_file("library", &entry.image_path)
             {
                 Ok(path) if path.is_file() => path,
