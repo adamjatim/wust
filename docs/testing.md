@@ -179,3 +179,44 @@ Do not mark performance optimized based only on code inspection. Record actual W
 - [ ] Repeat selection and Apply enough times to check that Private Bytes stabilizes.
 - [ ] Compare cold-start and warm-cache runs separately.
 - [ ] Note any visible stalls during import; import remains synchronous until separately optimized.
+
+
+## Virtual desktop adapter (Windows 11)
+
+The root production workspace now contains a Windows-only adapter for virtual desktop enumeration and notifications. This is infrastructure testing, not live-wallpaper acceptance.
+
+- [ ] Record exact Windows edition, display version, OS build, architecture, and Rust toolchain.
+- [ ] Enumerate all current virtual desktops and confirm each has a unique stable GUID string.
+- [ ] Query the current desktop and confirm it matches the shell's active desktop.
+- [ ] Subscribe to desktop events and receive a switch event after manually switching desktops.
+- [ ] Create and remove a virtual desktop; confirm corresponding events arrive.
+- [ ] Rename and reorder desktops; confirm GUID identity remains unchanged while indices/names may change.
+- [ ] Drop the listener and confirm the application exits without a stuck notification thread.
+- [ ] Confirm API failures on unsupported Windows builds are reported without affecting static wallpaper features.
+
+Maintainer test target: Windows 11 26H2, OS build 26300.10251. This build is above the minimum build documented by winvd 0.0.49, but runtime compatibility has not yet been confirmed.
+
+## Live wallpaper virtual desktop acceptance (not yet implemented)
+
+These checks must remain unchecked until production WorkerW hosting and a production media backend exist.
+
+### Global mode
+
+- [ ] One selected media source is visible behind desktop icons on every virtual desktop.
+- [ ] Desktop icons remain interactive and normal application windows remain above the wallpaper.
+- [ ] Switching desktops does not reset playback position unexpectedly.
+- [ ] Repeated switching does not create duplicate players or orphan HWNDs.
+
+### Per-desktop mode
+
+- [ ] Each desktop can be assigned a different media source.
+- [ ] Switching desktops displays the media assigned to the destination desktop.
+- [ ] Desktop creation, deletion, rename, and reorder preserve correct GUID-keyed assignments.
+- [ ] Playback position follows the documented per-desktop pause/resume policy.
+
+### Recovery and resource lifecycle
+
+- [ ] Explorer restart restores desktop hosting.
+- [ ] Lock/unlock, sleep/resume, resolution changes, and multi-monitor changes recover correctly.
+- [ ] App shutdown joins all desktop-event, host, and media workers.
+- [ ] Player/window/handle/memory use remains bounded during multi-hour playback.

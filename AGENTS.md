@@ -4,7 +4,7 @@ This file is the first-stop project brief for coding agents. Read it before chan
 
 ## Product identity and current stage
 
-Wust is a lightweight Windows desktop wallpaper manager written in Rust. It is in active pre-release development on the dev branch. The current implementation is the static wallpaper and local-library foundation (v0.3 work in progress). Animated wallpaper remains a research/PoC track, not a production feature.
+Wust is a lightweight Windows desktop wallpaper manager written in Rust. It is in active pre-release development on the dev branch. The current user-facing implementation is the static wallpaper and local-library foundation. The root workspace now includes virtual-desktop assignment policy/persistence and a Windows virtual-desktop discovery/event adapter; animated wallpaper hosting and playback remain incomplete. Read docs/README.md and docs/virtual-desktop-architecture.md before changing this area.
 
 Do not describe planned multimedia features as available. Do not claim performance is optimized or measured unless a benchmark/profile log exists for the relevant scenario.
 
@@ -34,8 +34,8 @@ Do not describe planned multimedia features as available. Do not claim performan
 - Import currently performs storage work synchronously and must be profiled/converted to a background task if it causes UI stalls.
 - Thumbnail benchmark harness exists, but no accepted performance baseline is recorded until it is run on a Windows development machine.
 - CPU/memory profiling scripts exist; real workload measurements still need to be captured and committed.
-- An isolated WorkerW/Progman hosting mode is available in `experiments/libmpv-poc/src/bin/native-window.rs` behind the `--desktop` CLI flag. Discovery tries three parameter variants of the undocumented Explorer `0x052C` message, then checks both the classic top-level WorkerW sibling layout and a direct WorkerW child of Progman. The maintainer has visually confirmed looping H.264 playback behind desktop icons on the primary virtual desktop. Switching to another Windows virtual desktop makes the wallpaper disappear; cross-virtual-desktop behavior is a known open issue. Explorer recovery, multi-monitor geometry, and lifecycle stress testing remain open.
-- Production libmpv integration, GIF/video/audio playback, pause/resume, seek, FPS limiting, and animated wallpaper lifecycle are not implemented. Global and per-virtual-desktop live wallpaper are approved product modes but are not implemented; follow `docs/virtual-desktop-architecture.md` before changing the hosting architecture.
+- The isolated experiments/libmpv-poc WorkerW/Progman executable passed a maintainer-run visual smoke test: looping H.264 appears behind desktop icons on the primary virtual desktop. Switching to another Windows virtual desktop makes the presentation disappear. This experiment remains outside the production workspace and does not prove production hosting.
+- Production libmpv integration, GIF/video/audio playback, pause/resume, seek, FPS limiting, WorkerW host routing, and animated wallpaper lifecycle are not implemented. The root workspace now has LiveWallpaperMode, VirtualDesktopSettings, atomic settings persistence in virtual-desktops.json, and a Windows-only winvd adapter for desktop enumeration/current desktop/events. These foundations do not make either live-wallpaper mode functional yet. Follow docs/virtual-desktop-architecture.md.
 - An isolated libmpv Phase A CLI smoke test has passed once on Windows x64 using the mpv v0.42.0 GPL build (API 2.6; H.264 MP4 reached file-loaded/video-reconfig/playback-restart). It used null video output, so it did not display frames; repeat with the official LGPL package and record hashes.
 - An isolated Phase B native HWND presentation executable exists at `experiments/libmpv-poc/src/bin/native-window.rs`. It creates a standalone Win32 window and configures libmpv `vo=gpu` + `wid`; the maintainer has reported smooth visible H.264 playback for 60 seconds using the GPL runtime. The same executable now has a Phase C `--desktop` mode that creates a child window under the discovered WorkerW layer, sized to the primary display. That new mode still requires Windows compile/runtime verification.
 - Multi-monitor wallpaper selection and per-monitor playback are not implemented.
@@ -44,15 +44,15 @@ Do not describe planned multimedia features as available. Do not claim performan
 ## Workspace map
 
 - apps/wust-app: egui/eframe desktop UI, navigation, user interactions, worker orchestration.
-- crates/wust-core: platform-independent image validation, metadata, placement enum, focal point, and final wallpaper rendering.
-- crates/wust-storage: local library manifest, safe managed paths, imports, hashing, thumbnails, favorites, placement persistence, removal.
-- crates/wust-platform-windows: Windows display resolution, rendered BMP persistence, and Windows wallpaper API.
+- crates/wust-core: platform-independent image validation, metadata, placement enum, focal point, final wallpaper rendering, and Global/Per-desktop assignment policy types.
+- crates/wust-storage: local library manifest, safe managed paths, imports, hashing, thumbnails, favorites, placement persistence, removal, and separate atomic virtual-desktop settings persistence.
+- crates/wust-platform-windows: Windows display resolution, rendered BMP persistence, Windows wallpaper API, and a winvd-backed virtual-desktop enumeration/event adapter. WorkerW hosting is not implemented here.
 - docs/: architecture, development, test guides, milestone roadmaps, profiling, multimedia design, and the [virtual desktop architecture contract](docs/virtual-desktop-architecture.md).
 - scripts/: Windows benchmark/CPU-memory profiling helpers plus Git Bash and PowerShell libmpv PoC runners.
 
 Dependency direction:
 - wust-app -> wust-core, wust-storage, wust-platform-windows.
-- wust-storage -> wust-core.
+- wust-storage -> wust-core (including virtual-desktop settings serialization).
 - wust-core must not depend on egui, storage, or Windows APIs.
 - wust-media is a future crate and must not be added until the native-window/render-API presentation PoC, WorkerW feasibility, packaging/licensing review, and resource-lifecycle gates are met.
 
@@ -122,10 +122,10 @@ Keep benchmark/profile outputs with machine specs, build profile, library size, 
 6. Complete Windows manual acceptance and update release-readiness documentation.
 7. Complete Phase A libmpv verification with the official LGPL runtime, GIF + H.264, error cases, repeated runs, and binary hashes (see `docs/multimedia-poc.md`).
 8. Run the Phase B native HWND executable and verify visible playback, resizing, and clean shutdown; then compare against the libmpv render API.
-9. Continue validating the isolated WorkerW/Progman `--desktop` mode: virtual-desktop switching behavior, Explorer restart/recovery, cleanup, primary-display geometry, and multi-monitor support. Primary-desktop behind-icons playback has passed an initial maintainer smoke test. The discovery technique relies on undocumented Explorer behavior.
+9. Move from the isolated WorkerW smoke test to production host lifecycle/routing. The root adapter enumerates desktops and emits desktop lifecycle/switch events through winvd; validate on Windows 11 26H2 build 26300.10251 and supported stable builds, then implement Global/Per-desktop routing, Explorer recovery, cleanup, and multi-monitor geometry.
 10. Complete packaging/licensing, codec coverage, and long-run resource tests before designing a production `wust-media` crate.
 11. Only then consider `wust-media` with a worker-owned libmpv session, typed commands/events, pause/resume, seeking, volume/mute, and FPS pacing.
 
 ## Required handoff discipline
 
-Before coding, inspect the relevant implementation and tests. After coding, run or inspect CI. Distinguish clearly between implemented, tested, profiled, and merely planned. Update docs when the behavior or architecture changes. Do not silently change manifest semantics or user data paths.
+Before coding, read docs/README.md, then inspect the relevant implementation and tests. docs/technical-spec.md and docs/release-readiness-v0.2.md are historical snapshots. After coding, run or inspect CI. Distinguish clearly between implemented, tested, profiled, and merely planned. Update docs when the behavior or architecture changes. Do not silently change manifest semantics or user data paths.

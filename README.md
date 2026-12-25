@@ -2,7 +2,7 @@
 
 A lightweight desktop wallpaper manager for Windows, built with Rust.
 
-Wust is in active pre-release development. The current focus is the static wallpaper and local-library foundation (v0.3 work in progress). Animated wallpaper is planned research, not an available feature.
+Wust is in active pre-release development. The production application currently delivers static wallpaper and local-library management. The root workspace now also contains virtual-desktop policy, persistence, and a Windows desktop-event adapter; live animated wallpaper hosting and playback are not yet available.
 
 ## Current capabilities
 
@@ -22,13 +22,15 @@ Import currently remains synchronous and is a known profiling target.
 - **v0.1 — Static wallpaper foundation:** implemented.
 - **v0.2 — UI refinement and metadata:** implemented; see [testing guide](docs/testing.md) and [release-readiness audit](docs/release-readiness-v0.2.md).
 - **v0.3 — Wallpaper management:** local library, import, duplicate detection, thumbnails, favorites, safe removal, and crop placement are implemented in the dev branch; validation and Windows acceptance work continue. See [v0.3 roadmap](docs/roadmap-v0.3.md).
-- **v0.4 — Animated wallpapers:** isolated Phase A runtime/decode and Phase B visible H.264 playback have passed maintainer-run Windows tests using the GPL package. The isolated Phase C PoC now includes an experimental `--desktop` WorkerW host mode, but it still needs Windows compile/runtime validation. Animated wallpaper is not a production feature; LGPL verification, GIF testing, stability checks, and production integration remain open. See [v0.4 roadmap](docs/roadmap-v0.4.md) and the [PoC run guide](experiments/libmpv-poc/README.md).
+- **v0.4 — Animated wallpapers:** isolated Phase A runtime/decode, Phase B visible H.264 playback, and primary-desktop WorkerW visual smoke have passed maintainer-run Windows tests using the GPL package. The root workspace now contains Global/Per-desktop assignment models, persistent settings, and a winvd-backed virtual-desktop adapter. These are infrastructure only: WorkerW routing, live playback, mode UI, LGPL verification, GIF support, Explorer recovery, multi-monitor behavior, and stability acceptance remain open. See [v0.4 roadmap](docs/roadmap-v0.4.md) and the [PoC run guide](experiments/libmpv-poc/README.md).
 
 ## Data and safety
 
 On Windows, the managed library is stored under the user's LocalAppData Wust directory. Importing copies files into Wust storage and never moves, modifies, or deletes the original source. Removing an entry deletes only Wust-managed copies. The manifest stores metadata and relative paths; generated JPEG thumbnails have a maximum dimension of 480 px.
 
 ## Documentation
+
+Start with the [documentation index](docs/README.md) for the recommended reading order and status of project documents.
 
 - [Agent handoff and project operating guide](AGENTS.md) — current capabilities, architecture, workflow, and next steps for coding agents.
 - [Architecture](docs/architecture.md)

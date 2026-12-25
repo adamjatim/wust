@@ -1,7 +1,7 @@
 # v0.4.0 design — Animated Wallpapers
 
 **Milestone:** v0.4.0  
-**Status:** Phase A runtime smoke, Phase B visible H.264 playback in a standalone native HWND window, and a first Phase C WorkerW visual smoke test have passed maintainer-run tests on Windows x64 using the GPL runtime. The live wallpaper is visible behind desktop icons on the primary virtual desktop, but disappears when switching to another Windows virtual desktop. Cross-virtual-desktop behavior is now a known open hosting requirement. LGPL verification, resize/shutdown stress tests, Explorer recovery, and multi-monitor validation remain open  
+**Status:** Phase A runtime smoke, Phase B visible H.264 playback in a standalone native HWND window, and Phase C primary-desktop WorkerW visual smoke have passed maintainer-run tests using the GPL runtime. The root workspace now includes Global/Per-desktop policy and persistence plus a winvd virtual-desktop adapter. Production WorkerW routing and playback are not implemented. Cross-desktop behavior, LGPL verification, Explorer recovery, multi-monitor support, and lifecycle stress remain open  
 **Target branch:** `dev`  
 **Current capability:** static image wallpapers only; GIF and video playback are not implemented.
 
@@ -23,13 +23,13 @@ The first implementation target is Windows x64. The design must keep the media e
 - Playback state and actionable error reporting.
 - Configurable frame-rate cap / playback pacing.
 - Correct cleanup on replacement, application shutdown, display changes, and suspend/resume.
-- Windows desktop hosting proof of concept using WorkerW/Progman.
+- Windows desktop hosting using WorkerW/Progman, including both Global and Per-desktop virtual-desktop policies.
 - Resource and stability measurements for long-running playback.
 
 ### Not in the first implementation
 
 - Audio-reactive wallpapers.
-- Playlists, schedules, and per-monitor independent playlists.
+- Playlists, schedules, and independent per-monitor playlists (separate from Global/Per-desktop virtual desktop modes).
 - Streaming URLs or network playback.
 - User-authored shaders and post-processing.
 - Transcoding or media editing.
@@ -208,8 +208,8 @@ Integration begins only after the playback PoC and Windows hosting PoC expose co
 1. Repeat Phase A with the official LGPL runtime, GIF + H.264 samples, error cases, repeated runs, and recorded hashes. Current evidence and commands are in `experiments/libmpv-poc/README.md`.
 2. Extend Phase B validation with GIF, resize, explicit window close, repeated load/stop, and clean libmpv teardown. The executable is intentionally separate from eframe.
 3. Compare native embedding with the current libmpv render API after verifying eframe's resolved renderer features and context constraints.
-4. Compile and manually validate the independent WorkerW/Progman `--desktop` PoC mode. Initial primary-virtual-desktop visual smoke test now passes; continue with virtual-desktop switching, Explorer restart/recovery, and multi-monitor validation. The WorkerW discovery technique relies on undocumented Explorer behavior.
-5. Investigate Windows virtual desktop hosting separately. Decide whether one live wallpaper should appear on every virtual desktop or whether each desktop may have independent wallpaper state; avoid undocumented internal shell APIs without a compatibility review.
+4. Treat the isolated WorkerW/Progman PoC as evidence only: primary-desktop behind-icons playback passed a maintainer smoke test; switching virtual desktops hides the presentation. Move host discovery/routing into the production Windows platform crate only after defining lifecycle and recovery behavior.
+5. Implement both approved Windows virtual desktop modes using the root wust-platform-windows adapter: Global (one media source visible on every desktop) and Per-desktop (stable desktop GUID to media assignment). Policy and persistence contracts are already in wust-core and wust-storage. Validate winvd compatibility on Windows 11 26H2 build 26300.10251 and supported stable builds; its internal COM interfaces remain a compatibility risk.
 6. Record compatibility decisions and choose the final presentation path.
 7. Add `wust-media` with typed commands/events and deterministic worker lifecycle only after presentation, hosting, and licensing gates pass.
 8. Add animated media metadata and preferences to storage with schema migration tests.

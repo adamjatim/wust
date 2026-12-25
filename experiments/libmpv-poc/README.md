@@ -1,6 +1,6 @@
 # Wust libmpv runtime PoC
 
-This experiment is intentionally outside the production workspace. It dynamically loads the native libmpv shared library and does not add libmpv to the Wust application or link it at build time.
+This is a historical, isolated experiment intentionally excluded from the production workspace. It dynamically loads the native libmpv shared library and does not add libmpv to the Wust application or link it at build time. Production virtual-desktop policy, persistence, and a Windows desktop-event adapter now live under the root workspace; this experiment remains evidence for standalone playback and WorkerW presentation only.
 
 ## What it proves
 

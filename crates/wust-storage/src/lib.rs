@@ -8,7 +8,7 @@ use sha2::{Digest, Sha256};
 use tempfile::NamedTempFile;
 use thiserror::Error;
 use uuid::Uuid;
-use wust_core::{load_image, FocalPoint, WallpaperPlacement};
+use wust_core::{load_image, FocalPoint, VirtualDesktopSettings, WallpaperPlacement, VIRTUAL_DESKTOP_SETTINGS_SCHEMA_VERSION};
 
 /// Current on-disk manifest schema understood by this version of Wust.
 pub const MANIFEST_SCHEMA_VERSION: u32 = 1;
@@ -72,6 +72,8 @@ pub enum StorageError {
     UnsupportedImageFormat,
     #[error("The managed file could not be safely resolved beneath the library directory.")]
     UnsafeManagedPath,
+    #[error("Unsupported virtual desktop settings schema version {found}; this version supports {supported}.")]
+    UnsupportedVirtualDesktopSettingsSchema { found: u32, supported: u32 },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -116,6 +118,48 @@ impl LibraryStore {
     pub fn manifest_path(&self) -> PathBuf {
         self.root.join(MANIFEST_FILE_NAME)
     }
+    pub fn virtual_desktop_settings_path(&self) -> PathBuf {
+        self.root.join("virtual-desktops.json")
+    }
+
+    /// Loads live-wallpaper assignment settings, returning defaults on first launch.
+    pub fn load_virtual_desktop_settings(&self) -> Result<VirtualDesktopSettings, StorageError> {
+        let path = self.virtual_desktop_settings_path();
+        if !path.is_file() {
+            return Ok(VirtualDesktopSettings::default());
+        }
+        let contents = fs::read_to_string(path)?;
+        let settings: VirtualDesktopSettings = serde_json::from_str(&contents)?;
+        if settings.schema_version != VIRTUAL_DESKTOP_SETTINGS_SCHEMA_VERSION {
+            return Err(StorageError::UnsupportedVirtualDesktopSettingsSchema {
+                found: settings.schema_version,
+                supported: VIRTUAL_DESKTOP_SETTINGS_SCHEMA_VERSION,
+            });
+        }
+        Ok(settings)
+    }
+
+    /// Atomically persists live-wallpaper mode and virtual-desktop assignments.
+    pub fn save_virtual_desktop_settings(
+        &self,
+        settings: &VirtualDesktopSettings,
+    ) -> Result<(), StorageError> {
+        if settings.schema_version != VIRTUAL_DESKTOP_SETTINGS_SCHEMA_VERSION {
+            return Err(StorageError::UnsupportedVirtualDesktopSettingsSchema {
+                found: settings.schema_version,
+                supported: VIRTUAL_DESKTOP_SETTINGS_SCHEMA_VERSION,
+            });
+        }
+        fs::create_dir_all(&self.root)?;
+        let serialized = serde_json::to_vec_pretty(settings)?;
+        let mut temporary = NamedTempFile::new_in(&self.root)?;
+        temporary.write_all(&serialized)?;
+        temporary.as_file().sync_all()?;
+        temporary.persist(self.virtual_desktop_settings_path())
+            .map_err(|error| error.error)?;
+        Ok(())
+    }
+
 
     pub fn load_manifest(&self) -> Result<LibraryManifest, StorageError> {
         let mut file = File::open(self.manifest_path())?;
@@ -647,4 +691,43 @@ mod tests {
         assert_eq!(fs::read(source).unwrap(), original);
         assert!(store.load_manifest().unwrap().entries.is_empty());
     }
+
+    #[test]
+    fn virtual_desktop_settings_default_and_round_trip() {
+        let temp = tempdir().unwrap();
+        let store = LibraryStore::open(temp.path().join("store")).unwrap();
+        let mut settings = store.load_virtual_desktop_settings().unwrap();
+        assert_eq!(settings, VirtualDesktopSettings::default());
+        settings.set_global_media(Some("global-media".to_owned()));
+        settings.assign_desktop("desktop-guid-a", Some("media-a".to_owned()));
+        settings.assign_desktop("desktop-guid-b", Some("media-b".to_owned()));
+        store.save_virtual_desktop_settings(&settings).unwrap();
+        let reopened = LibraryStore::open(store.root()).unwrap();
+        assert_eq!(reopened.load_virtual_desktop_settings().unwrap(), settings);
+    }
+
+    #[test]
+    fn virtual_desktop_settings_reject_unknown_schema() {
+        let temp = tempdir().unwrap();
+        let store = LibraryStore::open(temp.path().join("store")).unwrap();
+        fs::write(store.virtual_desktop_settings_path(),
+            r#"{"schema_version":99,"mode":"global"}"#).unwrap();
+        assert!(matches!(
+            store.load_virtual_desktop_settings(),
+            Err(StorageError::UnsupportedVirtualDesktopSettingsSchema { found: 99, .. })
+        ));
+    }
+
+    #[test]
+    fn virtual_desktop_settings_are_independent_from_library_manifest() {
+        let temp = tempdir().unwrap();
+        let store = LibraryStore::open(temp.path().join("store")).unwrap();
+        let mut settings = VirtualDesktopSettings::default();
+        settings.set_global_media(Some("media-a".to_owned()));
+        store.save_virtual_desktop_settings(&settings).unwrap();
+        assert!(store.manifest_path().is_file());
+        assert!(store.virtual_desktop_settings_path().is_file());
+        assert!(store.load_manifest().unwrap().entries.is_empty());
+    }
+
 }

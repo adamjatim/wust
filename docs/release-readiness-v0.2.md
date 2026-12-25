@@ -2,7 +2,7 @@
 
 **Target:** v0.2.0 — UI Refinement  
 **Audit basis:** repository state on the dev branch when this document was prepared.  
-**Status:** pre-release review; this document does not authorize a release, tag, or merge to main.
+**Status:** historical pre-release review snapshot. It does not describe the current CI workflow or authorize a release, tag, or merge to main. See the current testing guide and documentation index.
 
 ## 1. Scope delivered in the codebase
 

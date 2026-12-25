@@ -1,4 +1,6 @@
-# Wust technical specification (initial)
+# Wust technical specification (initial / historical)
+
+> Historical MVP 0.1 design snapshot. For the current implementation, use architecture.md, the documentation index, and the versioned roadmaps. This document records the original constraints and must not override newer implementation contracts.
 
 ## Product goals
 

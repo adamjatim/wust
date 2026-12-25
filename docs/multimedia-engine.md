@@ -1,6 +1,6 @@
 # Multimedia engine design (planned)
 
-**Status:** architecture proposal; no libmpv dependency or playback implementation has been merged. See [the v0.4 roadmap](roadmap-v0.4.md) for parallel proof-of-concept tracks, rendering compatibility gates, licensing checks, and release acceptance criteria.
+**Status:** architecture proposal. No production libmpv dependency or playback implementation has been merged. The production workspace now contains virtual-desktop policy, persistence, and a Windows desktop-event adapter; see virtual-desktop-architecture.md. See [the v0.4 roadmap](roadmap-v0.4.md) for parallel proof-of-concept tracks, rendering compatibility gates, licensing checks, and release acceptance criteria.
 
 ## Goals
 
@@ -19,7 +19,7 @@ Planned capabilities:
 
 ## Proposed workspace boundary
 
-Add a wust-media crate after profiling and the WorkerW proof of concept:
+Add a wust-media crate after render-path, WorkerW hosting, licensing, and lifecycle gates are met:
 
     apps/wust-app
       - wust-core
@@ -31,7 +31,7 @@ Add a wust-media crate after profiling and the WorkerW proof of concept:
            - audio policy
            - frame pacing / telemetry
 
-wust-media owns media-engine lifecycle and a narrow playback API. wust-app sends commands and renders controls; it must not own raw decoder threads. wust-platform-windows owns desktop-window hosting and native presentation integration. Keep the platform-independent media policy separate from Windows WorkerW behavior.
+wust-media owns media-engine lifecycle and a narrow playback API. wust-app sends commands and renders controls; it must not own raw decoder threads. wust-platform-windows owns desktop-window hosting, virtual-desktop discovery/events, and native presentation integration. Keep the platform-independent media policy separate from Windows WorkerW behavior.
 
 ## Engine model
 
@@ -76,3 +76,8 @@ Do not add libmpv to the production dependency graph until the static wallpaper 
 5. Add persistent media library metadata and playback preferences.
 6. Prototype WorkerW desktop hosting behind wust-platform-windows.
 7. Run multi-hour stability and resource profiling before release.
+
+
+## Virtual desktop integration
+
+The media engine must not know about Windows desktop GUIDs. The app/orchestrator resolves the active mode and media identifier through wust-core::VirtualDesktopSettings; wust-platform-windows supplies typed desktop events; wust-storage persists assignments. A future wust-media worker receives only media/session commands and a presentation target abstraction. Do not create one player per desktop without a bounded resource policy.

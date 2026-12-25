@@ -7,7 +7,7 @@ Wust is a Windows desktop wallpaper manager built as a small Rust workspace. The
 1. **wust-app** owns the eframe/egui desktop UI, page navigation, user interactions, and worker orchestration.
 2. **wust-core** contains platform-independent image validation, metadata extraction, focal/crop settings, and exact-resolution wallpaper rendering.
 3. **wust-storage** owns the local wallpaper library's filesystem layout, import transactions, thumbnails, favorites, placement metadata, and versioned manifest.
-4. **wust-platform-windows** contains Windows display discovery, wallpaper image persistence, and Windows desktop wallpaper API integration.
+4. **wust-platform-windows** contains Windows display discovery, wallpaper image persistence, Windows desktop wallpaper API integration, and a Windows 11 virtual-desktop adapter based on winvd.
 5. **wust-media** is a proposed future crate; it does not exist in the current workspace.
 
 Dependency direction:
@@ -16,8 +16,9 @@ Dependency direction:
       - wust-core
       - wust-storage -> wust-core
       - wust-platform-windows -> wust-core
+            - winvd (Windows target only; internal Windows virtual desktop API wrapper)
 
-wust-core must not depend on egui, storage, or Windows APIs.
+wust-core must not depend on egui, storage, or Windows APIs. LiveWallpaperMode and VirtualDesktopSettings are platform-independent policy/data contracts.
 
 ## Static wallpaper flow
 
@@ -70,3 +71,14 @@ UI texture creation/upload occurs on the UI thread, but the pixel payload is bou
 ## Future multimedia architecture
 
 Animated wallpaper support is not implemented. See [multimedia-engine.md](multimedia-engine.md) for the engine proposal and [v0.4 roadmap](roadmap-v0.4.md) for the proof-of-concept gates, parallel work tracks, and acceptance criteria. The intended boundary is a future wust-media crate owning a libmpv session on a dedicated worker thread, while wust-platform-windows owns WorkerW/Progman desktop hosting. GIF, video, audio, pause/resume, seek, volume, and FPS pacing are planned capabilities only.
+
+
+## Virtual desktop policy and platform adapter
+
+The root workspace contains the first production foundation for two approved policies: Global resolves one media identifier for every desktop; Per-desktop resolves a stable desktop GUID to its own media identifier.
+
+wust-core::VirtualDesktopSettings stores this policy without Windows types. wust-storage persists it separately from the image-library manifest in virtual-desktops.json using atomic replacement and an independent schema version. Switching modes preserves dormant assignments.
+
+On Windows, wust-platform-windows wraps winvd behind Wust-owned VirtualDesktop, VirtualDesktopEvent, and listener types. The adapter enumerates desktops, identifies the current desktop, and receives create/destroy/switch/rename/reorder notifications. It does not yet host WorkerW windows, pin a wallpaper surface, or control playback. The API relies on internal Windows interfaces and must fail gracefully on unsupported builds.
+
+See [virtual desktop architecture](virtual-desktop-architecture.md) for the complete contract and acceptance criteria.

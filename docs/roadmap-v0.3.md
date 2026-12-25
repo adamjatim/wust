@@ -1,7 +1,7 @@
 # v0.3.0 design — Local Wallpaper Library
 
 **Milestone:** v0.3.0  
-**Status:** implementation baseline  
+**Status:** implementation baseline delivered on dev; remaining checklist items are validation/acceptance work. Virtual-desktop and animated-media features belong to v0.4, not this milestone.  
 **Target branch:** `dev`
 
 ## 1. Goal and scope

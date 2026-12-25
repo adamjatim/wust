@@ -1,6 +1,6 @@
 # Virtual desktop architecture and implementation contract
 
-**Status:** Approved product behavior; implementation is not yet present in the production workspace.
+**Status:** Product behavior approved. Core policy types, independent atomic settings persistence, and a Windows virtual-desktop discovery/event adapter are implemented in the production workspace. WorkerW hosting/routing and live media playback are not implemented.
 **Scope:** Windows virtual desktops, live wallpaper hosting, media assignment, and the boundary between the UI, platform adapter, and future media engine.
 
 This document is the implementation contract for coding agents. It deliberately distinguishes observed PoC behavior, public Windows APIs, internal Windows APIs, and production acceptance. Do not mark either mode implemented until its end-to-end Windows acceptance tests pass.
@@ -19,11 +19,11 @@ The UI must let the user switch modes. Changing modes must not delete media or s
 ### Production workspace
 
 - `wust-app`: eframe/egui UI, navigation, worker orchestration, and persisted UI preferences.
-- `wust-core`: platform-independent image validation, metadata, placement, focal point, and static wallpaper rendering.
-- `wust-storage`: imported image library, manifest, thumbnails, favorites, and placement metadata.
-- `wust-platform-windows`: currently static wallpaper application through the Windows wallpaper API.
+- `wust-core`: platform-independent image validation, metadata, placement, focal point, static wallpaper rendering, and LiveWallpaperMode / VirtualDesktopSettings policy types.
+- `wust-storage`: imported image library, manifest, thumbnails, favorites, placement metadata, and separate virtual-desktops.json settings persistence with atomic writes.
+- `wust-platform-windows`: static wallpaper application plus a Windows-only winvd adapter for desktop enumeration, current desktop lookup, and typed desktop events.
 - There is no production `wust-media` crate, no live playback manager, and no production WorkerW host manager.
-- The production app does not currently expose a live-wallpaper mode selector or persistent virtual-desktop media assignments.
+- The production app does not yet expose a live-wallpaper mode selector, route WorkerW hosts, or start media playback. Assignment policy and persistence APIs are available for subsequent UI/orchestration work.
 
 ### Isolated experiment
 
@@ -45,7 +45,7 @@ This public interface does not provide a complete desktop enumeration/current-de
 
 ### Internal API candidate
 
-The Rust crate `winvd` (MIT, currently documented as 0.0.49) exposes desktop enumeration, current desktop lookup, desktop-change notifications, and window pinning. These features rely on reverse-engineered/internal Windows virtual desktop interfaces. The dependency is a candidate adapter, not a compatibility guarantee.
+The Rust crate winvd 0.0.49 (MIT) is now used by the Windows platform adapter for enumeration, current desktop lookup, and notifications. Its documentation states a minimum Windows 11 build of 26100.2605. These features rely on internal Windows virtual desktop interfaces; compatibility with the maintainer's 26H2 build 26300.10251 is not runtime-verified. Wust does not currently call its pinning or desktop-switch operations.
 
 Before adopting it in production:
 
@@ -131,11 +131,11 @@ Persist a versioned configuration object, conceptually:
 }
 ```
 
-This is a conceptual schema, not a committed manifest format. Use the existing storage migration conventions before adding fields. Desktop GUIDs are opaque identifiers; do not persist display names or numeric indices as identity. Missing/deleted library entries must resolve to an unassigned state with a recoverable UI message, never crash or delete user media.
+This conceptual shape is represented by wust_core::VirtualDesktopSettings and persisted separately in virtual-desktops.json (schema version 1). The library manifest schema remains unchanged. Desktop GUIDs are opaque identifiers; do not persist display names or numeric indices as identity. Missing/deleted library entries must resolve to an unassigned state with a recoverable UI message, never crash or delete user media.
 
 ## Implementation sequence
 
-1. **Platform adapter spike:** evaluate `winvd` behind a private Windows-only adapter; enumerate desktops, get current GUID, subscribe to desktop-change events, and verify orderly listener shutdown.
+1. **Platform adapter spike:** implemented in the root workspace using winvd 0.0.49 behind a private Windows-only adapter. Windows compile/runtime validation, event delivery, and orderly listener shutdown remain to be recorded.
 2. **Host routing:** on desktop change, rediscover/validate the active WorkerW host and safely reparent or recreate the host HWND. Confirm desktop icons remain interactive and application windows remain above wallpaper.
 3. **Global mode:** prove pinning or active-host rehosting across at least two virtual desktops. Verify identical media and the agreed playback-position policy.
 4. **Per-desktop mode:** persist GUID-keyed assignments, create/switch/destroy assignments, handle desktop reorder and deletion, and verify each desktop's media.
@@ -176,3 +176,12 @@ This is a conceptual schema, not a committed manifest format. Use the existing s
 - [Microsoft: MoveWindowToDesktop](https://learn.microsoft.com/windows/win32/api/shobjidl_core/nf-shobjidl_core-ivirtualdesktopmanager-movewindowtodesktop)
 - [Raymond Chen: Virtual desktops are an end-user window management feature, not a programmatic one](https://devblogs.microsoft.com/oldnewthing/20201123-00/?p=104476)
 - [winvd crate documentation](https://docs.rs/winvd/latest/winvd/)
+
+
+## Implemented root-workspace contracts
+
+- wust-core/src/virtual_desktop.rs: LiveWallpaperMode::{Global, PerDesktop}, stable-ID assignment map, optional global media ID, and last-known per-desktop playback position. Unit tests cover both resolution policies, mode switching without losing dormant assignments, blank IDs, and JSON round trips.
+- wust-storage: LibraryStore::load_virtual_desktop_settings and save_virtual_desktop_settings. Settings are written to virtual-desktops.json independently from manifest.json; writes use a temporary sibling file and atomic replacement. Unknown schema versions are rejected.
+- wust-platform-windows: enumerate_virtual_desktops, current_virtual_desktop, and listen_virtual_desktop_events. GUIDs are normalized to lowercase hyphenated strings. The listener owns and joins its native and mapping threads on drop.
+
+These APIs are infrastructure, not a completed live wallpaper feature. No production player or WorkerW host is started by the current UI.

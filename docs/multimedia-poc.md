@@ -1,7 +1,7 @@
 # libmpv proof of concept — implementation plan
 
 **Target:** Windows x64  
-**Status:** Phase A runtime smoke, Phase B visible native-window playback, and the first Phase C WorkerW desktop-host smoke test have passed maintainer-run Windows x64 tests using the mpv v0.42.0 GPL build. The maintainer confirmed that H.264 video renders behind desktop icons on the primary virtual desktop and that the PoC reaches its clean runtime-limit shutdown. Switching to another Windows virtual desktop makes the wallpaper presentation disappear; cross-virtual-desktop behavior is not implemented or validated. The intended LGPL build still needs separate verification. No libmpv dependency or native binary has been added to the production workspace.  
+**Status:** Phase A runtime smoke, Phase B visible native-window playback, and the first Phase C WorkerW desktop-host smoke test have passed maintainer-run Windows x64 tests using the mpv v0.42.0 GPL build. The maintainer confirmed that H.264 video renders behind desktop icons on the primary virtual desktop and that the PoC reaches its clean runtime-limit shutdown. Switching to another Windows virtual desktop makes the wallpaper presentation disappear; cross-virtual-desktop behavior is not implemented or validated. The intended LGPL build still needs separate verification. No libmpv dependency or native binary has been added to the production workspace. The root workspace now includes platform-independent Global/Per-desktop assignment models, atomic settings persistence, and a Windows-only winvd adapter for desktop enumeration and events; these do not implement playback or WorkerW routing.  
 **Related roadmap:** [v0.4 animated wallpaper](roadmap-v0.4.md)
 
 ## 1. Current technical facts
@@ -94,7 +94,7 @@ Playback and desktop hosting remain separate modules. A successful standalone HW
 
 The first WorkerW smoke test is confirmed only on the virtual desktop where the PoC starts. The host is a child HWND of an Explorer `WorkerW`; when Windows switches virtual desktops, that shell host may no longer be the visible desktop surface, so the child wallpaper is not visible on the newly active desktop. This is currently an observed limitation, not a supported cross-desktop behavior.
 
-Do not try to solve this by calling `IVirtualDesktopManager::MoveWindowToDesktop` on the child HWND: the documented API operates on top-level windows and is intended to move an auxiliary window alongside its owning application's window, not to pin a wallpaper child to every desktop. Avoid undocumented `IVirtualDesktopManagerInternal` interfaces until a separately justified compatibility decision exists. First decide whether Wust requires one identical live wallpaper on every virtual desktop or independent wallpaper state per desktop, then prototype and validate the least invasive supported hosting strategy. Record whether the PoC process and libmpv playback remain alive while the wallpaper is hidden.
+Do not try to solve this by calling `IVirtualDesktopManager::MoveWindowToDesktop` on the child HWND: the documented API operates on top-level windows and is intended to move an auxiliary window alongside its owning application's window, not to pin a wallpaper child to every desktop. Avoid undocumented `IVirtualDesktopManagerInternal` interfaces until a separately justified compatibility decision exists. The product decision is now to support both modes: Global (one media source on every desktop) and Per-desktop (one assignment per stable desktop GUID). The root workspace has the policy/persistence contract and a winvd-backed event adapter. Next implement production WorkerW host routing for both modes, then record whether the existing PoC process and libmpv playback remain alive while its wallpaper is hidden.
 
 ## 4. Experiment layout
 
@@ -114,7 +114,7 @@ scripts/
   test-libmpv-poc.sh
 ```
 
-The experiment is deliberately excluded from the root Cargo workspace. The Phase A CLI depends on `libloading`; the optional `native-window` feature adds `windows-sys` only for the Windows presentation binary. Wust's production dependency graph remains unchanged. The root workspace manifest excludes the experiment explicitly.
+The experiment remains excluded from the root Cargo workspace. The Phase A CLI depends on `libloading`; the optional `native-window` feature adds `windows-sys` only for the Windows presentation binary. Production virtual-desktop policy, persistence, and the winvd platform adapter live in the root workspace; libmpv and the PoC's native playback binary remain isolated. The root workspace manifest excludes the experiment explicitly.
 
 ## 5. Required test media
 
