@@ -28,7 +28,7 @@ Record the exact release tag, binary hashes, API version, and license notices us
 
 ### Phase A — runtime and decoding
 
-**Implemented scaffold:** `experiments/libmpv-poc` contains a standalone CLI harness that dynamically loads libmpv, initializes an instance, requests a local file, listens for `file-loaded`, and tears down deterministically. It mutes audio and uses null audio/video outputs, so this is a decode/runtime smoke test rather than visible playback. CI checks that the harness compiles on Linux and Windows; actual DLL loading and codec behavior still require a Windows machine with the selected runtime.
+**Implemented scaffold:** `experiments/libmpv-poc` contains a standalone CLI harness that dynamically loads libmpv, checks the client API version, initializes an instance, requests a local file, listens for `file-loaded`, and tears down deterministically. It mutes audio and uses null audio/video outputs, so this is a decode/runtime smoke test rather than visible playback. CI checks that the harness compiles on Linux and Windows; actual DLL loading and codec behavior still require a Windows machine with the selected runtime.
 
 Build an isolated experiment outside the production workspace. It must:
 
