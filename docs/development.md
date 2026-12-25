@@ -52,14 +52,15 @@ The Windows CI job is required for Windows-specific compilation. Linux checks do
 
 - **Wallpaper:** static PNG/JPEG/WebP/BMP selection, metadata, preview, placement/crop controls, and Windows Apply.
 - **Library:** import still images/GIF/video, search, favorites, removal, missing-file rescan, and thumbnail gallery.
-- **Live:** experimental GIF/video selection and Apply/Pause/Resume/Stop controls. Windows only; currently Global mode and a primary-display WorkerW surface.
+- **Wallpaper:** static and animated media selection, shared placement/crop controls, and contextual live playback controls.
+- **Library:** import still images/GIF/video, search, favorites, removal, missing-file rescan, and thumbnail gallery.
 - **Settings:** System, Light, and Dark theme preference.
 
-Animated media is imported into the same Library manifest as still images. Animated items currently use neutral placeholder thumbnails until frame extraction is implemented.
+Animated media is imported into the same Library manifest as still images. Video thumbnails are extracted from the midpoint when FFmpeg and FFprobe are available; otherwise Wust falls back to a neutral placeholder. Set `WUST_FFPROBE_PATH` and `WUST_FFMPEG_PATH` when the executables are not available through `PATH`. On Windows, live lifecycle diagnostics are written to `%LOCALAPPDATA%\\Wust\\logs\\live-wallpaper.log`.
 
 ## Runtime architecture notes
 
-The app-level LiveWallpaperRuntime starts VirtualDesktopHostRouter with a Global media assignment, starts libmpv against the active route's HWND, and polls route changes from a background orchestration thread. On a route change it captures the last observed playback position/state, shuts down and joins the old player, releases retired host HWND owners, starts a player for the new HWND, and restores the captured state after FileLoaded.
+The app-level LiveWallpaperRuntime starts VirtualDesktopHostRouter with a Global media assignment, starts libmpv against the active route's HWND, and polls route changes from a background orchestration thread. On a route change it captures the last observed playback position/state, starts a destination player while retaining the previous player/host, and releases the retired host only after the new session reports PlaybackRestarted. Commands and playback events are recorded in the local live-wallpaper diagnostic log for long-run and idle testing.
 
 This transition is an implementation, not a claim of seamless or visually correct desktop switching. Known limitations include stale position events during snapshot capture, no router-level invalid-HWND/Explorer restart monitoring, no Per-desktop assignment editor, and no completed multi-monitor or long-run acceptance.
 
