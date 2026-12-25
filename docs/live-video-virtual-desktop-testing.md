@@ -49,6 +49,10 @@ its dependent DLLs are available.
 8. Stop playback and close Wust. Confirm the worker exits and no Wust-owned
    WorkerW child remains.
 
+## Playback-position handoff regression
+
+The runtime uses request-correlated position snapshots when moving between desktop hosts. During manual switching, verify that the destination session resumes near the position observed immediately before the switch, rather than an older queued notification. Repeat switches while playback is active and while paused.
+
 ## Evidence to record
 
 For each run, record:
