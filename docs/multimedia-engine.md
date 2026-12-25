@@ -1,6 +1,6 @@
 # Multimedia engine design (planned)
 
-**Status:** architecture proposal. No production libmpv dependency or playback implementation has been merged. The production workspace now contains virtual-desktop policy, persistence, and a Windows desktop-event adapter; see virtual-desktop-architecture.md. See [the v0.4 roadmap](roadmap-v0.4.md) for parallel proof-of-concept tracks, rendering compatibility gates, licensing checks, and release acceptance criteria.
+**Status:** architecture proposal; no production libmpv dependency or playback implementation has been merged. The production workspace contains virtual-desktop policy, persistence, a Windows desktop-event adapter, WorkerW host, and event-driven host router. Renderer integration and live playback remain unimplemented. See [the v0.4 roadmap](roadmap-v0.4.md) and [the rendering/runtime/lifecycle decision record](rendering-runtime-lifecycle-v0.4.md).
 
 ## Goals
 
@@ -33,6 +33,14 @@ Add a wust-media crate after render-path, WorkerW hosting, licensing, and lifecy
 
 wust-media owns media-engine lifecycle and a narrow playback API. wust-app sends commands and renders controls; it must not own raw decoder threads. wust-platform-windows owns WorkerW child-window hosting, virtual-desktop discovery/events, host lifecycle, and native presentation integration. Keep the platform-independent media policy separate from Windows WorkerW behavior.
 
+## Rendering decision
+
+The current app uses eframe 0.31 without explicitly selecting a renderer in `main.rs`; the workspace configuration does not prove a shared GPU context with libmpv. Do not assume eframe's wgpu device can share resources with libmpv's D3D11 backend.
+
+The initial production candidate is a native libmpv `wid` surface hosted by the WorkerW child HWND, while eframe remains the control plane. This is a separate native presentation surface, not an egui texture. A libmpv OpenGL render API experiment against eframe Glow remains a required compatibility comparison, not proof that wgpu and D3D11 share a device.
+
+See `rendering-runtime-lifecycle-v0.4.md` for the decision matrix, context/thread rules, host/player teardown order, virtual-desktop re-host transaction, and acceptance criteria.
+
 ## Engine model
 
 - One engine session owns one libmpv instance.
@@ -55,6 +63,8 @@ GIF can be supported through libmpv initially if codec/build behavior is validat
 WorkerW/Progman behavior is Windows-specific and needs an isolated proof of concept. Verify behavior across Explorer restart, display topology changes, lock/unlock, sleep/resume, multiple monitors, and DPI changes. The media engine must not assume that a desktop parent window remains valid forever.
 
 ## Dependency and distribution gate
+
+The current runtime candidate is the official mpv v0.42.0 Windows x86_64 libmpv LGPL asset. Its release page labels the Windows LGPL build LGPLv3 and says it is built with `-Dgpl=false` against the LGPL FFmpeg variant. This label does not replace an audit of the actual archive, transitive DLLs, source provenance, hashes, and license notices. Do not bundle the candidate until exact binary-to-source correspondence and obligations for every redistributed dependency are recorded. If source provenance cannot be established, do not redistribute that package.
 
 Before selecting a Rust binding or shipping libmpv binaries, document:
 
