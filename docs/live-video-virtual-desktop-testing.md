@@ -7,9 +7,10 @@ This guide validates the Windows video presentation lifecycle after connecting
 
 - The Wallpaper workspace selects an animated entry from the shared Library and routes it in **Global** mode.
 - Each active virtual desktop receives a fresh WorkerW child HWND.
-- The runtime captures the old libmpv playback position, stops and joins the old
-  playback worker, releases retired HWND owners, and starts a new libmpv session
-  against the destination HWND.
+- The runtime captures the old libmpv playback position and starts a new libmpv
+  session against the destination HWND while retaining the old player/host. Once
+  the destination reports `PlaybackRestarted`, it stops the retired worker and
+  releases its HWND owner.
 - Once the new session reports `FileLoaded`, the runtime restores the playback
   position and paused/playing state.
 - Per-desktop media selection is not yet exposed by the app UI. The core settings
