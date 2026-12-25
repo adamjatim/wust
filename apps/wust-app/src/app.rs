@@ -612,6 +612,37 @@ impl WustApp {
             self.live_status = "Choose an animated item from the Library first.".to_owned();
             return;
         };
+        // Put the video's poster frame on the normal desktop first. The
+        // WorkerW/libmpv surface then covers it as soon as its first frame is
+        // ready, so startup latency never exposes an unrelated old wallpaper.
+        if let (Some(entry), Some(store)) = (self.selected_entry.as_ref(), self.library.as_ref()) {
+            match store.resolve_existing_managed_file("thumbnails", &entry.thumbnail_path) {
+                Ok(poster_path) if poster_path.is_file() => {
+                    let focal =
+                        FocalPoint::new(self.focal_x, self.focal_y).with_zoom(self.crop_zoom);
+                    match wust_platform_windows::apply_static_wallpaper_with_placement(
+                        &poster_path,
+                        self.placement,
+                        focal,
+                    ) {
+                        Ok(saved_path) => append_live_diagnostic(
+                            "poster",
+                            &format!("applied={}", saved_path.display()),
+                        ),
+                        Err(error) => append_live_diagnostic(
+                            "poster",
+                            &format!("apply_failed={error}"),
+                        ),
+                    }
+                }
+                Ok(_) => append_live_diagnostic("poster", "thumbnail_missing"),
+                Err(error) => append_live_diagnostic(
+                    "poster",
+                    &format!("resolve_failed={error}"),
+                ),
+            }
+        }
+
         let video_layout = self.video_layout();
         append_live_diagnostic("apply", &format!("media={}", path.display()));
 
@@ -1026,6 +1057,7 @@ impl WustApp {
         };
         if entry.media_kind.is_animated() {
             self.pending_image = None;
+            self.preview = None;
             self.selected_path = None;
             self.selected_entry = None;
             self.live_media_path = None;
@@ -1827,7 +1859,7 @@ impl eframe::App for WustApp {
                         .as_ref()
                         .is_some_and(|entry| entry.media_kind.is_animated())
                     {
-                        ui.small("Animated media preview uses a placeholder thumbnail; crop settings are applied to the live video when you select Apply live.");
+                        ui.small("The poster frame is used as the desktop background until live playback draws its first frame. Placement settings are applied to the video.");
                     }
                     if let Some(texture) = self.preview.clone() {
                         self.draw_preview(ui, &texture);
