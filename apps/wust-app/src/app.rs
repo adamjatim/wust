@@ -65,7 +65,9 @@ fn capture_live_position(
         return;
     }
 
-    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(500);
+    // The worker services commands every 20 ms; 150 ms leaves scheduling
+    // headroom without adding a half-second stall to a desktop transition.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(150);
     while std::time::Instant::now() < deadline {
         match player.try_recv() {
             Ok(PlaybackEvent::PositionQueried {
@@ -1693,6 +1695,13 @@ impl eframe::App for WustApp {
                         });
                     });
                 egui::CentralPanel::default().show(context, |ui| {
+                    if self
+                        .selected_entry
+                        .as_ref()
+                        .is_some_and(|entry| entry.media_kind.is_animated())
+                    {
+                        ui.small("Animated media preview uses a placeholder thumbnail; crop settings are applied to the live video when you select Apply live.");
+                    }
                     if let Some(texture) = self.preview.clone() {
                         self.draw_preview(ui, &texture);
                     } else {
