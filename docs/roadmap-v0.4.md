@@ -1,7 +1,7 @@
 # v0.4.0 design — Animated Wallpapers
 
 **Milestone:** v0.4.0  
-**Status:** Phase A runtime smoke and Phase B visible H.264 playback in a standalone native HWND window passed maintainer-run tests on Windows x64 using the GPL runtime. Phase C WorkerW host mode is implemented in the isolated PoC but awaits Windows compile and visual runtime validation. LGPL verification, resize/shutdown stress tests, and desktop-host recovery remain open  
+**Status:** Phase A runtime smoke and Phase B visible H.264 playback in a standalone native HWND window passed maintainer-run tests on Windows x64 using the GPL runtime. Phase C WorkerW host discovery now tries multiple Explorer message variants and both classic sibling and direct Progman-child layouts; Windows compile and visual runtime validation are still pending. LGPL verification, resize/shutdown stress tests, and desktop-host recovery remain open  
 **Target branch:** `dev`  
 **Current capability:** static image wallpapers only; GIF and video playback are not implemented.
 
