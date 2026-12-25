@@ -1,7 +1,7 @@
 # libmpv proof of concept — implementation plan
 
 **Target:** Windows x64  
-**Status:** Phase A runtime smoke test and Phase B visible native-window playback have both passed on the maintainer's Windows x64 machine using the mpv v0.42.0 GPL build. The intended LGPL build still needs a separate verification run. The harness remains isolated under `experiments/libmpv-poc`; no libmpv dependency or native binary has been added to the production workspace.  
+**Status:** Phase A runtime smoke and Phase B visible native-window playback have passed maintainer-run Windows x64 tests using the mpv v0.42.0 GPL build. Phase C WorkerW host mode is now implemented in the isolated PoC, but its Windows compile and visual runtime validation are still pending. The intended LGPL build still needs separate verification. No libmpv dependency or native binary has been added to the production workspace.  
 **Related roadmap:** [v0.4 animated wallpaper](roadmap-v0.4.md)
 
 ## 1. Current technical facts
@@ -76,15 +76,19 @@ Start with native HWND embedding to validate that the selected libmpv runtime ca
 
 ### Phase C — Windows desktop host
 
-Only after visible playback works in a standalone window:
+**Implemented, runtime validation pending:** the isolated native-window PoC accepts `--desktop`. It locates `Progman`, sends the commonly used but undocumented Explorer message `0x052C` with a one-second timeout, enumerates top-level windows to find the one containing `SHELLDLL_DefView`, locates the following `WorkerW`, and creates a child host window sized to the primary display. libmpv receives that child HWND through `wid` and continues to use `vo=gpu`.
 
-1. Create a dedicated desktop-host window.
-2. Attach it to the WorkerW/Progman desktop layer.
-3. Verify it remains behind desktop icons.
-4. Verify Explorer restart and host recreation.
-5. Verify multi-monitor, DPI/resolution changes, lock/unlock, and sleep/resume.
+This is a feasibility experiment, not a stable Windows API contract. The technique depends on undocumented Explorer behavior and may differ across Windows builds. It currently targets only the primary display.
 
-Playback and desktop hosting remain separate modules.
+Required manual validation:
+
+1. Confirm the video appears behind desktop icons, not above application windows.
+2. Confirm the desktop remains interactive and icons can be selected.
+3. Let the runtime limit expire and confirm the child window and libmpv session shut down cleanly.
+4. Test Explorer restart and host recreation.
+5. Test multi-monitor, DPI/resolution changes, lock/unlock, and sleep/resume.
+
+Playback and desktop hosting remain separate modules. A successful standalone HWND test does not count as WorkerW validation.
 
 ## 4. Experiment layout
 
@@ -134,6 +138,7 @@ Do not commit media files unless their redistribution license is clear. Document
 - [ ] Window resize and close do not crash or leak the process.
 - [ ] Repeated load/stop cycles return resource counters to a stable range.
 - [ ] The render API experiment follows the required context/thread rules.
+- [ ] WorkerW desktop-host mode compiles and visibly renders behind desktop icons on Windows.
 - [ ] The PoC can be built on a clean Windows x64 machine using documented steps.
 - [ ] Exact third-party versions, binary hashes, and license notices are recorded.
 
