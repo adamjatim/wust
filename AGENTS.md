@@ -48,7 +48,7 @@ Do not describe planned multimedia features as available. Do not claim performan
 - crates/wust-storage: local library manifest, safe managed paths, imports, hashing, thumbnails, favorites, placement persistence, removal.
 - crates/wust-platform-windows: Windows display resolution, rendered BMP persistence, and Windows wallpaper API.
 - docs/: architecture, development, test guides, milestone roadmaps, profiling, multimedia design.
-- scripts/: Windows benchmark and CPU/memory profiling helpers.
+- scripts/: Windows benchmark/CPU-memory profiling helpers plus Git Bash and PowerShell libmpv PoC runners.
 
 Dependency direction:
 - wust-app -> wust-core, wust-storage, wust-platform-windows.
