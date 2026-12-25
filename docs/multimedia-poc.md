@@ -1,7 +1,7 @@
 # libmpv proof of concept — implementation plan
 
 **Target:** Windows x64  
-**Status:** Phase A runtime smoke, Phase B visible native-window playback, and the first Phase C WorkerW desktop-host smoke test have passed maintainer-run Windows x64 tests using the mpv v0.42.0 GPL build. The maintainer confirmed that H.264 video renders behind desktop icons on the primary virtual desktop and that the PoC reaches its clean runtime-limit shutdown. Switching to another Windows virtual desktop makes the wallpaper presentation disappear; cross-virtual-desktop behavior is not implemented or validated. The intended LGPL build still needs separate verification. No libmpv dependency or native binary has been added to the production workspace. The root workspace now includes platform-independent Global/Per-desktop assignment models, atomic settings persistence, a Windows-only winvd adapter, and a WorkerW child-window host lifecycle. The root host still needs manual visual validation and does not implement cross-desktop routing or playback.  
+**Status:** This document records the isolated libmpv PoC and its historical evidence; the PoC remains excluded from the root workspace. Phase A runtime smoke, Phase B visible native-window playback, and the first Phase C WorkerW desktop-host smoke passed maintainer-run Windows x64 tests using the mpv v0.42.0 GPL build. H.264 was observed behind desktop icons on the primary virtual desktop, while switching to another virtual desktop hid the PoC presentation. This experiment does not validate the production app integration. The production workspace now separately contains wust-media, a WorkerW host, a virtual-desktop router, and an app-level LiveWallpaperRuntime. The LGPL runtime and production Windows behavior still require independent verification.  
 **Related roadmap:** [v0.4 animated wallpaper](roadmap-v0.4.md)
 
 ## 1. Current technical facts
@@ -18,7 +18,7 @@
 
 ## 2. Candidate selection
 
-Do not select a production Rust binding yet. The isolated PoC currently uses direct dynamic loading for the small Phase A API surface. Revisit a maintained wrapper or retain a carefully audited FFI layer only after the runtime and rendering experiments identify the required API surface.
+The isolated PoC uses direct dynamic loading for its small Phase A API surface. The production `wust-media` crate also uses dynamic loading behind its worker-owned API; it is separate from this experiment and is the current application integration. Keep both boundaries small and audited. Revisit a maintained wrapper only if it satisfies the workspace MSRV and required API surface.
 
 Use the official mpv **v0.42.0 Windows x86_64 LGPL** package as the distribution-oriented runtime candidate: `libmpv-v0.42.0-x86_64-w64-mingw32-lgpl.zip`. The release page identifies the Windows LGPL assets as LGPLv3, while the GPL assets are GPLv3. Avoid the `git-release` development build for the baseline. Verify the archive's license notices and complete dependency stack; do not infer redistribution obligations from the DLL label alone.
 
