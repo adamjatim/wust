@@ -3,7 +3,10 @@ use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
 use eframe::egui;
-use wust_core::{load_image, FocalPoint, ImageInfo, WallpaperPlacement};
+use wust_core::{
+    load_image, FocalPoint, ImageInfo, LiveWallpaperMode, VirtualDesktopSettings,
+    WallpaperPlacement,
+};
 use wust_storage::{ImportOutcome, LibraryEntry, LibraryStore};
 
 #[cfg(windows)]
@@ -11,7 +14,7 @@ use wust_media::{
     PlaybackCommand, PlaybackConfig, PlaybackController, PlaybackEvent, PresentationTarget,
 };
 #[cfg(windows)]
-use wust_platform_windows::WorkerWHost;
+use wust_platform_windows::VirtualDesktopHostRouter;
 
 struct PendingApply {
     receiver: Receiver<Result<PathBuf, String>>,
@@ -25,6 +28,57 @@ struct LiveWallpaperRuntime {
 }
 
 #[cfg(windows)]
+fn spawn_live_player(
+    host_handle: usize,
+    media_path: &PathBuf,
+) -> Result<PlaybackController, String> {
+    let library_path = std::env::var_os("WUST_LIBMPV_PATH").map(PathBuf::from);
+    let mut player = PlaybackController::spawn(PlaybackConfig {
+        library_path,
+        target: PresentationTarget::NativeWindow(host_handle),
+        muted: true,
+        looping: true,
+    })
+    .map_err(|error| format!("Could not start libmpv: {error}"))?;
+
+    if let Err(error) = player.send(PlaybackCommand::Load(media_path.clone())) {
+        player.shutdown();
+        return Err(format!("Could not load media: {error}"));
+    }
+
+    Ok(player)
+}
+
+#[cfg(windows)]
+fn capture_live_position(
+    player: &PlaybackController,
+    current_position: &mut f64,
+    event_sender: &std::sync::mpsc::Sender<PlaybackEvent>,
+) {
+    if player.send(PlaybackCommand::QueryPosition).is_err() {
+        return;
+    }
+
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(500);
+    while std::time::Instant::now() < deadline {
+        match player.try_recv() {
+            Ok(PlaybackEvent::PositionChanged { seconds }) => {
+                *current_position = seconds;
+                let _ = event_sender.send(PlaybackEvent::PositionChanged { seconds });
+                return;
+            }
+            Ok(event) => {
+                let _ = event_sender.send(event);
+            }
+            Err(TryRecvError::Empty) => {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            Err(TryRecvError::Disconnected) => return,
+        }
+    }
+}
+
+#[cfg(windows)]
 impl LiveWallpaperRuntime {
     fn spawn(media_path: PathBuf) -> Result<Self, String> {
         let (command_sender, command_receiver) = mpsc::channel();
@@ -33,11 +87,19 @@ impl LiveWallpaperRuntime {
         let worker = std::thread::Builder::new()
             .name("wust-live-wallpaper".to_owned())
             .spawn(move || {
-                let host = match WorkerWHost::spawn_primary_display() {
-                    Ok(host) => host,
+                // The UI currently selects one media file, so route it in Global
+                // mode. The router still owns desktop detection and host lifecycle;
+                // per-desktop media resolution can be connected when assignments
+                // are exposed by the library UI.
+                let mut settings = VirtualDesktopSettings::default();
+                settings.set_mode(LiveWallpaperMode::Global);
+                settings.set_global_media(Some("active-live-media".to_owned()));
+
+                let mut router = match VirtualDesktopHostRouter::start(settings) {
+                    Ok(router) => router,
                     Err(error) => {
                         let _ = event_sender.send(PlaybackEvent::Error {
-                            operation: "create desktop host".to_owned(),
+                            operation: "initialize virtual desktop routing".to_owned(),
                             message: error.to_string(),
                         });
                         let _ = event_sender.send(PlaybackEvent::ShutdownComplete);
@@ -45,87 +107,202 @@ impl LiveWallpaperRuntime {
                     }
                 };
 
-                let library_path = std::env::var_os("WUST_LIBMPV_PATH").map(PathBuf::from);
-                let mut player = match PlaybackController::spawn(PlaybackConfig {
-                    library_path,
-                    target: PresentationTarget::NativeWindow(host.native_handle()),
-                    muted: true,
-                    looping: true,
-                }) {
-                    Ok(player) => player,
-                    Err(error) => {
-                        let _ = event_sender.send(PlaybackEvent::Error {
-                            operation: "start playback worker".to_owned(),
-                            message: error.to_string(),
-                        });
-                        drop(host);
-                        let _ = event_sender.send(PlaybackEvent::ShutdownComplete);
-                        return;
-                    }
-                };
-
-                if let Err(error) = player.send(PlaybackCommand::Load(media_path)) {
+                let initial_route = router.current_route();
+                let Some(initial_hwnd) = initial_route.host_handle else {
                     let _ = event_sender.send(PlaybackEvent::Error {
-                        operation: "load media".to_owned(),
-                        message: error.to_string(),
+                        operation: "initialize desktop route".to_owned(),
+                        message: "The active desktop has no video presentation host.".to_owned(),
                     });
-                    player.shutdown();
-                    drop(host);
                     let _ = event_sender.send(PlaybackEvent::ShutdownComplete);
                     return;
-                }
+                };
 
+                let mut current_media_path = media_path;
+                let mut player = match spawn_live_player(initial_hwnd, &current_media_path) {
+                    Ok(player) => Some(player),
+                    Err(message) => {
+                        let _ = event_sender.send(PlaybackEvent::Error {
+                            operation: "start playback worker".to_owned(),
+                            message,
+                        });
+                        router.release_retired_hosts();
+                        let _ = event_sender.send(PlaybackEvent::ShutdownComplete);
+                        return;
+                    }
+                };
+
+                let mut paused = false;
+                let mut playback_position = 0.0_f64;
+                let mut restore_after_load: Option<(f64, bool)> = None;
                 let mut shutting_down = false;
+
                 while !shutting_down {
                     match command_receiver.recv_timeout(std::time::Duration::from_millis(25)) {
                         Ok(PlaybackCommand::Shutdown)
                         | Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
                             shutting_down = true;
                         }
+                        Ok(PlaybackCommand::Load(path)) => {
+                            current_media_path = path.clone();
+                            playback_position = 0.0;
+                            paused = false;
+                            restore_after_load = None;
+                            if let Some(player) = player.as_ref() {
+                                if let Err(error) = player.send(PlaybackCommand::Load(path)) {
+                                    let _ = event_sender.send(PlaybackEvent::Error {
+                                        operation: "load media".to_owned(),
+                                        message: error.to_string(),
+                                    });
+                                }
+                            }
+                        }
+                        Ok(command @ PlaybackCommand::Pause) => {
+                            paused = true;
+                            if let Some(player) = player.as_ref() {
+                                let _ = player.send(command);
+                            }
+                        }
+                        Ok(command @ PlaybackCommand::Resume)
+                        | Ok(command @ PlaybackCommand::Play) => {
+                            paused = false;
+                            if let Some(player) = player.as_ref() {
+                                let _ = player.send(command);
+                            }
+                        }
+                        Ok(command @ PlaybackCommand::SeekSeconds(position)) => {
+                            playback_position = position;
+                            if let Some(player) = player.as_ref() {
+                                let _ = player.send(command);
+                            }
+                        }
                         Ok(command) => {
-                            if let Err(error) = player.send(command) {
-                                let _ = event_sender.send(PlaybackEvent::Error {
-                                    operation: "send playback command".to_owned(),
-                                    message: error.to_string(),
-                                });
-                                shutting_down = true;
+                            if let Some(player) = player.as_ref() {
+                                if let Err(error) = player.send(command) {
+                                    let _ = event_sender.send(PlaybackEvent::Error {
+                                        operation: "send playback command".to_owned(),
+                                        message: error.to_string(),
+                                    });
+                                }
                             }
                         }
                         Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
                     }
 
-                    loop {
-                        match player.try_recv() {
-                            Ok(PlaybackEvent::ShutdownComplete) => {
-                                shutting_down = true;
-                                break;
+                    if shutting_down {
+                        break;
+                    }
+
+                    match router.poll() {
+                        Ok(Some(route)) => {
+                            // Query the old session before stopping it. The old
+                            // HWND remains owned by the router until the player
+                            // worker has terminated and released its native target.
+                            if let Some(old_player) = player.as_ref() {
+                                capture_live_position(
+                                    old_player,
+                                    &mut playback_position,
+                                    &event_sender,
+                                );
                             }
-                            Ok(event) => {
-                                if event_sender.send(event).is_err() {
+
+                            if let Some(mut old_player) = player.take() {
+                                old_player.shutdown();
+                            }
+                            router.release_retired_hosts();
+
+                            if route.media_id.is_some() {
+                                if let Some(hwnd) = route.host_handle {
+                                    match spawn_live_player(hwnd, &current_media_path) {
+                                        Ok(new_player) => {
+                                            player = Some(new_player);
+                                            restore_after_load =
+                                                Some((playback_position, paused));
+                                        }
+                                        Err(message) => {
+                                            let _ = event_sender.send(PlaybackEvent::Error {
+                                                operation: "reattach video to desktop".to_owned(),
+                                                message,
+                                            });
+                                            restore_after_load = None;
+                                        }
+                                    }
+                                }
+                            } else {
+                                restore_after_load = None;
+                            }
+                        }
+                        Ok(None) => {}
+                        Err(error) => {
+                            let _ = event_sender.send(PlaybackEvent::Error {
+                                operation: "monitor virtual desktop".to_owned(),
+                                message: error.to_string(),
+                            });
+                            shutting_down = true;
+                        }
+                    }
+
+                    if let Some(active_player) = player.as_ref() {
+                        loop {
+                            match active_player.try_recv() {
+                                Ok(PlaybackEvent::FileLoaded) => {
+                                    if let Some((position, should_pause)) =
+                                        restore_after_load.take()
+                                    {
+                                        if position > 0.0 {
+                                            let _ = active_player.send(
+                                                PlaybackCommand::SeekSeconds(position),
+                                            );
+                                        }
+                                        if should_pause {
+                                            let _ = active_player.send(PlaybackCommand::Pause);
+                                        }
+                                    }
+                                    if event_sender
+                                        .send(PlaybackEvent::FileLoaded)
+                                        .is_err()
+                                    {
+                                        shutting_down = true;
+                                        break;
+                                    }
+                                }
+                                Ok(PlaybackEvent::PositionChanged { seconds }) => {
+                                    playback_position = seconds;
+                                    if event_sender
+                                        .send(PlaybackEvent::PositionChanged { seconds })
+                                        .is_err()
+                                    {
+                                        shutting_down = true;
+                                        break;
+                                    }
+                                }
+                                Ok(PlaybackEvent::ShutdownComplete) => {
+                                    shutting_down = true;
+                                    break;
+                                }
+                                Ok(event) => {
+                                    if event_sender.send(event).is_err() {
+                                        shutting_down = true;
+                                        break;
+                                    }
+                                }
+                                Err(TryRecvError::Empty) => break,
+                                Err(TryRecvError::Disconnected) => {
                                     shutting_down = true;
                                     break;
                                 }
                             }
-                            Err(TryRecvError::Empty) => break,
-                            Err(TryRecvError::Disconnected) => {
-                                shutting_down = true;
-                                break;
-                            }
                         }
-                    }
-
-                    if !host.is_valid() {
-                        let _ = event_sender.send(PlaybackEvent::Error {
-                            operation: "desktop host".to_owned(),
-                            message: "The WorkerW host HWND became invalid.".to_owned(),
-                        });
-                        shutting_down = true;
                     }
                 }
 
-                // Destroy the player before releasing the HWND it may still target.
-                player.shutdown();
-                drop(host);
+                // The renderer must be fully stopped before any HWND it could
+                // reference is destroyed. Retired and active hosts are released
+                // only after PlaybackController::shutdown has joined libmpv.
+                if let Some(mut active_player) = player.take() {
+                    active_player.shutdown();
+                }
+                router.release_retired_hosts();
+                drop(router);
                 let _ = event_sender.send(PlaybackEvent::ShutdownComplete);
             })
             .map_err(|error| format!("Could not start live wallpaper worker: {error}"))?;
