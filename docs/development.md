@@ -11,7 +11,7 @@
 
 - `apps/wust-app`: eframe/egui UI, navigation, user interaction, and orchestration of static and experimental live workflows.
 - `crates/wust-core`: platform-independent image processing, placement, and virtual-desktop assignment policy.
-- `crates/wust-storage`: managed image library, manifest, and virtual-desktop settings persistence.
+- `crates/wust-storage`: managed still/animated media library, manifest, and virtual-desktop settings persistence.
 - `crates/wust-platform-windows`: Windows wallpaper integration, winvd virtual-desktop adapter, WorkerW host, and host router.
 - `crates/wust-media`: dynamically loaded libmpv worker and typed playback command/event API.
 
@@ -51,11 +51,11 @@ The Windows CI job is required for Windows-specific compilation. Linux checks do
 ## Current application pages
 
 - **Wallpaper:** static PNG/JPEG/WebP/BMP selection, metadata, preview, placement/crop controls, and Windows Apply.
-- **Library:** import, search, favorites, removal, missing-file rescan, and thumbnail gallery.
+- **Library:** import still images/GIF/video, search, favorites, removal, missing-file rescan, and thumbnail gallery.
 - **Live:** experimental GIF/video selection and Apply/Pause/Resume/Stop controls. Windows only; currently Global mode and a primary-display WorkerW surface.
 - **Settings:** System, Light, and Dark theme preference.
 
-Live media is opened from the selected path; it is not imported into the static wallpaper library.
+Animated media is imported into the same Library manifest as still images. Animated items currently use neutral placeholder thumbnails until frame extraction is implemented.
 
 ## Runtime architecture notes
 
@@ -97,7 +97,7 @@ Keep actual outputs in `docs/performance`. Do not claim an optimization or perfo
 - **v0.1:** static wallpaper foundation delivered.
 - **v0.2:** UI refinement and metadata implementation delivered; audit document is historical.
 - **v0.3:** local library and management implementation baseline delivered; acceptance follow-up remains.
-- **v0.4:** media worker, Live page, WorkerW host, and Global-mode route orchestration integrated experimentally; Windows runtime, Explorer recovery, multi-monitor, packaging, and licensing acceptance remain open.
+- **v0.4:** media worker, unified Wallpaper workspace, shared media Library, WorkerW host, and Global-mode route orchestration integrated experimentally; Windows runtime, Explorer recovery, multi-monitor, packaging, and licensing acceptance remain open.
 
 ## Contribution guidance
 
