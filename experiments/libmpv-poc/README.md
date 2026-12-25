@@ -94,7 +94,7 @@ The DLL and media SHA-256 values were not captured for this first manual run. Re
 
 ## Phase B: visible native-window experiment
 
-A separate Windows-only binary creates a normal Win32 top-level window and passes its HWND to libmpv using `wid` with `vo=gpu`. It is deliberately isolated from eframe and the production workspace.
+A separate Windows-only binary creates a normal Win32 top-level window and passes its HWND to libmpv using `wid` with `vo=gpu`. It is deliberately isolated from eframe and the production workspace. The same binary now also exposes an experimental `--desktop` mode described below.
 
 Build from Git Bash on Windows x64:
 
@@ -137,3 +137,36 @@ This confirms visible standalone presentation in the maintainer's environment. I
 5. Begin the separate WorkerW/Progman desktop-hosting PoC; standalone visible H.264 presentation has now been demonstrated.
 
 No DLL, import library, or test media is included in this repository.
+
+
+## Phase C: experimental WorkerW desktop host
+
+The native-window binary now accepts `--desktop`. In this mode it:
+
+1. Locates the shell's `Progman` window.
+2. Sends Explorer's commonly used but **undocumented** `0x052C` message with a bounded timeout.
+3. Enumerates top-level windows, finds the one containing `SHELLDLL_DefView`, then locates the following `WorkerW`.
+4. Creates a visible Win32 child window under that WorkerW and sizes it to the primary display.
+5. Passes the child HWND to libmpv through `wid`, retaining the existing `vo=gpu`, muted audio, and looping configuration.
+
+Build and run from Git Bash on Windows x64:
+
+```bash
+export WUST_LIBMPV_PATH="C:/path/to/libmpv-2.dll"
+export PATH="$(dirname "$WUST_LIBMPV_PATH"):$PATH"
+
+cargo check --manifest-path experiments/libmpv-poc/Cargo.toml --features native-window --bin wust-libmpv-native-window
+
+cargo run --manifest-path experiments/libmpv-poc/Cargo.toml --release --features native-window --bin wust-libmpv-native-window -- \
+  "C:/path/to/sample.mp4" --desktop --runtime-seconds 120
+```
+
+In desktop mode the video is intended to appear on the desktop layer behind the icons. Let the runtime limit expire for the normal shutdown path. The process prints whether the WorkerW host was activated; inspect the desktop visually while it runs.
+
+**Important limitations and safety notes:**
+
+- This is an experiment, not a supported Windows API integration. The `0x052C` message and WorkerW sibling layout are undocumented Explorer behavior and may change between Windows builds or shell configurations.
+- The first implementation covers only the primary display. Multi-monitor geometry, DPI changes, Explorer restart/recovery, lock/unlock, and sleep/resume are not implemented.
+- Do not run this as an elevated process unless necessary; keep it in the same interactive user session as Explorer.
+- The desktop host mode has been committed but is **not yet runtime-validated**. A successful compile alone is insufficient. Confirm that it stays behind desktop icons, does not cover application windows, and exits cleanly after the runtime limit.
+- The previous standalone top-level window test does not count as WorkerW validation.
