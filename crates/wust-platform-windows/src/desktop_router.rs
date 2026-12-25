@@ -50,14 +50,16 @@ pub enum DesktopRouterError {
 /// Owns the virtual-desktop event subscription and the active WorkerW host.
 ///
 /// The router polls the notification channel from its caller's worker thread.
-/// On a desktop switch it resolves the destination desktop's stable GUID, creates
-/// a fresh WorkerW child host, then replaces the previous host. This avoids
-/// assuming that a child HWND remains visible after a virtual desktop switch.
+/// On a desktop switch it resolves the destination desktop's stable GUID and
+/// creates a fresh WorkerW child host. The previous host is retained in
+/// `retired_hosts` until the playback consumer has stopped its renderer and
+/// explicitly calls `release_retired_hosts`. This prevents destroying an HWND
+/// while libmpv may still be presenting into it.
 ///
 /// Global mode resolves the same media ID on every desktop. Per-desktop mode
 /// resolves the assignment keyed by the destination desktop GUID. Playback
-/// continuity is the responsibility of the future media worker: on a Global
-/// switch it should retain its session and reattach its renderer to the new HWND.
+/// continuity is implemented by the app-level runtime, which recreates the
+/// libmpv session against the destination HWND and restores its playback state.
 pub struct VirtualDesktopHostRouter {
     settings: VirtualDesktopSettings,
     listener: VirtualDesktopEventListener,
