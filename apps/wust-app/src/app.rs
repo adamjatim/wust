@@ -3,10 +3,9 @@ use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
 use eframe::egui;
-use wust_core::{
-    load_image, FocalPoint, ImageInfo, LiveWallpaperMode, VirtualDesktopSettings,
-    WallpaperPlacement,
-};
+use wust_core::{load_image, FocalPoint, ImageInfo, WallpaperPlacement};
+#[cfg(windows)]
+use wust_core::{LiveWallpaperMode, VirtualDesktopSettings};
 use wust_storage::{ImportOutcome, LibraryEntry, LibraryStore};
 
 #[cfg(windows)]
