@@ -266,8 +266,6 @@ impl LiveWallpaperRuntime {
                                 pre_spawn_teardown_ms =
                                     teardown_started.elapsed().as_millis() as u64;
                             }
-                            pending_transition_timing = None;
-
                             let player_spawn_started = std::time::Instant::now();
                             if route.media_id.is_some() {
                                 if let Some(hwnd) = route.host_handle {
