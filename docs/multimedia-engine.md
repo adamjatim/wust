@@ -1,6 +1,6 @@
 # Multimedia engine design (planned)
 
-**Status:** architecture proposal; no libmpv dependency or playback implementation has been merged.
+**Status:** architecture proposal; no libmpv dependency or playback implementation has been merged. See [the v0.4 roadmap](roadmap-v0.4.md) for parallel proof-of-concept tracks, rendering compatibility gates, licensing checks, and release acceptance criteria.
 
 ## Goals
 
@@ -46,7 +46,7 @@ wust-media owns media-engine lifecycle and a narrow playback API. wust-app sends
 
 ## GIF and video strategy
 
-Start with a proof of concept for a single video file rendered into a test window. Verify libmpv availability, renderer compatibility, event handling, pause/resume, audio mute/volume, and clean shutdown before integrating desktop wallpaper hosting.
+Start with a proof of concept for a single video file rendered into a standalone test window. Verify libmpv availability, renderer compatibility with eframe's active graphics backend, event handling, pause/resume, audio mute/volume, and clean shutdown before integrating desktop wallpaper hosting. The render API is preferred for an application-owned graphics context; native window embedding is only a short-lived experiment until z-order and GUI toolkit behavior are validated.
 
 GIF can be supported through libmpv initially if codec/build behavior is validated. A native GIF decoder can be considered later if it provides a clear footprint or latency advantage. Avoid implementing two independent playback stacks before measurement.
 
