@@ -18,7 +18,7 @@ These facts mean the next step is not to add an untested libmpv dependency direc
 
 ### 2.1 Keep the eframe control plane separate from the wallpaper surface
 
-Wust's eframe window is the control plane: library, media selection, settings, and playback controls. The wallpaper is a separate native Windows surface owned by `wust-platform-windows`.
+Wust's eframe 0.31.1 window is the control plane: library, media selection, settings, and playback controls. Its default native renderer is Glow; wgpu became eframe's default renderer in 0.34.0. The wallpaper is a separate native Windows surface owned by `wust-platform-windows`.
 
 The initial production candidate is:
 
@@ -31,7 +31,7 @@ This is not the same as rendering libmpv frames into an egui texture. It avoids 
 
 ### 2.2 Render API comparison remains a required experiment
 
-libmpv v0.42.0 adds a Direct3D 11 render API backend. The current eframe application does not explicitly select a renderer, and the eframe default path is wgpu. D3D11 and eframe's wgpu device must not be assumed to share textures or synchronization primitives.
+libmpv v0.42.0 adds a Direct3D 11 render API backend. The app locks eframe 0.31.1 and does not explicitly select `NativeOptions::renderer`. The 0.31 line predates the 0.34.0 change that made wgpu the default, so the expected native UI renderer with default features is Glow. Confirm the resolved feature graph and runtime renderer on Windows. The wallpaper's native HWND/VO context is still separate from eframe's GL context; do not assume they share textures or synchronization primitives.
 
 Run these comparisons in an isolated Windows harness before changing the production renderer:
 
@@ -211,7 +211,7 @@ The binary creates the production WorkerW host, starts the worker-owned player w
 
 | Gate | Status | Evidence / next action |
 |---|---|---|
-| eframe renderer identified | Partial | eframe 0.31 dependency found; renderer is not explicitly selected in `main.rs`. Record resolved feature graph on Windows. |
+| eframe renderer identified | Strongly inferred; runtime check pending | Cargo.lock resolves eframe 0.31.1; upstream changed wgpu to the default only in 0.34.0, so default native renderer is Glow. Confirm the resolved feature graph and log/runtime renderer on Windows. |
 | Native HWND presentation | PoC passed | Maintainer observed H.264 behind icons on primary desktop using GPL runtime. Repeat with candidate LGPL runtime. |
 | libmpv render API with eframe | Not tested | Add Glow-context experiment; keep it separate from production WorkerW presentation. |
 | LGPL runtime identity | Candidate identified | v0.42.0 x86_64 LGPL release asset exists; inspect actual archive. |
