@@ -4,6 +4,7 @@ members = [
     "crates/wust-core",
     "crates/wust-platform-windows",
     "crates/wust-storage",
+    "crates/wust-media",
 ]
 exclude = ["experiments/libmpv-poc"]
 resolver = "2"
@@ -16,6 +17,7 @@ repository = "https://github.com/adamjatim/wust"
 
 [workspace.dependencies]
 eframe = { version = "0.31", features = ["persistence"] }
+libloading = "0.8"
 image = { version = "0.25", default-features = false, features = ["bmp", "jpeg", "png", "webp"] }
 rfd = "0.15"
 serde = { version = "1", features = ["derive"] }
