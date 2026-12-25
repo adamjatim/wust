@@ -244,14 +244,22 @@ pub enum PlaybackCommand {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum PlaybackEvent {
-    EngineReady { api_major: u64, api_minor: u64 },
+    EngineReady {
+        api_major: u64,
+        api_minor: u64,
+    },
     StartFile,
     FileLoaded,
     VideoReconfigured,
     PlaybackRestarted,
-    PositionChanged { seconds: f64 },
+    PositionChanged {
+        seconds: f64,
+    },
     /// Response to one explicit position query; request IDs prevent stale-event reuse.
-    PositionQueried { request_id: u64, seconds: f64 },
+    PositionQueried {
+        request_id: u64,
+        seconds: f64,
+    },
     /// Timing breakdown for a virtual-desktop player handoff, measured until
     /// libmpv reports playback restart on the new host.
     DesktopTransitionTiming {
@@ -261,7 +269,10 @@ pub enum PlaybackEvent {
     },
     EndFile,
     ShutdownComplete,
-    Error { operation: String, message: String },
+    Error {
+        operation: String,
+        message: String,
+    },
 }
 
 #[derive(Debug, Error)]
@@ -343,12 +354,28 @@ impl MpvSession {
             ("idle", "yes".to_owned()),
             ("vo", vo.to_owned()),
             ("ao", "auto".to_owned()),
-            ("keepaspect", if config.video_layout.keep_aspect { "yes" } else { "no" }.to_owned()),
+            (
+                "keepaspect",
+                if config.video_layout.keep_aspect {
+                    "yes"
+                } else {
+                    "no"
+                }
+                .to_owned(),
+            ),
             ("panscan", config.video_layout.panscan.to_string()),
             ("video-zoom", config.video_layout.zoom.to_string()),
             ("video-align-x", config.video_layout.align_x.to_string()),
             ("video-align-y", config.video_layout.align_y.to_string()),
-            ("video-unscaled", if config.video_layout.unscaled { "yes" } else { "no" }.to_owned()),
+            (
+                "video-unscaled",
+                if config.video_layout.unscaled {
+                    "yes"
+                } else {
+                    "no"
+                }
+                .to_owned(),
+            ),
             ("mute", if config.muted { "yes" } else { "no" }.to_owned()),
             (
                 "loop-file",
@@ -414,18 +441,41 @@ impl MpvSession {
             || !layout.panscan.is_finite()
             || !(0.0..=1.0).contains(&layout.panscan)
         {
-            return Err("Video layout values must be finite and panscan must be between 0 and 1.".to_owned());
+            return Err(
+                "Video layout values must be finite, alignment must be between -1 and 1, and panscan must be between 0 and 1."
+                    .to_owned(),
+            );
         }
         self.command(
-            &["set", "keepaspect", if layout.keep_aspect { "yes" } else { "no" }],
+            &[
+                "set",
+                "keepaspect",
+                if layout.keep_aspect { "yes" } else { "no" },
+            ],
             "set keepaspect",
         )?;
-        self.command(&["set", "panscan", &layout.panscan.to_string()], "set panscan")?;
-        self.command(&["set", "video-zoom", &layout.zoom.to_string()], "set video-zoom")?;
-        self.command(&["set", "video-align-x", &layout.align_x.to_string()], "set video-align-x")?;
-        self.command(&["set", "video-align-y", &layout.align_y.to_string()], "set video-align-y")?;
         self.command(
-            &["set", "video-unscaled", if layout.unscaled { "yes" } else { "no" }],
+            &["set", "panscan", &layout.panscan.to_string()],
+            "set panscan",
+        )?;
+        self.command(
+            &["set", "video-zoom", &layout.zoom.to_string()],
+            "set video-zoom",
+        )?;
+        self.command(
+            &["set", "video-align-x", &layout.align_x.to_string()],
+            "set video-align-x",
+        )?;
+        self.command(
+            &["set", "video-align-y", &layout.align_y.to_string()],
+            "set video-align-y",
+        )?;
+        self.command(
+            &[
+                "set",
+                "video-unscaled",
+                if layout.unscaled { "yes" } else { "no" },
+            ],
             "set video-unscaled",
         )
     }
@@ -577,7 +627,10 @@ fn handle_command(session: &MpvSession, command: PlaybackCommand, events: &Sende
         }
         PlaybackCommand::QueryPosition { request_id } => match session.position_seconds() {
             Ok(seconds) => {
-                let _ = events.send(PlaybackEvent::PositionQueried { request_id, seconds });
+                let _ = events.send(PlaybackEvent::PositionQueried {
+                    request_id,
+                    seconds,
+                });
                 ("query position", Ok(()))
             }
             Err(message) => ("query position", Err(message)),
@@ -647,8 +700,17 @@ mod tests {
             PlaybackCommand::SetVideoLayout(super::VideoLayout::default()),
             PlaybackCommand::Shutdown,
         ];
-        assert_eq!(commands.len(), 5);
-        let event = PlaybackEvent::PositionQueried { request_id: 7, seconds: 12.5 };
-        assert_eq!(event, PlaybackEvent::PositionQueried { request_id: 7, seconds: 12.5 });
+        assert_eq!(commands.len(), 6);
+        let event = PlaybackEvent::PositionQueried {
+            request_id: 7,
+            seconds: 12.5,
+        };
+        assert_eq!(
+            event,
+            PlaybackEvent::PositionQueried {
+                request_id: 7,
+                seconds: 12.5
+            }
+        );
     }
 }
