@@ -51,7 +51,7 @@ try {
 
     if (Test-Path -LiteralPath $stdoutPath) {
         $stdout = [System.IO.File]::ReadAllText($stdoutPath, [System.Text.Encoding]::UTF8)
-        foreach ($line in ($stdout -split '\\r?\\n')) {
+        foreach ($line in ($stdout -split '\r?\n')) {
             if ($line.Length -gt 0) {
                 Write-LogLine $line
             }
@@ -60,7 +60,7 @@ try {
 
     if (Test-Path -LiteralPath $stderrPath) {
         $stderr = [System.IO.File]::ReadAllText($stderrPath, [System.Text.Encoding]::UTF8)
-        foreach ($line in ($stderr -split '\\r?\\n')) {
+        foreach ($line in ($stderr -split '\r?\n')) {
             if ($line.Length -gt 0) {
                 Write-LogLine "[stderr] $line"
             }
