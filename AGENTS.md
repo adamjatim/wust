@@ -8,7 +8,7 @@ Wust is a Windows desktop wallpaper manager written in Rust. The static wallpape
 
 - `wust-media`: dynamically loaded libmpv worker with typed playback commands/events.
 - `wust-platform-windows`: virtual-desktop adapter, WorkerW child host, and `VirtualDesktopHostRouter`.
-- `wust-app`: Live page and `LiveWallpaperRuntime`, which starts the router in Global mode and rebinds playback when route updates arrive.
+- `wust-app`: unified Wallpaper workspace and `LiveWallpaperRuntime`, which starts the router in Global mode and rebinds playback when route updates arrive.
 
 **Do not describe animated wallpaper as release-ready.** Windows visual acceptance, cross-desktop visibility, Explorer recovery, multi-monitor behavior, GIF correctness, long-run stability, clean-machine packaging, and LGPL redistribution review remain open.
 
@@ -17,7 +17,7 @@ Wust is a Windows desktop wallpaper manager written in Rust. The static wallpape
 - Select, validate, preview, and apply PNG, JPEG, WebP, and BMP wallpapers.
 - Fill, Fit, Stretch, and Center placement; focal point and non-destructive crop viewport/zoom.
 - Apply at primary-display resolution through the Windows wallpaper API.
-- Import multiple images into a managed local library; SHA-256 duplicate detection.
+- Import still images, GIFs, and common local video containers into one managed local library; SHA-256 duplicate detection. Animated media uses neutral generated thumbnails pending frame extraction.
 - Browse/search entries, inspect metadata, favorite, rescan missing files, and safely remove Wust-managed copies.
 - Persist library metadata and placement in a versioned JSON manifest with atomic replacement.
 - System, Light, and Dark themes.
@@ -28,11 +28,12 @@ Import still performs storage work synchronously and remains a profiling target.
 ## Experimental live implementation on dev
 
 - `wust-media` dynamically loads libmpv and keeps its handle/function pointers and player lifecycle on a dedicated worker.
-- `PlaybackCommand` includes Load, Play, Pause, Resume, Stop, SeekSeconds, QueryPosition, SetMuted, SetVolume, SetLooping, and Shutdown.
-- `PlaybackEvent` includes EngineReady, StartFile, FileLoaded, VideoReconfigured, PlaybackRestarted, PositionChanged, EndFile, ShutdownComplete, and Error.
+- `PlaybackCommand` includes Load, Play, Pause, Resume, Stop, SeekSeconds, QueryPosition, SetMuted, SetVolume, SetLooping, SetVideoLayout, and Shutdown.
+- `PlaybackEvent` includes EngineReady, StartFile, FileLoaded, VideoReconfigured, PlaybackRestarted, PositionChanged, PositionQueried, DesktopTransitionTiming, EndFile, ShutdownComplete, and Error.
 - The Windows platform crate owns virtual-desktop event listening, primary-display WorkerW HWNDs, and route snapshots.
-- The app's Live page selects local GIF/video paths and exposes Apply/Pause/Resume/Stop. The app currently configures Global mode; Per-desktop policy and persistence exist below the UI layer but no assignment editor is exposed.
-- On a route update, the app captures the last observed playback position/state, shuts down and joins the old player, releases retired hosts, starts a player against the new HWND, and restores position/paused state after FileLoaded.
+- The unified Wallpaper workspace selects static or animated media from the same Library. Playback controls appear only for animated entries. The app currently configures Global mode; Per-desktop policy and persistence exist below the UI layer but no assignment editor is exposed.
+- Animated placement maps Fill/Fit/Stretch/Center, crop zoom, and focal alignment to libmpv video layout properties. Animated Library entries currently have neutral generated thumbnails and no extracted source dimensions.
+- On a route update, the app captures the last observed playback position/state, shuts down and joins the old player, releases retired hosts, starts a player against the new HWND, and restores position/paused state after FileLoaded. It emits teardown/spawn/first-frame timings for desktop-switch diagnosis.
 
 Important limitations:
 - WorkerW uses undocumented Explorer behavior. The host source explicitly says it does not pin the surface across virtual desktops.
