@@ -1,6 +1,6 @@
 # Virtual desktop architecture and implementation contract
 
-**Status:** Product behavior approved. Core policy types, independent atomic settings persistence, a Windows virtual-desktop discovery/event adapter, and a primary-display WorkerW child-window host lifecycle are implemented in the production workspace. An event-driven host router now consumes desktop-change notifications, resolves the active desktop's media assignment, and recreates a primary-display WorkerW child host. Renderer integration and live media playback are not implemented; runtime behavior across virtual desktops remains unverified.
+**Status:** Product behavior approved. Core policy types, independent atomic settings persistence, a Windows virtual-desktop discovery/event adapter, a primary-display WorkerW child-window host, and an event-driven host router are implemented. The app-level LiveWallpaperRuntime starts the router in Global mode and consumes route updates to recreate the libmpv player against the new host HWND. This is experimental integration: visible playback across desktops, Explorer recovery, and complete runtime behavior remain unverified.
 **Scope:** Windows virtual desktops, live wallpaper hosting, media assignment, and the boundary between the UI, platform adapter, and future media engine.
 
 This document is the implementation contract for coding agents. It deliberately distinguishes observed PoC behavior, public Windows APIs, internal Windows APIs, and production acceptance. Do not mark either mode implemented until its end-to-end Windows acceptance tests pass.
@@ -22,8 +22,8 @@ The UI must let the user switch modes. Changing modes must not delete media or s
 - `wust-core`: platform-independent image validation, metadata, placement, focal point, static wallpaper rendering, and LiveWallpaperMode / VirtualDesktopSettings policy types.
 - `wust-storage`: imported image library, manifest, thumbnails, favorites, placement metadata, and separate virtual-desktops.json settings persistence with atomic writes.
 - `wust-platform-windows`: static wallpaper application plus a Windows-only winvd adapter for desktop enumeration, current desktop lookup, and typed desktop events.
-- There is no production wust-media crate or live playback manager. A primary-display WorkerW child-window host and VirtualDesktopHostRouter now exist. The router owns the event listener and active host, emits route snapshots (desktop GUID, mode, media ID, HWND, generation), and recreates the host after a desktop switch. It does not attach a renderer, own a media session, or prove that the newly created child is visible on the destination desktop.
-- The production app does not yet expose a live-wallpaper mode selector, route WorkerW hosts, or start media playback. Assignment policy and persistence APIs are available for subsequent UI/orchestration work.
+- The production workspace contains wust-media, a worker-owned libmpv playback scaffold, and a LiveWallpaperRuntime in wust-app. The router owns the desktop event listener and WorkerW host, emits route snapshots (desktop GUID, mode, media ID, HWND, generation), and recreates the host after desktop switches. The app consumes those snapshots, stops/joins the previous player, releases retired hosts, and starts a new player against the new HWND. This does not prove that the new surface is visible on the destination desktop.
+- The production app exposes an experimental Live page with local media selection and Apply/Pause/Resume/Stop controls. The runtime currently configures Global mode. Per-desktop assignment policy and persistence exist, but assignment editing is not exposed in the UI.
 
 ### Isolated experiment
 
@@ -139,7 +139,7 @@ This conceptual shape is represented by wust_core::VirtualDesktopSettings and pe
 2. **Host routing:** implemented as an initial production controller: subscribe to desktop events, re-query the active desktop, resolve the media assignment, and recreate the WorkerW child host on switches. Remaining: visually validate the root router on Windows, confirm the destination host is behind icons, and add Explorer/display recovery.
 3. **Global mode:** prove pinning or active-host rehosting across at least two virtual desktops. Verify identical media and the agreed playback-position policy.
 4. **Per-desktop mode:** persist GUID-keyed assignments, create/switch/destroy assignments, handle desktop reorder and deletion, and verify each desktop's media.
-5. **Media lifecycle:** integrate a worker-owned player only after LGPL runtime verification, rendering-path decision, deterministic shutdown, and resource profiling.
+5. **Media lifecycle:** harden the existing worker-owned player with explicit state transitions, reliable position snapshots, repeated load/stop/shutdown tests, and Windows failure-path validation. Complete LGPL runtime verification before redistribution.
 6. **UI and migration:** expose mode and assignment controls, migrate settings safely, and preserve old static wallpaper behavior.
 7. **Hardening:** Explorer restart, monitor changes, DPI/resolution changes, lock/unlock, sleep/resume, app exit, media replacement, missing media, event-thread failure, and long-run resource tests.
 
@@ -184,4 +184,4 @@ This conceptual shape is represented by wust_core::VirtualDesktopSettings and pe
 - wust-storage: LibraryStore::load_virtual_desktop_settings and save_virtual_desktop_settings. Settings are written to virtual-desktops.json independently from manifest.json; writes use a temporary sibling file and atomic replacement. Unknown schema versions are rejected.
 - wust-platform-windows: enumerate_virtual_desktops, current_virtual_desktop, and listen_virtual_desktop_events. GUIDs are normalized to lowercase hyphenated strings. The listener owns and joins its native and mapping threads on drop.
 
-These APIs are infrastructure, not a completed live wallpaper feature. The VirtualDesktopHostRouter can be started by a future orchestration worker and emits route updates, but the current UI does not start it and no production player consumes its HWND/media ID. The router has compiled only when Windows CI passes; its cross-desktop visual behavior still requires maintainer testing.
+These APIs are infrastructure used by the experimental app runtime, not a completed live-wallpaper feature. The UI starts the router indirectly through LiveWallpaperRuntime, and the runtime consumes route updates to recreate the libmpv player. The implementation still requires Windows visual acceptance; CI compilation and route snapshots do not prove cross-desktop visibility. The router also does not currently monitor HWND validity or reconnect its event listener after Explorer restarts.
