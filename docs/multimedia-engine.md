@@ -36,7 +36,7 @@ The public API exposes command/event channels and a deterministic shutdown metho
 - `VirtualDesktopHostRouter` listens for desktop events, resolves Global/Per-desktop media assignments, creates a new host on desktop changes, and retains old hosts until the consumer releases them.
 - The Wallpaper workspace selects still or animated media from one Library. Playback controls appear contextually for GIF/video entries; there is no separate Live page.
 - The shared placement model is mapped to libmpv video layout properties, including Fill/Fit/Stretch/Center, zoom, and focal alignment.
-- `LiveWallpaperRuntime` in the app starts the router in Global mode, starts libmpv against the current HWND, and coordinates route changes. It stops/joins the old player before releasing retired hosts, starts a new player on the new HWND, and restores the last observed position and paused state after FileLoaded.
+- `LiveWallpaperRuntime` in the app starts the router in Global mode, starts libmpv against the current HWND, and coordinates route changes. It starts the destination player while retaining the previous player/host, then stops the retired player and releases its host after the new session reports `PlaybackRestarted`. This overlaps startup with teardown and reduces the critical path for desktop switching. The runtime restores the last observed position and paused state after FileLoaded.
 - GIF/video files are copied into the same managed Library manifest and media directory as still images. Animated items currently use generated neutral thumbnails; first-frame extraction is still pending.
 - Per-desktop assignment types and persistence exist, but the current UI/runtime path configures Global mode only.
 
