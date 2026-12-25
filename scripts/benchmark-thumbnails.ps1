@@ -1,3 +1,7 @@
+param(
+    [switch]$Release
+)
+
 $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $logDirectory = Join-Path $repoRoot "docs/performance"
@@ -5,6 +9,7 @@ $logPath = Join-Path $logDirectory "thumbnail-benchmark.log"
 New-Item -ItemType Directory -Force -Path $logDirectory | Out-Null
 Set-Location $repoRoot
 
+$buildProfile = if ($Release) { "release" } else { "test" }
 $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
 function Write-LogLine([string]$Line) {
     Write-Host $Line
@@ -17,7 +22,7 @@ Write-LogLine "timestamp=$($started.ToString('o'))"
 $cpu = (Get-CimInstance Win32_Processor | Select-Object -First 1 -ExpandProperty Name).Trim()
 $ramGb = [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB, 1)
 Write-LogLine "host=$env:COMPUTERNAME os=$([System.Environment]::OSVersion.VersionString)"
-Write-LogLine "cpu=$cpu ram_gb=$ramGb build_profile=test"
+Write-LogLine "cpu=$cpu ram_gb=$ramGb build_profile=$buildProfile"
 Write-LogLine "rustc=$(& rustc --version)"
 
 $tempPrefix = Join-Path ([System.IO.Path]::GetTempPath()) ("wust-benchmark-" + [guid]::NewGuid().ToString("N"))
@@ -29,19 +34,24 @@ try {
     # Start-Process keeps native stderr separate from PowerShell's error stream.
     # This prevents normal Cargo progress output from becoming NativeCommandError
     # when ErrorActionPreference is set to Stop.
-    $process = Start-Process -FilePath $cargoPath -ArgumentList @(
-        "test",
+    $cargoArguments = @("test")
+    if ($Release) {
+        $cargoArguments += "--release"
+    }
+    $cargoArguments += @(
         "-p",
         "wust-app",
         "thumbnail_decode_benchmark",
         "--",
         "--ignored",
         "--nocapture"
-    ) -WorkingDirectory $repoRoot -NoNewWindow -Wait -PassThru -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
+    )
+
+    $process = Start-Process -FilePath $cargoPath -ArgumentList $cargoArguments -WorkingDirectory $repoRoot -NoNewWindow -Wait -PassThru -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
 
     if (Test-Path -LiteralPath $stdoutPath) {
         $stdout = [System.IO.File]::ReadAllText($stdoutPath, [System.Text.Encoding]::UTF8)
-        foreach ($line in ($stdout -split '\r?\n')) {
+        foreach ($line in ($stdout -split '\\r?\\n')) {
             if ($line.Length -gt 0) {
                 Write-LogLine $line
             }
@@ -50,7 +60,7 @@ try {
 
     if (Test-Path -LiteralPath $stderrPath) {
         $stderr = [System.IO.File]::ReadAllText($stderrPath, [System.Text.Encoding]::UTF8)
-        foreach ($line in ($stderr -split '\r?\n')) {
+        foreach ($line in ($stderr -split '\\r?\\n')) {
             if ($line.Length -gt 0) {
                 Write-LogLine "[stderr] $line"
             }
