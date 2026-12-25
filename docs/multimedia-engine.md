@@ -1,6 +1,6 @@
 # Multimedia engine and libmpv integration
 
-**Status:** An initial production-workspace `wust-media` worker, a Windows WorkerW + libmpv smoke binary, and an experimental Live page are integrated on `dev`. The app-level runtime also connects the virtual-desktop router to the player in Global mode. Full Windows visual acceptance, robust Explorer recovery, GIF acceptance, packaging, and LGPL redistribution review remain open.
+**Status:** An initial production-workspace `wust-media` worker, a Windows WorkerW + libmpv smoke binary, and the unified Wallpaper workspace are integrated on `dev`. The app-level runtime also connects the virtual-desktop router to the player in Global mode. Full Windows visual acceptance, robust Explorer recovery, GIF acceptance, packaging, and LGPL redistribution review remain open.
 
 See [the v0.4 roadmap](roadmap-v0.4.md), [virtual-desktop architecture](virtual-desktop-architecture.md), and [rendering/runtime/lifecycle decision record](rendering-runtime-lifecycle-v0.4.md).
 
@@ -15,7 +15,7 @@ Current commands:
 - `Load(PathBuf)`
 - `Play`, `Pause`, `Resume`, `Stop`
 - `SeekSeconds(f64)`, `QueryPosition`
-- `SetMuted(bool)`, `SetVolume(f64)`, `SetLooping(bool)`
+- `SetMuted(bool)`, `SetVolume(f64)`, `SetLooping(bool)`, `SetVideoLayout(VideoLayout)`
 - `Shutdown`
 
 Current events:
@@ -24,6 +24,7 @@ Current events:
 - `StartFile`, `FileLoaded`, `VideoReconfigured`, `PlaybackRestarted`
 - `PositionChanged { seconds }`, `EndFile`
 - `PositionQueried { request_id, seconds }` — correlated response to an explicit position snapshot request.
+- `DesktopTransitionTiming { teardown_ms, spawn_ms, first_frame_ms }` — app-runtime measurement of desktop handoff stages.
 - `ShutdownComplete`
 - `Error { operation, message }`
 
@@ -33,16 +34,17 @@ The public API exposes command/event channels and a deterministic shutdown metho
 
 - `wust-platform-windows` creates a primary-display child HWND under the discovered Explorer WorkerW layer and owns its message pump/thread.
 - `VirtualDesktopHostRouter` listens for desktop events, resolves Global/Per-desktop media assignments, creates a new host on desktop changes, and retains old hosts until the consumer releases them.
-- The eframe Live page selects a local GIF/video file and exposes Apply/Pause/Resume/Stop.
+- The Wallpaper workspace selects still or animated media from one Library. Playback controls appear contextually for GIF/video entries; there is no separate Live page.
+- The shared placement model is mapped to libmpv video layout properties, including Fill/Fit/Stretch/Center, zoom, and focal alignment.
 - `LiveWallpaperRuntime` in the app starts the router in Global mode, starts libmpv against the current HWND, and coordinates route changes. It stops/joins the old player before releasing retired hosts, starts a new player on the new HWND, and restores the last observed position and paused state after FileLoaded.
-- Live media is opened from the selected path; it is not automatically imported into the static wallpaper library.
+- GIF/video files are copied into the same managed Library manifest and media directory as still images. Animated items currently use generated neutral thumbnails; first-frame extraction is still pending.
 - Per-desktop assignment types and persistence exist, but the current UI/runtime path configures Global mode only.
 
 ### Validation boundary
 
 A successful build or route update is not proof that video is visible behind desktop icons on every virtual desktop. The WorkerW host source documents that it does not pin the surface across virtual desktops. The implementation still needs real Windows acceptance for destination visibility, repeated switching, Explorer restart, host invalidation, multi-monitor/display changes, suspend/resume, GIF transparency and frame timing, error paths, and long-running stability.
 
-Position snapshots now use request-correlated `PositionQueried` responses. The runtime accepts only the response matching its active request ID, preventing an older queued playback notification from being mistaken for the handoff snapshot.
+Position snapshots now use request-correlated `PositionQueried` responses. The runtime accepts only the response matching its active request ID, preventing an older queued playback notification from being mistaken for the handoff snapshot. Desktop handoffs also emit teardown, player-spawn, and first-frame timing for diagnosis.
 
 ## Runtime configuration
 
@@ -96,7 +98,7 @@ The mpv v0.42.0 Windows x86_64 LGPL asset is a candidate, not an approved redist
 
 ## Next engineering work
 
-1. Make position capture reliable and model explicit Playing/Paused/Stopped/Failed lifecycle states.
+1. Use transition timing measurements to identify whether teardown, player startup, or first-frame readiness dominates desktop-switch latency; evaluate reuse/pre-warming only after HWND lifecycle safety is established.
 2. Monitor invalid HWNDs and define recovery after Explorer restart; reconnect or fail clearly when the desktop event stream closes.
 3. Validate visible playback across virtual desktops on supported Windows builds.
 4. Test media replacement, shutdown ordering, rapid switching, and long-duration playback.
