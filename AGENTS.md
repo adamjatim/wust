@@ -34,10 +34,10 @@ Do not describe planned multimedia features as available. Do not claim performan
 - Import currently performs storage work synchronously and must be profiled/converted to a background task if it causes UI stalls.
 - Thumbnail benchmark harness exists, but no accepted performance baseline is recorded until it is run on a Windows development machine.
 - CPU/memory profiling scripts exist; real workload measurements still need to be captured and committed.
-- Windows WorkerW/Progman desktop hosting is research only.
+- An isolated WorkerW/Progman hosting mode has now been added to `experiments/libmpv-poc/src/bin/native-window.rs` behind the `--desktop` CLI flag. It uses the undocumented Explorer `0x052C` message and WorkerW/SHELLDLL_DefView window discovery; it is experimental and has not yet passed Windows compile/runtime validation.
 - Production libmpv integration, GIF/video/audio playback, pause/resume, seek, FPS limiting, and animated wallpaper lifecycle are not implemented.
 - An isolated libmpv Phase A CLI smoke test has passed once on Windows x64 using the mpv v0.42.0 GPL build (API 2.6; H.264 MP4 reached file-loaded/video-reconfig/playback-restart). It used null video output, so it did not display frames; repeat with the official LGPL package and record hashes.
-- An isolated Phase B native HWND presentation executable exists at `experiments/libmpv-poc/src/bin/native-window.rs`. It creates a standalone Win32 window and configures libmpv `vo=gpu` + `wid`. Windows CI is configured to compile-check it; the job result and a real visual run still need verification.
+- An isolated Phase B native HWND presentation executable exists at `experiments/libmpv-poc/src/bin/native-window.rs`. It creates a standalone Win32 window and configures libmpv `vo=gpu` + `wid`; the maintainer has reported smooth visible H.264 playback for 60 seconds using the GPL runtime. The same executable now has a Phase C `--desktop` mode that creates a child window under the discovered WorkerW layer, sized to the primary display. That new mode still requires Windows compile/runtime verification.
 - Multi-monitor wallpaper selection and per-monitor playback are not implemented.
 - No release claim should be made before Windows manual acceptance testing.
 
@@ -122,7 +122,7 @@ Keep benchmark/profile outputs with machine specs, build profile, library size, 
 6. Complete Windows manual acceptance and update release-readiness documentation.
 7. Complete Phase A libmpv verification with the official LGPL runtime, GIF + H.264, error cases, repeated runs, and binary hashes (see `docs/multimedia-poc.md`).
 8. Run the Phase B native HWND executable and verify visible playback, resizing, and clean shutdown; then compare against the libmpv render API.
-9. Research and validate WorkerW/Progman hosting only after standalone presentation works.
+9. Validate the new isolated WorkerW/Progman `--desktop` mode on Windows: behind-icons placement, Explorer restart behavior, cleanup, and primary-display geometry. The discovery technique relies on undocumented Explorer behavior.
 10. Complete packaging/licensing, codec coverage, and long-run resource tests before designing a production `wust-media` crate.
 11. Only then consider `wust-media` with a worker-owned libmpv session, typed commands/events, pause/resume, seeking, volume/mute, and FPS pacing.
 
