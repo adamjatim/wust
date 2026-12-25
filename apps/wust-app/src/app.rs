@@ -58,16 +58,20 @@ fn capture_live_position(
     event_sender: &std::sync::mpsc::Sender<PlaybackEvent>,
     request_id: u64,
 ) {
-    if player.send(PlaybackCommand::QueryPosition { request_id }).is_err() {
+    if player
+        .send(PlaybackCommand::QueryPosition { request_id })
+        .is_err()
+    {
         return;
     }
 
     let deadline = std::time::Instant::now() + std::time::Duration::from_millis(500);
     while std::time::Instant::now() < deadline {
         match player.try_recv() {
-            Ok(PlaybackEvent::PositionQueried { request_id: response_id, seconds })
-                if response_id == request_id =>
-            {
+            Ok(PlaybackEvent::PositionQueried {
+                request_id: response_id,
+                seconds,
+            }) if response_id == request_id => {
                 *current_position = seconds;
                 let _ = event_sender.send(PlaybackEvent::PositionChanged { seconds });
                 return;
@@ -191,7 +195,9 @@ impl LiveWallpaperRuntime {
                         Ok(PlaybackCommand::SetVideoLayout(layout)) => {
                             current_video_layout = layout;
                             if let Some(player) = player.as_ref() {
-                                if let Err(error) = player.send(PlaybackCommand::SetVideoLayout(layout)) {
+                                if let Err(error) =
+                                    player.send(PlaybackCommand::SetVideoLayout(layout))
+                                {
                                     let _ = event_sender.send(PlaybackEvent::Error {
                                         operation: "update video layout".to_owned(),
                                         message: error.to_string(),
@@ -263,11 +269,8 @@ impl LiveWallpaperRuntime {
                                 restore_after_load = None;
                             }
                             let spawn_ms = player_spawn_started.elapsed().as_millis() as u64;
-                            pending_transition_timing = Some((
-                                std::time::Instant::now(),
-                                teardown_ms,
-                                spawn_ms,
-                            ));
+                            pending_transition_timing =
+                                Some((std::time::Instant::now(), teardown_ms, spawn_ms));
                         }
                         Ok(None) => {}
                         Err(error) => {
@@ -310,7 +313,10 @@ impl LiveWallpaperRuntime {
                                     }
                                 }
                                 Ok(PlaybackEvent::PlaybackRestarted) => {
-                                    if event_sender.send(PlaybackEvent::PlaybackRestarted).is_err() {
+                                    if event_sender
+                                        .send(PlaybackEvent::PlaybackRestarted)
+                                        .is_err()
+                                    {
                                         shutting_down = true;
                                         break;
                                     }
@@ -321,7 +327,10 @@ impl LiveWallpaperRuntime {
                                             PlaybackEvent::DesktopTransitionTiming {
                                                 teardown_ms,
                                                 spawn_ms,
-                                                first_frame_ms: started.elapsed().as_millis() as u64,
+                                                first_frame_ms: started
+                                                    .elapsed()
+                                                    .as_millis()
+                                                    as u64,
                                             },
                                         );
                                     }
@@ -493,7 +502,6 @@ impl WustApp {
         app
     }
 
-
     #[cfg(windows)]
     fn apply_live_wallpaper(&mut self) {
         let Some(path) = self.live_media_path.clone() else {
@@ -504,7 +512,9 @@ impl WustApp {
 
         if let Some(runtime) = self.live_wallpaper.as_ref() {
             if runtime.send(PlaybackCommand::Load(path.clone())).is_ok()
-                && runtime.send(PlaybackCommand::SetVideoLayout(video_layout)).is_ok()
+                && runtime
+                    .send(PlaybackCommand::SetVideoLayout(video_layout))
+                    .is_ok()
             {
                 self.live_status = format!("Loading: {}", path.display());
                 return;
@@ -785,7 +795,10 @@ impl WustApp {
         let Some(paths) = rfd::FileDialog::new()
             .add_filter(
                 "Wallpaper media",
-                &["png", "jpg", "jpeg", "webp", "bmp", "gif", "mp4", "mkv", "webm", "mov", "avi", "m4v"],
+                &[
+                    "png", "jpg", "jpeg", "webp", "bmp", "gif", "mp4", "mkv", "webm", "mov", "avi",
+                    "m4v",
+                ],
             )
             .pick_files()
         else {
@@ -903,7 +916,8 @@ impl WustApp {
             return;
         };
         if entry.media_kind.is_animated() {
-            let media_path = match store.resolve_existing_managed_file("library", &entry.image_path) {
+            let media_path =
+                match store.resolve_existing_managed_file("library", &entry.image_path) {
                 Ok(path) if path.is_file() => path,
                 Ok(_) => {
                     self.status = format!("Managed media file is missing: {}", entry.original_name);
@@ -914,13 +928,15 @@ impl WustApp {
                     return;
                 }
             };
-            let thumbnail_path = match store.resolve_existing_managed_file("thumbnails", &entry.thumbnail_path) {
-                Ok(path) if path.is_file() => path,
-                _ => {
-                    self.status = format!("Preview thumbnail is missing for {}.", entry.original_name);
-                    return;
-                }
-            };
+            let thumbnail_path =
+                match store.resolve_existing_managed_file("thumbnails", &entry.thumbnail_path) {
+                    Ok(path) if path.is_file() => path,
+                    _ => {
+                        self.status =
+                            format!("Preview thumbnail is missing for {}.", entry.original_name);
+                        return;
+                    }
+                };
             match load_image(&thumbnail_path) {
                 Ok(loaded) => {
                     let rgba = loaded.image.to_rgba8();
@@ -1043,7 +1059,11 @@ impl WustApp {
         if self.pending_apply.is_some() || !self.save_selected_settings() {
             return;
         }
-        if self.selected_entry.as_ref().is_some_and(|entry| entry.media_kind.is_animated()) {
+        if self
+            .selected_entry
+            .as_ref()
+            .is_some_and(|entry| entry.media_kind.is_animated())
+        {
             self.apply_live_wallpaper();
             return;
         }
@@ -1265,7 +1285,7 @@ impl eframe::App for WustApp {
                 for (page, label) in [
                     (AppPage::Wallpaper, "Wallpaper"),
                     (AppPage::Library, "Library"),
-(AppPage::Settings, "Settings"),
+                    (AppPage::Settings, "Settings"),
                 ] {
                     if ui
                         .selectable_label(self.active_page == page, label)
@@ -1279,11 +1299,21 @@ impl eframe::App for WustApp {
                     match self.active_page {
                         AppPage::Wallpaper => {
                             let applying = self.pending_apply.is_some();
-                            let animated_selected = self.selected_entry.as_ref().is_some_and(|entry| entry.media_kind.is_animated());
+                            let animated_selected = self
+                                .selected_entry
+                                .as_ref()
+                                .is_some_and(|entry| entry.media_kind.is_animated());
                             if ui
                                 .add_enabled(
-                                    (self.selected_path.is_some() || animated_selected) && !applying,
-                                    egui::Button::new(if applying { "Applying…" } else if animated_selected { "Apply live" } else { "Apply" }),
+                                    (self.selected_path.is_some() || animated_selected)
+                                        && !applying,
+                                    egui::Button::new(if applying {
+                                        "Applying…"
+                                    } else if animated_selected {
+                                        "Apply live"
+                                    } else {
+                                        "Apply"
+                                    }),
                                 )
                                 .clicked()
                             {
@@ -1524,17 +1554,26 @@ impl eframe::App for WustApp {
                             if ui.button("Browse library…").clicked() {
                                 self.active_page = AppPage::Library;
                             }
-                            let animated_selected = self.selected_entry.as_ref().is_some_and(|entry| entry.media_kind.is_animated());
+                            let animated_selected = self
+                                .selected_entry
+                                .as_ref()
+                                .is_some_and(|entry| entry.media_kind.is_animated());
                             if animated_selected {
                                 ui.add_space(8.0);
                                 ui.label("Animated playback");
                                 #[cfg(windows)]
                                 ui.horizontal_wrapped(|ui| {
                                     if ui.button("Pause").clicked() {
-                                        self.send_live_command(PlaybackCommand::Pause, "Playback paused.");
+                                        self.send_live_command(
+                                            PlaybackCommand::Pause,
+                                            "Playback paused.",
+                                        );
                                     }
                                     if ui.button("Resume").clicked() {
-                                        self.send_live_command(PlaybackCommand::Resume, "Playback resumed.");
+                                        self.send_live_command(
+                                            PlaybackCommand::Resume,
+                                            "Playback resumed.",
+                                        );
                                     }
                                     if ui.button("Stop").clicked() {
                                         self.stop_live_wallpaper();
