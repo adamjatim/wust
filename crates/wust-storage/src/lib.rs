@@ -1,6 +1,7 @@
 use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::{Component, Path, PathBuf};
+use std::process::Command;
 
 use chrono::{SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
@@ -104,6 +105,60 @@ pub enum StorageError {
 pub enum ImportOutcome {
     Imported(LibraryEntry),
     Duplicate { existing_id: Uuid },
+}
+
+fn extract_video_thumbnail(source: &Path) -> Option<Vec<u8>> {
+    let ffprobe = std::env::var_os("WUST_FFPROBE_PATH")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("ffprobe"));
+    let probe = Command::new(ffprobe)
+        .args([
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration",
+            "-of",
+            "default=noprint_wrappers=1:nokey=1",
+        ])
+        .arg(source)
+        .output()
+        .ok()?;
+    if !probe.status.success() {
+        return None;
+    }
+    let duration = String::from_utf8_lossy(&probe.stdout)
+        .trim()
+        .parse::<f64>()
+        .ok()?;
+    if !duration.is_finite() || duration <= 0.0 {
+        return None;
+    }
+    let midpoint = format!("{:.3}", duration / 2.0);
+    let ffmpeg = std::env::var_os("WUST_FFMPEG_PATH")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("ffmpeg"));
+    let output = Command::new(ffmpeg)
+        .args(["-hide_banner", "-loglevel", "error", "-ss", &midpoint, "-i"])
+        .arg(source)
+        .args([
+            "-frames:v",
+            "1",
+            "-vf",
+            "scale=480:270:force_original_aspect_ratio=decrease,pad=480:270:(ow-iw)/2:(oh-ih)/2",
+            "-q:v",
+            "3",
+            "-f",
+            "image2pipe",
+            "-vcodec",
+            "mjpeg",
+            "pipe:1",
+        ])
+        .output()
+        .ok()?;
+    if !output.status.success() || image::load_from_memory(&output.stdout).is_err() {
+        return None;
+    }
+    Some(output.stdout)
 }
 
 fn valid_animated_container(media_kind: MediaKind, extension: &str, bytes: &[u8]) -> bool {
@@ -330,14 +385,23 @@ impl LibraryStore {
         media_temp.write_all(&source_bytes)?;
         media_temp.as_file().sync_all()?;
 
-        let thumbnail = image::RgbaImage::from_fn(480, 270, |x, y| {
-            let band = ((x / 24 + y / 24) % 2) as u8 * 5;
-            image::Rgba([24 + band, 28 + band, 38 + band, 255])
-        });
+        let extracted_thumbnail = if media_kind == MediaKind::Video {
+            extract_video_thumbnail(source)
+        } else {
+            None
+        };
         let mut thumbnail_temp = NamedTempFile::new_in(self.thumbnails_dir())?;
         let mut writer = std::io::BufWriter::new(thumbnail_temp.as_file_mut());
-        image::DynamicImage::ImageRgba8(thumbnail)
-            .write_to(&mut writer, image::ImageFormat::Jpeg)?;
+        if let Some(thumbnail_bytes) = extracted_thumbnail {
+            writer.write_all(&thumbnail_bytes)?;
+        } else {
+            let thumbnail = image::RgbaImage::from_fn(480, 270, |x, y| {
+                let band = ((x / 24 + y / 24) % 2) as u8 * 5;
+                image::Rgba([24 + band, 28 + band, 38 + band, 255])
+            });
+            image::DynamicImage::ImageRgba8(thumbnail)
+                .write_to(&mut writer, image::ImageFormat::Jpeg)?;
+        }
         writer.flush()?;
         drop(writer);
         thumbnail_temp.as_file().sync_all()?;
