@@ -1,7 +1,7 @@
 # v0.4.0 design — Animated Wallpapers
 
 **Milestone:** v0.4.0  
-**Status:** Phase A runtime smoke, Phase B visible H.264 playback in a standalone native HWND window, and Phase C primary-desktop WorkerW visual smoke have passed maintainer-run tests using the GPL runtime. The root workspace now includes Global/Per-desktop policy and persistence plus a winvd virtual-desktop adapter. An initial production VirtualDesktopHostRouter now handles desktop-change events, resolves Global/Per-desktop media assignments, and recreates the primary-display WorkerW host. Renderer integration, playback, and Windows runtime validation of cross-desktop routing remain open. Cross-desktop behavior, LGPL verification, Explorer recovery, multi-monitor support, and lifecycle stress remain open  
+**Status:** Isolated Phase A runtime smoke, Phase B visible H.264 native-window playback, and Phase C primary-desktop WorkerW visual smoke passed using a GPL runtime. Production Global/Per-desktop policy, persistence, Windows virtual-desktop adapter, WorkerW host, and initial event-driven host router exist. The production app still supports static image wallpapers only. Rendering/runtime/lifecycle decisions are recorded; eframe integration, production playback, LGPL redistribution verification, and cross-desktop visual behavior remain open.  
 **Target branch:** `dev`  
 **Current capability:** static image wallpapers only; GIF and video playback are not implemented.
 
@@ -58,7 +58,11 @@ Responsibilities:
 
 The media engine must not assume a desktop parent window remains valid. Presentation handles can be recreated after Explorer restart or display topology changes.
 
-## 4. Backend decision and rendering gate
+## 4. Backend and rendering decision
+
+See [rendering-runtime-lifecycle-v0.4.md](rendering-runtime-lifecycle-v0.4.md) for the full decision record. The initial production candidate is a native libmpv `wid` surface hosted by the WorkerW child HWND, with eframe remaining the UI/control plane. This is separate from rendering mpv frames into an egui texture. A separate OpenGL render API experiment against eframe Glow remains required as a compatibility comparison. The official mpv v0.42.0 x86_64 LGPL asset is only a candidate: archive contents, DLL dependencies, hashes, source provenance, and notices must be audited before redistribution.
+
+## 4.1. Backend decision and rendering gate
 
 libmpv is the leading candidate because its client API is intended for embedding playback in another application and exposes commands, properties, and events. It supports both GIF and video through its media stack, subject to validation of the selected Windows build and codecs.
 
