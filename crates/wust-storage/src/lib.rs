@@ -138,7 +138,14 @@ fn extract_video_thumbnail(source: &Path) -> Option<Vec<u8>> {
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("ffmpeg"));
     let output = Command::new(ffmpeg)
-        .args(["-hide_banner", "-loglevel", "error", "-ss", midpoint.as_str(), "-i"])
+        .args([
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-ss",
+            midpoint.as_str(),
+            "-i",
+        ])
         .arg(source)
         .args([
             "-frames:v",
