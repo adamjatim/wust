@@ -12,7 +12,27 @@
 - crates/wust-core: platform-independent image processing and placement.
 - crates/wust-storage: local wallpaper library and manifest.
 - crates/wust-platform-windows: Windows wallpaper integration, the winvd virtual-desktop adapter, and the primary-display WorkerW child-window host.
-- docs/multimedia-engine.md: future libmpv architecture proposal (not implemented).
+- crates/wust-media: initial libmpv worker scaffold and playback command/event layer; Windows runtime acceptance remains open.
+
+## Environment configuration
+
+Wust loads a project-root `.env` file at startup through `dotenvy`. Copy `.env.example` to `.env` and adjust values for your machine:
+
+    cp .env.example .env
+
+The local `.env` file is ignored by Git. Commit changes to `.env.example` when adding or documenting configuration keys; never put secrets or machine-specific absolute paths in the template.
+
+Example libmpv configuration:
+
+    WUST_LIBMPV_PATH=vendor/libmpv/windows-x86_64/bin/libmpv-2.dll
+
+Existing process/OS environment variables take precedence over values in `.env`. This means a value exported in Git Bash or set in Windows will not be overwritten by the file. To run using the `.env` value in Git Bash, clear any existing override:
+
+    unset WUST_LIBMPV_PATH
+
+The app can then be started normally:
+
+    cargo run -p wust-app
 
 ## Commands
 
@@ -31,10 +51,6 @@ Lint:
 Check:
 
     cargo check --workspace --all-targets
-
-Run:
-
-    cargo run -p wust-app
 
 Applying a wallpaper is currently supported only on Windows. Other platforms return an explicit unsupported-platform error.
 
@@ -78,7 +94,6 @@ Keep actual outputs in docs/performance. No numeric performance budget has been 
 - Preserve old manifest compatibility using serde defaults for optional fields.
 - Add tests and update docs for behavior changes.
 - Do not describe planned features as implemented.
-
 
 ## Virtual desktop adapter smoke test
 
