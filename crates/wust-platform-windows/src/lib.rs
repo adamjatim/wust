@@ -309,7 +309,6 @@ pub use virtual_desktop_windows::{
     listen as listen_virtual_desktop_events, VirtualDesktopEventListener,
 };
 
-
 #[cfg(windows)]
 mod desktop_host;
 

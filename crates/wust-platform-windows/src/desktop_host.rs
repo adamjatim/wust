@@ -6,14 +6,14 @@ use std::{
 
 use thiserror::Error;
 use windows_sys::Win32::{
-    Foundation::{GetLastError, HWND, LPARAM, LRESULT, WPARAM, ERROR_CLASS_ALREADY_EXISTS},
+    Foundation::{GetLastError, ERROR_CLASS_ALREADY_EXISTS, HWND, LPARAM, LRESULT, WPARAM},
     System::{LibraryLoader::GetModuleHandleW, Threading::GetCurrentThreadId},
     UI::WindowsAndMessaging::{
         CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, EnumWindows,
         FindWindowExW, FindWindowW, GetMessageW, GetSystemMetrics, IsWindow, PostMessageW,
         PostQuitMessage, PostThreadMessageW, RegisterClassW, SendMessageTimeoutW, SetWindowPos,
         ShowWindow, TranslateMessage, CS_HREDRAW, CS_VREDRAW, MSG, SM_CXSCREEN, SM_CYSCREEN,
-        SW_SHOW, SWP_NOACTIVATE, SWP_NOZORDER, WM_CLOSE, WM_DESTROY, WM_DISPLAYCHANGE, WM_QUIT,
+        SWP_NOACTIVATE, SWP_NOZORDER, SW_SHOW, WM_CLOSE, WM_DESTROY, WM_DISPLAYCHANGE, WM_QUIT,
         WNDCLASSW, WS_CHILD, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_VISIBLE,
     },
 };
@@ -217,14 +217,8 @@ fn locate_desktop_worker() -> Result<HWND, String> {
         return Ok(worker_window);
     }
 
-    let child_worker = unsafe {
-        FindWindowExW(
-            progman,
-            null_mut(),
-            WORKER_W_CLASS.as_ptr(),
-            null(),
-        )
-    };
+    let child_worker =
+        unsafe { FindWindowExW(progman, null_mut(), WORKER_W_CLASS.as_ptr(), null()) };
     if !child_worker.is_null() && unsafe { IsWindow(child_worker) } != 0 {
         return Ok(child_worker);
     }
