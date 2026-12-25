@@ -114,7 +114,7 @@ scripts/
   test-libmpv-poc.sh
 ```
 
-The experiment remains excluded from the root Cargo workspace. The Phase A CLI depends on `libloading`; the optional `native-window` feature adds `windows-sys` only for the Windows presentation binary. Production virtual-desktop policy, persistence, and the winvd platform adapter live in the root workspace; libmpv and the PoC's native playback binary remain isolated. The root workspace manifest excludes the experiment explicitly.
+The experiment remains excluded from the root Cargo workspace and root CI. The Phase A CLI depends on `libloading`; the optional `native-window` feature adds `windows-sys` only for the Windows presentation binary. Production virtual-desktop policy, persistence, the winvd platform adapter, and the primary-display WorkerW host now live in the root workspace; libmpv and the PoC's native playback binary remain isolated. Keep the experiment as a historical/manual reproduction reference, not as the implementation location.
 
 ## 5. Required test media
 

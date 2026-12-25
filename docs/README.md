@@ -44,7 +44,7 @@ If two documents disagree, prefer current code/tests, then this index and the cu
 | Document | Purpose | Status |
 |---|---|---|
 | multimedia-poc.md | Isolated runtime/presentation experiments and evidence | Experiment plan |
-| ../experiments/libmpv-poc/README.md | Exact build/run commands and observed Phase A/B/C results | Not production code |
+| ../experiments/libmpv-poc/README.md | Exact build/run commands and observed Phase A/B/C results | Historical reproduction reference; excluded from root CI |
 | ../scripts/test-libmpv-poc.sh | PoC test automation | Experiment utility |
 | ../scripts/test-libmpv-poc.ps1 | PoC test automation | Experiment utility |
 
@@ -60,5 +60,5 @@ If two documents disagree, prefer current code/tests, then this index and the cu
 - Update this index when adding, renaming, or retiring a document.
 - Keep status labels explicit: implemented, compiled, runtime-tested, profiled, planned, or historical. These are not interchangeable.
 - Never report a Windows-only behavior as validated from Linux CI alone.
-- Do not describe the isolated experiments/ PoC as production functionality.
+- Do not describe the isolated experiments/ PoC as production functionality. The PoC is retained for historical/manual reproduction and is no longer a root CI gate; CI validates the production workspace.
 - Keep user-facing capability claims in the root README synchronized with the code and acceptance evidence.
