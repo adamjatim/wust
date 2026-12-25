@@ -7,7 +7,7 @@ Wust is a Windows desktop wallpaper manager built as a small Rust workspace. The
 1. **wust-app** owns the eframe/egui desktop UI, page navigation, user interactions, and worker orchestration.
 2. **wust-core** contains platform-independent image validation, metadata extraction, focal/crop settings, and exact-resolution wallpaper rendering.
 3. **wust-storage** owns the local wallpaper library's filesystem layout, import transactions, thumbnails, favorites, placement metadata, and versioned manifest.
-4. **wust-platform-windows** contains Windows display discovery, wallpaper image persistence, Windows desktop wallpaper API integration, and a Windows 11 virtual-desktop adapter based on winvd.
+4. **wust-platform-windows** contains Windows display discovery, wallpaper image persistence, Windows desktop wallpaper API integration, a winvd-backed virtual-desktop adapter, and the primary-display WorkerW child-window host lifecycle.
 5. **wust-media** is a proposed future crate; it does not exist in the current workspace.
 
 Dependency direction:

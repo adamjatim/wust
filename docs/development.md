@@ -11,7 +11,7 @@
 - apps/wust-app: eframe/egui desktop application.
 - crates/wust-core: platform-independent image processing and placement.
 - crates/wust-storage: local wallpaper library and manifest.
-- crates/wust-platform-windows: Windows wallpaper integration and the winvd virtual-desktop adapter.
+- crates/wust-platform-windows: Windows wallpaper integration, the winvd virtual-desktop adapter, and the primary-display WorkerW child-window host.
 - docs/multimedia-engine.md: future libmpv architecture proposal (not implemented).
 
 ## Commands
@@ -67,8 +67,8 @@ Keep actual outputs in docs/performance. No numeric performance budget has been 
 
 - v0.1 static wallpaper foundation: delivered.
 - v0.2 UI refinement and metadata: implemented; consult testing.md and release-readiness-v0.2.md.
-- v0.3 local wallpaper library and management: implementation in progress on dev.
-- v0.4 animated wallpaper: isolated libmpv/WorkerW PoCs and root virtual-desktop policy/storage/adapter foundations exist; production playback and desktop hosting are not implemented.
+- v0.3 local wallpaper library and management: implementation baseline delivered on dev; validation/acceptance follow-up remains.
+- v0.4 animated wallpaper: isolated libmpv/WorkerW PoCs and root virtual-desktop policy/storage/adapter/WorkerW-host foundations exist; cross-desktop routing and production playback are not implemented.
 
 ## Contribution guidance
 
@@ -82,6 +82,6 @@ Keep actual outputs in docs/performance. No numeric performance budget has been 
 
 ## Virtual desktop adapter smoke test
 
-The Windows-only adapter is compiled by the Windows workspace CI job. On a compatible Windows 11 machine, manually enumerate the desktop inventory, query the current desktop, receive a switch event after switching desktops, and drop the listener cleanly. Do not use the adapter to switch desktops programmatically.
+The Windows-only adapter and WorkerW host are compiled by the Windows workspace CI job. On a compatible Windows 11 machine, manually enumerate the desktop inventory, query the current desktop, receive a switch event, create the primary-display WorkerW host, verify it is behind icons, and drop both resources cleanly. Do not use the adapter to switch desktops programmatically. The root WorkerW host has not yet been manually validated.
 
 The maintainer's current test machine reports Windows 11 26H2, OS build 26300.10251. This is above the minimum build documented by winvd 0.0.49, but the exact build still requires runtime validation. See [virtual desktop architecture](virtual-desktop-architecture.md).
