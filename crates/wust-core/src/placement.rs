@@ -21,11 +21,21 @@ pub enum WallpaperPlacement {
 pub struct FocalPoint {
     pub x: f32,
     pub y: f32,
+    #[serde(default = "default_crop_zoom")]
+    pub zoom: f32,
+}
+
+fn default_crop_zoom() -> f32 {
+    1.0
 }
 
 impl Default for FocalPoint {
     fn default() -> Self {
-        Self { x: 0.5, y: 0.5 }
+        Self {
+            x: 0.5,
+            y: 0.5,
+            zoom: 1.0,
+        }
     }
 }
 
@@ -42,7 +52,18 @@ impl FocalPoint {
             } else {
                 0.5
             },
+            zoom: 1.0,
         }
+    }
+
+    /// Returns the same focal position with a bounded, aspect-preserving crop zoom.
+    pub fn with_zoom(mut self, zoom: f32) -> Self {
+        self.zoom = if zoom.is_finite() {
+            zoom.clamp(1.0, 4.0)
+        } else {
+            1.0
+        };
+        self
     }
 }
 
@@ -63,7 +84,7 @@ pub fn render_wallpaper(
     let source_height = source.height().max(1);
     let target_aspect = target_width as f64 / target_height as f64;
     let source_aspect = source_width as f64 / source_height as f64;
-    let focal = FocalPoint::new(focal.x, focal.y);
+    let focal = FocalPoint::new(focal.x, focal.y).with_zoom(focal.zoom);
 
     match placement {
         WallpaperPlacement::Stretch => DynamicImage::ImageRgba8(imageops::resize(
@@ -84,8 +105,10 @@ pub fn render_wallpaper(
                     (source_width as f64 / target_aspect).round() as u32,
                 )
             };
-            let crop_width = crop_width.clamp(1, source_width);
-            let crop_height = crop_height.clamp(1, source_height);
+            let crop_width =
+                ((crop_width as f32 / focal.zoom).round() as u32).clamp(1, source_width);
+            let crop_height =
+                ((crop_height as f32 / focal.zoom).round() as u32).clamp(1, source_height);
             let max_x = source_width - crop_width;
             let max_y = source_height - crop_height;
             let x = ((focal.x * source_width as f32 - crop_width as f32 / 2.0).round() as i64)
@@ -205,7 +228,52 @@ mod tests {
     }
 
     #[test]
+    fn old_focal_point_manifest_defaults_crop_zoom_to_one() {
+        let focal: FocalPoint =
+            serde_json::from_str(r#"{"x":0.25,"y":0.75}"#).expect("legacy focal point");
+        assert_eq!(focal, FocalPoint::new(0.25, 0.75));
+    }
+
+    #[test]
+    fn crop_zoom_is_bounded_and_changes_fill_crop() {
+        let focal = FocalPoint::new(0.5, 0.5).with_zoom(2.0);
+        assert_eq!(focal.zoom, 2.0);
+        assert_eq!(FocalPoint::new(0.5, 0.5).with_zoom(f32::NAN).zoom, 1.0);
+    }
+
+    #[test]
+    fn crop_zoom_changes_the_visible_source_region() {
+        let mut source = RgbaImage::new(400, 100);
+        for (x, _, pixel) in source.enumerate_pixels_mut() {
+            *pixel = Rgba([x as u8, 0, 0, 255]);
+        }
+        let source = DynamicImage::ImageRgba8(source);
+        let normal = render_wallpaper(
+            &source,
+            100,
+            100,
+            WallpaperPlacement::Fill,
+            FocalPoint::new(0.5, 0.5),
+        );
+        let zoomed = render_wallpaper(
+            &source,
+            100,
+            100,
+            WallpaperPlacement::Fill,
+            FocalPoint::new(0.5, 0.5).with_zoom(2.0),
+        );
+        assert!(zoomed.get_pixel(0, 50)[0] > normal.get_pixel(0, 50)[0]);
+    }
+
+    #[test]
     fn focal_point_is_clamped() {
-        assert_eq!(FocalPoint::new(-2.0, 4.0), FocalPoint { x: 0.0, y: 1.0 });
+        assert_eq!(
+            FocalPoint::new(-2.0, 4.0),
+            FocalPoint {
+                x: 0.0,
+                y: 1.0,
+                zoom: 1.0,
+            }
+        );
     }
 }

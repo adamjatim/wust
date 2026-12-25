@@ -1,0 +1,10 @@
+[package]
+name = "wust-media"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[dependencies]
+libloading.workspace = true
+thiserror.workspace = true

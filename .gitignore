@@ -1,4 +1,5 @@
 /target
+/experiments/libmpv-poc/target
 /dist
 *.log
 .env
@@ -6,3 +7,6 @@
 Thumbs.db
 .vscode/
 .idea/
+
+# Locally supplied libmpv runtime binaries (keep manifests and instructions tracked).
+/vendor/libmpv/*

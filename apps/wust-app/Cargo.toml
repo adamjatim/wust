@@ -1,12 +1,19 @@
 [package]
 name = "wust-app"
+default-run = "wust-app"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+repository.workspace = true
 
 [dependencies]
 eframe.workspace = true
 image.workspace = true
 rfd.workspace = true
+dotenvy.workspace = true
 wust-core = { path = "../../crates/wust-core" }
 wust-platform-windows = { path = "../../crates/wust-platform-windows" }
+wust-storage = { path = "../../crates/wust-storage" }
+
+[target.'cfg(windows)'.dependencies]
+wust-media = { path = "../../crates/wust-media" }

@@ -21,10 +21,10 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Check formatting
         run: cargo fmt --all -- --check
-      - name: Test core and platform crates
-        run: cargo test -p wust-core -p wust-platform-windows
-      - name: Lint core and platform crates
-        run: cargo clippy -p wust-core -p wust-platform-windows --all-targets -- -D warnings
+      - name: Test workspace
+        run: cargo test --workspace
+      - name: Lint workspace
+        run: cargo clippy --workspace --all-targets -- -D warnings
 
   windows:
     name: Windows workspace check
@@ -39,3 +39,22 @@ jobs:
         run: cargo check --workspace --all-targets
       - name: Test workspace
         run: cargo test --workspace
+
+  thumbnail-benchmark:
+    name: Thumbnail decode benchmark
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Run bounded thumbnail benchmark
+        shell: pwsh
+        run: |
+          ./scripts/benchmark-thumbnails.ps1
+          Copy-Item docs/performance/thumbnail-benchmark.log thumbnail-benchmark.log
+      - name: Upload benchmark log
+        uses: actions/upload-artifact@v4
+        with:
+          name: wust-thumbnail-benchmark
+          path: thumbnail-benchmark.log
+          if-no-files-found: error

@@ -1,0 +1,9 @@
+﻿timestamp=2026-12-25T07:10:55.8597047+07:00
+host=DESKTOP-JISOR10
+os=Microsoft Windows NT 10.0.26300.0
+cpu=AMD Ryzen 5 7535HS with Radeon Graphics        
+logical_processors=12
+ram_gb=13.7
+rustc=rustc 1.100.1 (20ddd0171 2026-11-25)
+process=wust-app pid=25744
+duration_seconds=90 interval_ms=1000
