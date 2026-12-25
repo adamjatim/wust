@@ -5,7 +5,6 @@ use std::{
     ffi::{c_char, c_void, CStr, CString, OsString},
     path::{Path, PathBuf},
     ptr::NonNull,
-    thread,
     time::{Duration, Instant},
 };
 
