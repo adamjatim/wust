@@ -1,4 +1,5 @@
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::io::Write;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
@@ -18,6 +19,36 @@ use wust_platform_windows::VirtualDesktopHostRouter;
 
 struct PendingApply {
     receiver: Receiver<Result<PathBuf, String>>,
+}
+
+#[cfg(windows)]
+fn append_live_diagnostic(component: &str, message: &str) {
+    let root = std::env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| std::env::temp_dir());
+    let directory = root.join("Wust").join("logs");
+    if std::fs::create_dir_all(&directory).is_err() {
+        return;
+    }
+    let path = directory.join("live-wallpaper.log");
+    let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+    else {
+        return;
+    };
+    let elapsed = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default();
+    let _ = writeln!(
+        file,
+        "{}.{:03}Z [{}] {}",
+        elapsed.as_secs(),
+        elapsed.subsec_millis(),
+        component,
+        message
+    );
 }
 
 #[cfg(windows)]
@@ -446,6 +477,7 @@ impl LiveWallpaperRuntime {
     }
 
     fn send(&self, command: PlaybackCommand) -> Result<(), String> {
+        append_live_diagnostic("command", &format!("{command:?}"));
         self.commands
             .send(command)
             .map_err(|_| "The live wallpaper worker has stopped.".to_owned())
@@ -580,6 +612,7 @@ impl WustApp {
             return;
         };
         let video_layout = self.video_layout();
+        append_live_diagnostic("apply", &format!("media={}", path.display()));
 
         if let Some(runtime) = self.live_wallpaper.as_ref() {
             if runtime.send(PlaybackCommand::Load(path.clone())).is_ok()
@@ -666,7 +699,11 @@ impl WustApp {
         let mut completed = false;
         let mut had_error = false;
         loop {
-            match runtime.try_recv() {
+            let event_result = runtime.try_recv();
+            if let Ok(event) = &event_result {
+                append_live_diagnostic("playback-event", &format!("{event:?}"));
+            }
+            match event_result {
                 Ok(PlaybackEvent::EngineReady {
                     api_major,
                     api_minor,
