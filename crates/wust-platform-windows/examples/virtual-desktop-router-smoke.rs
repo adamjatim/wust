@@ -42,9 +42,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 );
                 // This harness has no renderer attached, so it can acknowledge
                 // the transition immediately and release the previous HWND.
-                println!("Retired hosts before acknowledgement: {}", router.retired_host_count());
+                println!(
+                    "Retired hosts before acknowledgement: {}",
+                    router.retired_host_count()
+                );
                 router.release_retired_hosts();
-            },
+            }
             Ok(None) => {}
             Err(error) => {
                 eprintln!("Router polling failed: {error}");
