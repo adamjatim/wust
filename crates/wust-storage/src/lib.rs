@@ -18,9 +18,26 @@ pub const MANIFEST_SCHEMA_VERSION: u32 = 1;
 const MANIFEST_FILE_NAME: &str = "manifest.json";
 const MAX_THUMBNAIL_DIMENSION: u32 = 480;
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum MediaKind {
+    #[default]
+    Image,
+    Gif,
+    Video,
+}
+
+impl MediaKind {
+    pub fn is_animated(self) -> bool {
+        !matches!(self, Self::Image)
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct LibraryEntry {
     pub id: Uuid,
+    #[serde(default)]
+    pub media_kind: MediaKind,
     pub original_name: String,
     pub image_path: PathBuf,
     pub thumbnail_path: PathBuf,
@@ -227,6 +244,106 @@ impl LibraryStore {
         Ok(base.join(relative_path))
     }
 
+    /// Imports a wallpaper according to its media type. Animated media is copied
+    /// into the same managed collection and receives a deterministic placeholder
+    /// thumbnail until frame extraction is available in the media backend.
+    pub fn import_media_file(&self, source: &Path) -> Result<ImportOutcome, StorageError> {
+        let extension = source.extension().and_then(|value| value.to_str()).unwrap_or("").to_ascii_lowercase();
+        match extension.as_str() {
+            "png" | "jpg" | "jpeg" | "webp" | "bmp" => self.import_file(source),
+            "gif" => self.import_animated_file(source, MediaKind::Gif, "gif"),
+            "mp4" | "mkv" | "webm" | "mov" | "avi" | "m4v" => {
+                self.import_animated_file(source, MediaKind::Video, &extension)
+            }
+            _ => Err(StorageError::UnsupportedImageFormat),
+        }
+    }
+
+    /// Processes wallpaper files independently; one invalid file does not abort the batch.
+    pub fn import_media_files<I, P>(&self, sources: I) -> Vec<Result<ImportOutcome, StorageError>>
+    where
+        I: IntoIterator<Item = P>,
+        P: AsRef<Path>,
+    {
+        sources.into_iter().map(|source| self.import_media_file(source.as_ref())).collect()
+    }
+
+    fn import_animated_file(
+        &self,
+        source: &Path,
+        media_kind: MediaKind,
+        extension: &str,
+    ) -> Result<ImportOutcome, StorageError> {
+        if !source.is_file() {
+            return Err(StorageError::Io(std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                format!("Media file does not exist: {}", source.display()),
+            )));
+        }
+        let mut source_file = File::open(source)?;
+        let mut source_bytes = Vec::new();
+        source_file.read_to_end(&mut source_bytes)?;
+        if source_bytes.is_empty() {
+            return Err(StorageError::UnsupportedImageFormat);
+        }
+        let digest = Sha256::digest(&source_bytes);
+        let content_hash = format!("{digest:x}");
+        let mut manifest = self.load_manifest()?;
+        if let Some(existing) = manifest.entries.iter().find(|entry| entry.content_hash == content_hash) {
+            return Ok(ImportOutcome::Duplicate { existing_id: existing.id });
+        }
+
+        let id = Uuid::new_v4();
+        let media_relative = PathBuf::from(format!("{id}.{extension}"));
+        let thumbnail_relative = PathBuf::from(format!("{id}.jpg"));
+        let media_path = self.resolve_managed_path("library", &media_relative)?;
+        let thumbnail_path = self.resolve_managed_path("thumbnails", &thumbnail_relative)?;
+        let mut media_temp = NamedTempFile::new_in(self.library_dir())?;
+        media_temp.write_all(&source_bytes)?;
+        media_temp.as_file().sync_all()?;
+
+        let thumbnail = image::RgbaImage::from_fn(480, 270, |x, y| {
+            let band = ((x / 24 + y / 24) % 2) as u8 * 5;
+            image::Rgba([24 + band, 28 + band, 38 + band, 255])
+        });
+        let mut thumbnail_temp = NamedTempFile::new_in(self.thumbnails_dir())?;
+        let mut writer = std::io::BufWriter::new(thumbnail_temp.as_file_mut());
+        image::DynamicImage::ImageRgba8(thumbnail).write_to(&mut writer, image::ImageFormat::Jpeg)?;
+        writer.flush()?;
+        drop(writer);
+        thumbnail_temp.as_file().sync_all()?;
+
+        media_temp.persist(&media_path).map_err(|error| error.error)?;
+        if let Err(error) = thumbnail_temp.persist(&thumbnail_path) {
+            let _ = fs::remove_file(&media_path);
+            return Err(StorageError::Io(error.error));
+        }
+        let original_name = source.file_name().and_then(|name| name.to_str()).unwrap_or("unnamed-media").to_owned();
+        let entry = LibraryEntry {
+            id,
+            media_kind,
+            original_name,
+            image_path: media_relative,
+            thumbnail_path: thumbnail_relative,
+            format: extension.to_ascii_uppercase(),
+            width: 0,
+            height: 0,
+            file_size_bytes: source_bytes.len() as u64,
+            content_hash,
+            imported_at: Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true),
+            placement: WallpaperPlacement::default(),
+            focal_point: FocalPoint::default(),
+            favorite: false,
+        };
+        manifest.entries.push(entry.clone());
+        if let Err(error) = self.save_manifest(&manifest) {
+            let _ = fs::remove_file(&media_path);
+            let _ = fs::remove_file(&thumbnail_path);
+            return Err(error);
+        }
+        Ok(ImportOutcome::Imported(entry))
+    }
+
     /// Imports a validated image by copying it into Wust-managed storage.
     /// The source file is never renamed, modified, or deleted.
     pub fn import_file(&self, source: &Path) -> Result<ImportOutcome, StorageError> {
@@ -298,6 +415,7 @@ impl LibraryStore {
             .to_owned();
         let entry = LibraryEntry {
             id,
+            media_kind: MediaKind::Image,
             original_name,
             image_path: image_relative,
             thumbnail_path: thumbnail_relative,
@@ -439,6 +557,7 @@ mod tests {
         let store = LibraryStore::open(temp.path()).unwrap();
         let entry = LibraryEntry {
             id: Uuid::new_v4(),
+            media_kind: MediaKind::Image,
             original_name: "wallpaper.png".to_owned(),
             image_path: PathBuf::from("image.png"),
             thumbnail_path: PathBuf::from("thumb.jpg"),
