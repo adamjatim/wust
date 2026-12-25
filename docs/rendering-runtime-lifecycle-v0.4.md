@@ -204,7 +204,7 @@ The production workspace includes a bounded smoke binary. On Windows x64, from G
 export WUST_LIBMPV_PATH="C:/path/to/libmpv-2.dll"
 export PATH="$(dirname "$WUST_LIBMPV_PATH"):$PATH"
 
-cargo run -p wust-app --release --bin live-wallpaper-smoke -- -- "C:/path/to/sample.mp4" 120
+cargo run -p wust-app --release --bin live-wallpaper-smoke -- "C:/path/to/sample.mp4" 120
 ```
 
 The binary creates the production WorkerW host, starts the worker-owned player with that HWND, loads one local media file, reports libmpv events for up to the requested duration, then joins the player before releasing the host. This is a manual smoke target, not a main-UI feature. A successful compile is not proof of visible playback or deterministic native-driver shutdown; record the visual result, API version, runtime archive/DLL hashes, and errors.
