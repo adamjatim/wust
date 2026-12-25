@@ -4,7 +4,7 @@ This file is the first-stop project brief for coding agents. Read it before chan
 
 ## Product identity and current stage
 
-Wust is a lightweight Windows desktop wallpaper manager written in Rust. It is in active pre-release development on the dev branch. The current user-facing implementation is the static wallpaper and local-library foundation. The root workspace now includes virtual-desktop assignment policy/persistence, a Windows virtual-desktop discovery/event adapter, and a primary-display WorkerW host surface; a Windows-only event-driven host router now resolves the active desktop and media assignment and refreshes the WorkerW host on switches; renderer integration and media playback remain incomplete. Read docs/README.md and docs/virtual-desktop-architecture.md before changing this area.
+Wust is a lightweight Windows desktop wallpaper manager written in Rust. It is in active pre-release development on the dev branch. The current user-facing implementation is the static wallpaper and local-library foundation. The root workspace includes virtual-desktop assignment policy/persistence, a Windows virtual-desktop adapter, a WorkerW host, and an event-driven host router. The router does not own a media player or render video. Read docs/README.md, docs/virtual-desktop-architecture.md, and docs/rendering-runtime-lifecycle-v0.4.md before changing multimedia or desktop-hosting code.
 
 Do not describe planned multimedia features as available. Do not claim performance is optimized or measured unless a benchmark/profile log exists for the relevant scenario.
 
@@ -35,7 +35,8 @@ Do not describe planned multimedia features as available. Do not claim performan
 - Thumbnail benchmark harness exists, but no accepted performance baseline is recorded until it is run on a Windows development machine.
 - CPU/memory profiling scripts exist; real workload measurements still need to be captured and committed.
 - The isolated experiments/libmpv-poc WorkerW/Progman executable passed a maintainer-run visual smoke test: looping H.264 appears behind desktop icons on the primary virtual desktop. Switching to another Windows virtual desktop makes the presentation disappear. This experiment remains outside the production workspace and does not prove production hosting.
-- Production libmpv integration, GIF/video/audio playback, pause/resume, seek, FPS limiting, renderer integration, and animated wallpaper lifecycle are not implemented. The production Windows platform crate now includes a VirtualDesktopHostRouter that consumes desktop-change notifications, resolves the active desktop's Global/Per-desktop media assignment, and recreates the primary-display WorkerW host. This is routing infrastructure only: it is not started by the UI, has not passed manual cross-desktop runtime validation, and is not connected to a renderer/player. Follow docs/virtual-desktop-architecture.md.
+- Production libmpv integration, GIF/video/audio playback, pause/resume, seek, FPS limiting, renderer integration, and animated wallpaper lifecycle are not implemented. The initial rendering decision is native `wid` HWND presentation under WorkerW with eframe retained as the control plane; an eframe Glow render-API comparison remains untested.
+- The official mpv v0.42.0 Windows x86_64 LGPL asset is only a candidate. Do not redistribute it until the archive, transitive DLLs, hashes, corresponding source, build recipe, and notices are audited. The production Windows platform crate now includes a VirtualDesktopHostRouter that consumes desktop-change notifications, resolves the active desktop's Global/Per-desktop media assignment, and recreates the primary-display WorkerW host. This is routing infrastructure only: it is not started by the UI, has not passed manual cross-desktop runtime validation, and is not connected to a renderer/player. Follow docs/virtual-desktop-architecture.md.
 - An isolated libmpv Phase A CLI smoke test has passed once on Windows x64 using the mpv v0.42.0 GPL build (API 2.6; H.264 MP4 reached file-loaded/video-reconfig/playback-restart). It used null video output, so it did not display frames; repeat with the official LGPL package and record hashes.
 - An isolated Phase B native HWND presentation executable exists at `experiments/libmpv-poc/src/bin/native-window.rs`. It creates a standalone Win32 window and configures libmpv `vo=gpu` + `wid`; the maintainer has reported smooth visible H.264 playback for 60 seconds using the GPL runtime. The same executable has a Phase C `--desktop` mode that creates a child window under the discovered WorkerW layer, sized to the primary display. The maintainer confirmed visible looping H.264 behind desktop icons on the primary virtual desktop; switching to another virtual desktop hides the presentation. This is isolated PoC evidence, not production hosting.
 - Multi-monitor wallpaper selection and per-monitor playback are not implemented.
@@ -54,7 +55,7 @@ Dependency direction:
 - wust-app -> wust-core, wust-storage, wust-platform-windows.
 - wust-storage -> wust-core (including virtual-desktop settings serialization).
 - wust-core must not depend on egui, storage, or Windows APIs.
-- wust-media is a future crate and must not be added until the native-window/render-API presentation PoC, WorkerW feasibility, packaging/licensing review, and resource-lifecycle gates are met.
+- wust-media is a future crate and must not be added until native HWND attachment, eframe coexistence, runtime licensing, and deterministic lifecycle gates have concrete evidence.
 
 ## Key runtime flows
 
