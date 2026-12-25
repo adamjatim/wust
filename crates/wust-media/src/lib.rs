@@ -405,9 +405,14 @@ fn run_worker(
             Err(RecvTimeoutError::Timeout) => {}
         }
 
-        while let Some(event_id) = session.wait_event(Duration::ZERO) {
+        loop {
+            let Some(event_id) = session.wait_event(Duration::ZERO) else {
+                break;
+            };
+            if event_id == MPV_EVENT_NONE {
+                break;
+            }
             let event = match event_id {
-                MPV_EVENT_NONE => None,
                 MPV_EVENT_START_FILE => Some(PlaybackEvent::StartFile),
                 MPV_EVENT_FILE_LOADED => Some(PlaybackEvent::FileLoaded),
                 MPV_EVENT_VIDEO_RECONFIG => Some(PlaybackEvent::VideoReconfigured),
@@ -438,53 +443,58 @@ fn handle_command(
     command: PlaybackCommand,
     events: &Sender<PlaybackEvent>,
 ) {
-    let result = match command {
-        PlaybackCommand::Load(path) => session.load(&path),
-        PlaybackCommand::Play | PlaybackCommand::Resume => {
-            session.command(&["set", "pause", "no"], "resume")
-        }
-        PlaybackCommand::Pause => session.command(&["set", "pause", "yes"], "pause"),
-        PlaybackCommand::Stop => session.command(&["stop"], "stop"),
+    let (operation, result) = match command {
+        PlaybackCommand::Load(path) => ("load", session.load(&path)),
+        PlaybackCommand::Play | PlaybackCommand::Resume => (
+            "resume",
+            session.command(&["set", "pause", "no"], "resume"),
+        ),
+        PlaybackCommand::Pause => (
+            "pause",
+            session.command(&["set", "pause", "yes"], "pause"),
+        ),
+        PlaybackCommand::Stop => ("stop", session.command(&["stop"], "stop")),
         PlaybackCommand::SeekSeconds(position) => {
             if !position.is_finite() || position < 0.0 {
-                Err("Seek position must be a finite non-negative number.".to_owned())
+                ("seek", Err("Seek position must be a finite non-negative number.".to_owned()))
             } else {
-                session.command(
-                    &["seek", &format!("{position:.3}"), "absolute+exact"],
+                (
                     "seek",
+                    session.command(
+                        &["seek", &format!("{position:.3}"), "absolute+exact"],
+                        "seek",
+                    ),
                 )
             }
         }
-        PlaybackCommand::SetMuted(muted) => session.command(
-            &["set", "mute", if muted { "yes" } else { "no" }],
+        PlaybackCommand::SetMuted(muted) => (
             "set mute",
+            session.command(
+                &["set", "mute", if muted { "yes" } else { "no" }],
+                "set mute",
+            ),
         ),
         PlaybackCommand::SetVolume(volume) => {
             if !volume.is_finite() || !(0.0..=100.0).contains(&volume) {
-                Err("Volume must be between 0 and 100.".to_owned())
+                ("set volume", Err("Volume must be between 0 and 100.".to_owned()))
             } else {
-                session.command(&["set", "volume", &format!("{volume:.1}")], "set volume")
+                (
+                    "set volume",
+                    session.command(&["set", "volume", &format!("{volume:.1}")], "set volume"),
+                )
             }
         }
-        PlaybackCommand::SetLooping(enabled) => session.command(
-            &["set", "loop-file", if enabled { "inf" } else { "no" }],
-            "set loop-file",
+        PlaybackCommand::SetLooping(enabled) => (
+            "set looping",
+            session.command(
+                &["set", "loop-file", if enabled { "inf" } else { "no" }],
+                "set loop-file",
+            ),
         ),
-        PlaybackCommand::Shutdown => Ok(()),
+        PlaybackCommand::Shutdown => ("shutdown", Ok(())),
     };
 
     if let Err(message) = result {
-        let operation = match command {
-            PlaybackCommand::Load(_) => "load",
-            PlaybackCommand::Play | PlaybackCommand::Resume => "resume",
-            PlaybackCommand::Pause => "pause",
-            PlaybackCommand::Stop => "stop",
-            PlaybackCommand::SeekSeconds(_) => "seek",
-            PlaybackCommand::SetMuted(_) => "set mute",
-            PlaybackCommand::SetVolume(_) => "set volume",
-            PlaybackCommand::SetLooping(_) => "set looping",
-            PlaybackCommand::Shutdown => "shutdown",
-        };
         let _ = events.send(PlaybackEvent::Error {
             operation: operation.to_owned(),
             message,
