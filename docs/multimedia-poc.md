@@ -12,7 +12,7 @@
 - libmpv recommends the render API for GUI embedding. Native window embedding via the `wid` option is simpler but can have GUI toolkit and platform-specific issues.
 - libmpv's current render API exposes OpenGL, Direct3D 11, and software backends. Its OpenGL path requires the same current context on the render thread and strict serialization of render API calls. Do not call client API functions from render callbacks.
 - The render API's update callback is notification-only; it must not call mpv APIs. Rendering/update work must be scheduled onto the correct render thread.
-- The `libmpv2` Rust crate is currently version 7.0.1 and exposes the client API, events, and custom rendering module. It depends on `libmpv2-sys` 4.0.1 and is licensed LGPL-2.1.
+- The `libmpv2` Rust crate is currently version 7.0.1 and exposes the client API, events, and custom rendering module. It depends on `libmpv2-sys` 4.0.1 and is licensed LGPL-2.1. Version 7.0.1 uses Rust edition 2024, while Wust currently declares edition 2021 and MSRV 1.81; do not add it to the production workspace without resolving this MSRV/edition policy (or selecting a compatible binding version).
 - The Rust wrapper's documented minimum is libmpv API 2.0 / mpv 0.35.0. Its Windows build instructions expect prebuilt 32/64-bit artifacts through `MPV_SOURCE` when using the `build_libmpv` feature.
 
 ## 2. Candidate selection
