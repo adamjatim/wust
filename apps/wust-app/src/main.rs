@@ -3,6 +3,9 @@
 mod app;
 
 fn main() -> eframe::Result<()> {
+    // Load local development configuration without overriding variables supplied by the OS.
+    let _ = dotenvy::dotenv();
+
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
             .with_inner_size([1180.0, 800.0])
