@@ -315,10 +315,7 @@ impl LiveWallpaperRuntime {
                                     }
                                 }
                                 Ok(PlaybackEvent::PlaybackRestarted) => {
-                                    if event_sender
-                                        .send(PlaybackEvent::PlaybackRestarted)
-                                        .is_err()
-                                    {
+                                    if event_sender.send(PlaybackEvent::PlaybackRestarted).is_err() {
                                         shutting_down = true;
                                         break;
                                     }
@@ -329,9 +326,7 @@ impl LiveWallpaperRuntime {
                                             PlaybackEvent::DesktopTransitionTiming {
                                                 teardown_ms,
                                                 spawn_ms,
-                                                first_frame_ms: started
-                                                    .elapsed()
-                                                    .as_millis()
+                                                first_frame_ms: started.elapsed().as_millis()
                                                     as u64,
                                             },
                                         );
@@ -919,19 +914,18 @@ impl WustApp {
         };
         if entry.media_kind.is_animated() {
             self.pending_image = None;
-            let media_path =
-                match store.resolve_existing_managed_file("library", &entry.image_path) {
-                    Ok(path) if path.is_file() => path,
-                    Ok(_) => {
-                        self.status =
-                            format!("Managed media file is missing: {}", entry.original_name);
-                        return;
-                    }
-                    Err(error) => {
-                        self.status = format!("Could not resolve library media: {error}");
-                        return;
-                    }
-                };
+            let media_path = match store.resolve_existing_managed_file("library", &entry.image_path)
+            {
+                Ok(path) if path.is_file() => path,
+                Ok(_) => {
+                    self.status = format!("Managed media file is missing: {}", entry.original_name);
+                    return;
+                }
+                Err(error) => {
+                    self.status = format!("Could not resolve library media: {error}");
+                    return;
+                }
+            };
             let thumbnail_path =
                 match store.resolve_existing_managed_file("thumbnails", &entry.thumbnail_path) {
                     Ok(path) if path.is_file() => path,
