@@ -4,7 +4,7 @@ This file is the first-stop project brief for coding agents. Read it before chan
 
 ## Product identity and current stage
 
-Wust is a lightweight Windows desktop wallpaper manager written in Rust. It is in active pre-release development on the dev branch. The current user-facing implementation is the static wallpaper and local-library foundation. The root workspace now includes virtual-desktop assignment policy/persistence, a Windows virtual-desktop discovery/event adapter, and a primary-display WorkerW host surface; cross-desktop routing and media playback remain incomplete. Read docs/README.md and docs/virtual-desktop-architecture.md before changing this area.
+Wust is a lightweight Windows desktop wallpaper manager written in Rust. It is in active pre-release development on the dev branch. The current user-facing implementation is the static wallpaper and local-library foundation. The root workspace now includes virtual-desktop assignment policy/persistence, a Windows virtual-desktop discovery/event adapter, and a primary-display WorkerW host surface; a Windows-only event-driven host router now resolves the active desktop and media assignment and refreshes the WorkerW host on switches; renderer integration and media playback remain incomplete. Read docs/README.md and docs/virtual-desktop-architecture.md before changing this area.
 
 Do not describe planned multimedia features as available. Do not claim performance is optimized or measured unless a benchmark/profile log exists for the relevant scenario.
 
@@ -46,7 +46,7 @@ Do not describe planned multimedia features as available. Do not claim performan
 - apps/wust-app: egui/eframe desktop UI, navigation, user interactions, worker orchestration.
 - crates/wust-core: platform-independent image validation, metadata, placement enum, focal point, final wallpaper rendering, and Global/Per-desktop assignment policy types.
 - crates/wust-storage: local library manifest, safe managed paths, imports, hashing, thumbnails, favorites, placement persistence, removal, and separate atomic virtual-desktop settings persistence.
-- crates/wust-platform-windows: Windows display resolution, rendered BMP persistence, Windows wallpaper API, winvd-backed virtual-desktop enumeration/events, and WorkerW child-window host lifecycle. WorkerW host currently targets the primary display only and is not connected to a production media renderer or cross-desktop routing.
+- crates/wust-platform-windows: Windows display resolution, rendered BMP persistence, Windows wallpaper API, winvd-backed virtual-desktop enumeration/events, WorkerW child-window host lifecycle, and a VirtualDesktopHostRouter that consumes desktop-change notifications, resolves Global/Per-desktop media assignments, and recreates the primary-display host for the active desktop. The router emits route snapshots but is not connected to a production media renderer or player.
 - docs/: architecture, development, test guides, milestone roadmaps, profiling, multimedia design, and the [virtual desktop architecture contract](docs/virtual-desktop-architecture.md).
 - scripts/: Windows benchmark/CPU-memory profiling helpers plus Git Bash and PowerShell libmpv PoC runners.
 

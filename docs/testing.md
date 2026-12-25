@@ -231,3 +231,21 @@ These checks must remain unchecked until production WorkerW hosting and a produc
 - [ ] Restart Explorer and confirm the host reports invalidity rather than dereferencing a stale HWND; automatic recovery is a later acceptance gate.
 
 The isolated PoC demonstrated the visual WorkerW placement. The new root-workspace WorkerWHost has not yet been manually validated on the maintainer's Windows 11 26H2 build 26300.10251. Run the production smoke example from the repository root with `cargo run -p wust-platform-windows --example workerw-host-smoke`; press Enter to close the host.
+
+
+## Production virtual desktop host router (Windows only; runtime validation pending)
+
+Build and test the production workspace, then run a small integration harness or app-owned worker that starts VirtualDesktopHostRouter with persisted VirtualDesktopSettings. The router is infrastructure and is not started by the current UI.
+
+- [ ] Start the router with Global mode and a valid global media ID; confirm the initial route includes the active desktop GUID, media ID, generation, and a valid HWND.
+- [ ] Switch virtual desktops manually; confirm poll() emits exactly one route update for the destination GUID and advances the generation.
+- [ ] In Global mode, confirm the media ID remains identical across desktop switches while the host HWND is refreshed.
+- [ ] In Per-desktop mode, assign distinct media IDs to two desktop GUIDs; confirm the route update resolves the destination's media ID.
+- [ ] Switch to an unassigned desktop; confirm the route has no media ID and no host HWND.
+- [ ] Update settings while running; confirm media/mode changes emit a SettingsChanged update and unchanged settings do not.
+- [ ] Force WorkerW discovery failure; confirm the old route/host remains owned and an error is returned for retry.
+- [ ] Drop the router; confirm the event listener and active host threads terminate.
+- [ ] Confirm icons remain interactive and normal application windows remain above the host on every tested desktop.
+- [ ] Repeat switching and record orphan HWNDs, process/thread/handle counts, and host recreation failures.
+
+The router does not start playback. Global playback continuity requires the future media worker to retain its session and reattach rendering to each new HWND; Per-desktop pause/resume and position restoration are also not implemented.

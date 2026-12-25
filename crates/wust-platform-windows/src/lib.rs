@@ -314,3 +314,11 @@ mod desktop_host;
 
 #[cfg(windows)]
 pub use desktop_host::{DesktopHostError, WorkerWHost};
+
+#[cfg(windows)]
+mod desktop_router;
+
+#[cfg(windows)]
+pub use desktop_router::{
+    DesktopRouteReason, DesktopRouteUpdate, DesktopRouterError, VirtualDesktopHostRouter,
+};
