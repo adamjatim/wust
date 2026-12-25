@@ -4021,9 +4021,9 @@ dependencies = [
  "image",
  "rfd",
  "wust-core",
+ "wust-media",
  "wust-platform-windows",
  "wust-storage",
- "wust-media",
 ]
 
 [[package]]
