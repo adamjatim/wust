@@ -19,10 +19,10 @@ This validates libmpv initialization and media loading, not visible rendering, c
 
 - Rust 1.81 or newer (edition 2021).
 - Windows x64 for the initial runtime experiment.
-- An official mpv Windows x64 **LGPL** libmpv build. The expected library filename is usually `libmpv-2.dll`; confirm the asset and architecture for the exact release you download.
-- Keep the DLL and its dependent runtime files outside the repository. Do not commit third-party binaries.
+- The official mpv **v0.42.0 Windows x86_64 LGPL** package is the initial test target: `libmpv-v0.42.0-x86_64-w64-mingw32-lgpl.zip`. It contains `libmpv-2.dll` plus the import library and headers. Confirm the archive contents and hash when downloading.
+- Extract the complete archive outside the repository; keep the DLL and any runtime dependencies together. Do not commit third-party binaries.
 
-The official mpv release page distinguishes GPL and LGPL libmpv assets. Select the LGPL asset if that is the intended distribution model, and retain the corresponding license notices. The wrapper dynamically loads the library; this does not remove third-party license or redistribution obligations.
+The official release page distinguishes GPLv3 and LGPLv3 Windows builds. Use the LGPL x64 asset for this experiment, retain its license notices, and verify the complete dependency stack before redistribution. Dynamic loading does not remove third-party license obligations.
 
 ## Build
 
