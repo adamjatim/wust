@@ -37,22 +37,22 @@ The cached BMP is retained because Windows needs a stable file path after the op
 
 The managed library lives under `%LOCALAPPDATA%/Wust` on Windows.
 
-- Import copies supported images; originals remain untouched.
+- Import copies supported still images, GIFs, and common local video containers into one collection; originals remain untouched.
 - SHA-256 detects duplicate content independently of filename.
 - JPEG thumbnails are generated with a bounded maximum dimension.
 - Visible thumbnail decoding is lazy, asynchronous, and concurrency-limited.
-- The manifest stores relative paths, metadata, favorite state, placement, and focal/crop settings; writes use atomic replacement.
+- The manifest stores relative media/thumbnail paths, media kind, metadata, favorite state, placement, and focal/crop settings; existing entries default to `image` through a serde default, and writes use atomic replacement.
+- Animated media currently receives a neutral generated thumbnail; frame extraction and source-dimension probing remain pending.
 - Managed path APIs validate paths before reading or deleting files.
 - Missing image/thumbnail state can be rescanned and surfaced in the UI.
 
 ## UI pages
 
-- **Wallpaper:** static image selection, placement/crop controls, metadata, preview, and Apply.
-- **Library:** search, import, favorites, rescan, and thumbnail grid.
-- **Live:** experimental local GIF/video selection and Apply/Pause/Resume/Stop controls on Windows.
+- **Wallpaper:** shared static/animated media selection, placement/crop controls, metadata, preview, and Apply. Playback controls appear contextually for animated entries.
+- **Library:** one collection for still images, GIFs, and video; search, import, favorites, rescan, and thumbnail grid.
 - **Settings:** theme preferences.
 
-The Live page is integrated, but its presence does not mean the feature is release-ready. It currently uses one selected local media path and Global routing. Per-desktop assignment policy and persistence exist in core/storage/router, but assignment editing is not exposed in the app UI.
+Animated playback remains experimental and is not release-ready. The app currently uses Global routing. Per-desktop assignment policy and persistence exist in core/storage/router, but assignment editing is not exposed in the app UI.
 
 ## Worker and responsiveness policy
 
@@ -76,7 +76,7 @@ The current app-level runtime uses this ownership model:
 4. wust-media owns libmpv and its native-window presentation target on a dedicated worker thread.
 5. wust-app starts the router in Global mode, starts the player against the active HWND, and coordinates route changes. On a route update it captures the last observed position/state, stops and joins the old player, releases retired hosts, starts a new player on the new HWND, and restores state after `FileLoaded`.
 
-The app currently configures Global mode only. Per-desktop assignment policy and persistence are implemented below the UI layer but are not yet user-configurable.
+The app currently configures Global mode only. Per-desktop assignment policy and persistence are implemented below the UI layer but are not yet user-configurable. Video placement is passed as a `VideoLayout` to libmpv; the runtime reports teardown, spawn, and first-frame timing after a desktop switch.
 
 ### Known limitations and validation gates
 
