@@ -6,7 +6,7 @@ use eframe::egui;
 use wust_core::{load_image, FocalPoint, ImageInfo, WallpaperPlacement};
 #[cfg(windows)]
 use wust_core::{LiveWallpaperMode, VirtualDesktopSettings};
-use wust_storage::{ImportOutcome, LibraryEntry, LibraryStore, MediaKind};
+use wust_storage::{ImportOutcome, LibraryEntry, LibraryStore};
 
 #[cfg(windows)]
 use wust_media::{
@@ -443,18 +443,6 @@ impl WustApp {
         app
     }
 
-    fn choose_live_media(&mut self) {
-        if let Some(path) = rfd::FileDialog::new()
-            .add_filter(
-                "Animated media",
-                &["gif", "mp4", "mkv", "webm", "mov", "avi"],
-            )
-            .pick_file()
-        {
-            self.live_status = format!("Selected: {}", path.display());
-            self.live_media_path = Some(path);
-        }
-    }
 
     #[cfg(windows)]
     fn apply_live_wallpaper(&mut self) {
@@ -964,13 +952,15 @@ impl WustApp {
     }
 
     fn apply_wallpaper(&mut self) {
+        if self.pending_apply.is_some() || !self.save_selected_settings() {
+            return;
+        }
         if self.selected_entry.as_ref().is_some_and(|entry| entry.media_kind.is_animated()) {
             self.apply_live_wallpaper();
             return;
         }
-        if self.pending_apply.is_some() || !self.save_selected_settings() {
-            return;
-        }
+        #[cfg(windows)]
+        self.stop_live_wallpaper();
         let Some(path) = self.selected_path.clone() else {
             self.status = "Choose a wallpaper first.".to_owned();
             return;
