@@ -196,6 +196,7 @@ impl LiveWallpaperRuntime {
                             }
                         }
                         Ok(PlaybackCommand::Stop) => {
+                            pending_transition_timing = None;
                             if let Some(mut old_player) = retired_player.take() {
                                 old_player.shutdown();
                                 router.release_retired_hosts();
@@ -296,7 +297,8 @@ impl LiveWallpaperRuntime {
                                     router.release_retired_hosts();
                                     let _ = event_sender.send(PlaybackEvent::Error {
                                         operation: "reattach video to desktop".to_owned(),
-                                        message: "The destination desktop has no presentation host.".to_owned(),
+                                        message: "The destination desktop has no presentation host."
+                                            .to_owned(),
                                     });
                                     restore_after_load = None;
                                 }
@@ -1046,6 +1048,7 @@ impl WustApp {
             return;
         };
         self.selected_entry = None;
+        self.selected_path = None;
         self.live_media_path = None;
         self.start_image_load(path, None);
     }
