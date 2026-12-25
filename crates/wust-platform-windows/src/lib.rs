@@ -102,6 +102,7 @@ pub fn apply_static_wallpaper_with_placement(
 }
 
 
+
 /// A Windows virtual desktop identified by its stable shell GUID.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VirtualDesktop {
@@ -176,12 +177,12 @@ mod virtual_desktop_windows {
         desktop
             .get_id()
             .map(format_guid)
-            .map_err(|error| VirtualDesktopError::Api(error.to_string()))
+            .map_err(|error| VirtualDesktopError::Api(format!("{error:?}")))
     }
 
     pub fn enumerate() -> Result<Vec<VirtualDesktop>, VirtualDesktopError> {
         let desktops =
-            winvd::get_desktops().map_err(|error| VirtualDesktopError::Api(error.to_string()))?;
+            winvd::get_desktops().map_err(|error| VirtualDesktopError::Api(format!("{error:?}")))?;
 
         desktops
             .into_iter()
@@ -190,7 +191,7 @@ mod virtual_desktop_windows {
                     id: stable_id(&desktop)?,
                     index: desktop
                         .get_index()
-                        .map_err(|error| VirtualDesktopError::Api(error.to_string()))?,
+                        .map_err(|error| VirtualDesktopError::Api(format!("{error:?}")))?,
                     name: desktop
                         .get_name()
                         .unwrap_or_else(|_| "Desktop".to_owned()),
@@ -201,13 +202,13 @@ mod virtual_desktop_windows {
 
     pub fn current() -> Result<VirtualDesktop, VirtualDesktopError> {
         let desktop = winvd::get_current_desktop()
-            .map_err(|error| VirtualDesktopError::Api(error.to_string()))?;
+            .map_err(|error| VirtualDesktopError::Api(format!("{error:?}")))?;
 
         Ok(VirtualDesktop {
             id: stable_id(&desktop)?,
             index: desktop
                 .get_index()
-                .map_err(|error| VirtualDesktopError::Api(error.to_string()))?,
+                .map_err(|error| VirtualDesktopError::Api(format!("{error:?}")))?,
             name: desktop
                 .get_name()
                 .unwrap_or_else(|_| "Desktop".to_owned()),
@@ -225,12 +226,13 @@ mod virtual_desktop_windows {
             Event::DesktopCreated(desktop) => Some(VirtualDesktopEvent::Created {
                 desktop_id: event_id(&desktop)?,
             }),
-            Event::DesktopDestroyed { destroyed, fallback } => {
-                Some(VirtualDesktopEvent::Destroyed {
-                    desktop_id: event_id(&destroyed)?,
-                    fallback_id: event_id(&fallback)?,
-                })
-            }
+            Event::DesktopDestroyed {
+                destroyed,
+                fallback,
+            } => Some(VirtualDesktopEvent::Destroyed {
+                desktop_id: event_id(&destroyed)?,
+                fallback_id: event_id(&fallback)?,
+            }),
             Event::DesktopChanged { new, old } => Some(VirtualDesktopEvent::Changed {
                 old_id: event_id(&old)?,
                 new_id: event_id(&new)?,
@@ -283,7 +285,7 @@ mod virtual_desktop_windows {
     pub fn listen() -> Result<VirtualDesktopEventListener, VirtualDesktopError> {
         let (native_sender, native_receiver) = mpsc::channel::<winvd::DesktopEvent>();
         let native_listener = winvd::listen_desktop_events(native_sender)
-            .map_err(|error| VirtualDesktopError::Api(error.to_string()))?;
+            .map_err(|error| VirtualDesktopError::Api(format!("{error:?}")))?;
         let (sender, receiver) = mpsc::channel();
 
         let mapper_thread = std::thread::Builder::new()
@@ -297,7 +299,7 @@ mod virtual_desktop_windows {
                     }
                 }
             })
-            .map_err(|error| VirtualDesktopError::Api(error.to_string()))?;
+            .map_err(|error| VirtualDesktopError::Api(format!("{error:?}")))?;
 
         Ok(VirtualDesktopEventListener {
             receiver,
