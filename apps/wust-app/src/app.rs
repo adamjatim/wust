@@ -616,7 +616,8 @@ impl WustApp {
         // WorkerW/libmpv surface then covers it as soon as its first frame is
         // ready, so startup latency never exposes an unrelated old wallpaper.
         if let (Some(entry), Some(store)) = (self.selected_entry.as_ref(), self.library.as_ref()) {
-            match store.resolve_existing_managed_file("thumbnails", &entry.thumbnail_path) {
+            let poster_relative = std::path::PathBuf::from(format!("{}.poster.jpg", entry.id));
+            match store.resolve_existing_managed_file("library", &poster_relative) {
                 Ok(poster_path) if poster_path.is_file() => {
                     let focal =
                         FocalPoint::new(self.focal_x, self.focal_y).with_zoom(self.crop_zoom);
@@ -627,19 +628,17 @@ impl WustApp {
                     ) {
                         Ok(saved_path) => append_live_diagnostic(
                             "poster",
-                            &format!("applied={}", saved_path.display()),
+                            &format!("applied_full_resolution={}", saved_path.display()),
                         ),
-                        Err(error) => append_live_diagnostic(
-                            "poster",
-                            &format!("apply_failed={error}"),
-                        ),
+                        Err(error) => {
+                            append_live_diagnostic("poster", &format!("apply_failed={error}"))
+                        }
                     }
                 }
-                Ok(_) => append_live_diagnostic("poster", "thumbnail_missing"),
-                Err(error) => append_live_diagnostic(
-                    "poster",
-                    &format!("resolve_failed={error}"),
-                ),
+                Ok(_) => append_live_diagnostic("poster", "full_resolution_poster_missing"),
+                Err(error) => {
+                    append_live_diagnostic("poster", &format!("resolve_failed={error}"))
+                }
             }
         }
 
