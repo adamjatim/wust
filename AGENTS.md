@@ -35,7 +35,7 @@ Do not describe planned multimedia features as available. Do not claim performan
 - Thumbnail benchmark harness exists, but no accepted performance baseline is recorded until it is run on a Windows development machine.
 - CPU/memory profiling scripts exist; real workload measurements still need to be captured and committed.
 - An isolated WorkerW/Progman hosting mode is available in `experiments/libmpv-poc/src/bin/native-window.rs` behind the `--desktop` CLI flag. Discovery tries three parameter variants of the undocumented Explorer `0x052C` message, then checks both the classic top-level WorkerW sibling layout and a direct WorkerW child of Progman. The maintainer has visually confirmed looping H.264 playback behind desktop icons on the primary virtual desktop. Switching to another Windows virtual desktop makes the wallpaper disappear; cross-virtual-desktop behavior is a known open issue. Explorer recovery, multi-monitor geometry, and lifecycle stress testing remain open.
-- Production libmpv integration, GIF/video/audio playback, pause/resume, seek, FPS limiting, and animated wallpaper lifecycle are not implemented.
+- Production libmpv integration, GIF/video/audio playback, pause/resume, seek, FPS limiting, and animated wallpaper lifecycle are not implemented. Global and per-virtual-desktop live wallpaper are approved product modes but are not implemented; follow `docs/virtual-desktop-architecture.md` before changing the hosting architecture.
 - An isolated libmpv Phase A CLI smoke test has passed once on Windows x64 using the mpv v0.42.0 GPL build (API 2.6; H.264 MP4 reached file-loaded/video-reconfig/playback-restart). It used null video output, so it did not display frames; repeat with the official LGPL package and record hashes.
 - An isolated Phase B native HWND presentation executable exists at `experiments/libmpv-poc/src/bin/native-window.rs`. It creates a standalone Win32 window and configures libmpv `vo=gpu` + `wid`; the maintainer has reported smooth visible H.264 playback for 60 seconds using the GPL runtime. The same executable now has a Phase C `--desktop` mode that creates a child window under the discovered WorkerW layer, sized to the primary display. That new mode still requires Windows compile/runtime verification.
 - Multi-monitor wallpaper selection and per-monitor playback are not implemented.
@@ -47,7 +47,7 @@ Do not describe planned multimedia features as available. Do not claim performan
 - crates/wust-core: platform-independent image validation, metadata, placement enum, focal point, and final wallpaper rendering.
 - crates/wust-storage: local library manifest, safe managed paths, imports, hashing, thumbnails, favorites, placement persistence, removal.
 - crates/wust-platform-windows: Windows display resolution, rendered BMP persistence, and Windows wallpaper API.
-- docs/: architecture, development, test guides, milestone roadmaps, profiling, multimedia design.
+- docs/: architecture, development, test guides, milestone roadmaps, profiling, multimedia design, and the [virtual desktop architecture contract](docs/virtual-desktop-architecture.md).
 - scripts/: Windows benchmark/CPU-memory profiling helpers plus Git Bash and PowerShell libmpv PoC runners.
 
 Dependency direction:

@@ -32,6 +32,7 @@ On Windows, the managed library is stored under the user's LocalAppData Wust dir
 
 - [Agent handoff and project operating guide](AGENTS.md) — current capabilities, architecture, workflow, and next steps for coding agents.
 - [Architecture](docs/architecture.md)
+- [Virtual desktop architecture and implementation contract](docs/virtual-desktop-architecture.md)
 - [Development guide](docs/development.md)
 - [v0.3 roadmap](docs/roadmap-v0.3.md)
 - [v0.4 animated wallpaper roadmap](docs/roadmap-v0.4.md)
