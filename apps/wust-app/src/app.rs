@@ -237,18 +237,7 @@ impl LiveWallpaperRuntime {
 
                     match router.poll() {
                         Ok(Some(route)) => {
-                            // A rapid second switch can arrive before the previous
-                            // destination is ready. Retire that older player first
-                            // so its HWND can be released before another handoff.
-                            if let Some(mut previous_retired) = retired_player.take() {
-                                previous_retired.shutdown();
-                                router.release_retired_hosts();
-                            }
-
-                            // Snapshot the active session, but keep it alive while
-                            // the destination player starts. Its host remains owned
-                            // by the router until the new player reports its first
-                            // playback restart.
+                            // Snapshot the active session before changing ownership.
                             if let Some(old_player) = player.as_ref() {
                                 position_query_id = position_query_id.wrapping_add(1);
                                 capture_live_position(
@@ -258,6 +247,22 @@ impl LiveWallpaperRuntime {
                                     position_query_id,
                                 );
                             }
+
+                            // If another desktop switch arrives before the previous
+                            // destination is ready, both the current and retired
+                            // players now target HWNDs in the router's retired set.
+                            // Stop both before releasing that set; never destroy the
+                            // current player's HWND while its worker is still alive.
+                            if retired_player.is_some() {
+                                if let Some(mut interrupted_player) = player.take() {
+                                    interrupted_player.shutdown();
+                                }
+                                if let Some(mut previous_retired) = retired_player.take() {
+                                    previous_retired.shutdown();
+                                }
+                                router.release_retired_hosts();
+                            }
+                            pending_transition_timing = None;
 
                             let player_spawn_started = std::time::Instant::now();
                             if route.media_id.is_some() {
