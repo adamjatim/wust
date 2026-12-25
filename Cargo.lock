@@ -4023,6 +4023,7 @@ dependencies = [
  "wust-core",
  "wust-platform-windows",
  "wust-storage",
+ "wust-media",
 ]
 
 [[package]]
@@ -4032,6 +4033,14 @@ dependencies = [
  "image",
  "serde",
  "serde_json",
+ "thiserror 2.0.24",
+]
+
+[[package]]
+name = "wust-media"
+version = "0.1.0"
+dependencies = [
+ "libloading",
  "thiserror 2.0.24",
 ]
 
