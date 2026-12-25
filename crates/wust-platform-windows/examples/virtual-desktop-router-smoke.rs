@@ -29,16 +29,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let deadline = Instant::now() + Duration::from_secs(60);
     while Instant::now() < deadline {
         match router.poll() {
-            Ok(Some(update)) => println!(
-                "Route changed: reason={:?} desktop={} index={} mode={:?} media={:?} hwnd={:?} generation={}",
-                update.reason,
-                update.desktop.id,
-                update.desktop.index,
-                update.mode,
-                update.media_id,
-                update.host_handle,
-                update.generation
-            ),
+            Ok(Some(update)) => {
+                println!(
+                    "Route changed: reason={:?} desktop={} index={} mode={:?} media={:?} hwnd={:?} generation={}",
+                    update.reason,
+                    update.desktop.id,
+                    update.desktop.index,
+                    update.mode,
+                    update.media_id,
+                    update.host_handle,
+                    update.generation
+                );
+                // This harness has no renderer attached, so it can acknowledge
+                // the transition immediately and release the previous HWND.
+                println!("Retired hosts before acknowledgement: {}", router.retired_host_count());
+                router.release_retired_hosts();
+            },
             Ok(None) => {}
             Err(error) => {
                 eprintln!("Router polling failed: {error}");
