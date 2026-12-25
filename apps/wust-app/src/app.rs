@@ -214,8 +214,7 @@ impl LiveWallpaperRuntime {
                                     match spawn_live_player(hwnd, &current_media_path) {
                                         Ok(new_player) => {
                                             player = Some(new_player);
-                                            restore_after_load =
-                                                Some((playback_position, paused));
+                                            restore_after_load = Some((playback_position, paused));
                                         }
                                         Err(message) => {
                                             let _ = event_sender.send(PlaybackEvent::Error {
@@ -248,18 +247,14 @@ impl LiveWallpaperRuntime {
                                         restore_after_load.take()
                                     {
                                         if position > 0.0 {
-                                            let _ = active_player.send(
-                                                PlaybackCommand::SeekSeconds(position),
-                                            );
+                                            let _ = active_player
+                                                .send(PlaybackCommand::SeekSeconds(position));
                                         }
                                         if should_pause {
                                             let _ = active_player.send(PlaybackCommand::Pause);
                                         }
                                     }
-                                    if event_sender
-                                        .send(PlaybackEvent::FileLoaded)
-                                        .is_err()
-                                    {
+                                    if event_sender.send(PlaybackEvent::FileLoaded).is_err() {
                                         shutting_down = true;
                                         break;
                                     }
