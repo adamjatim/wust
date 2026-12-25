@@ -1,7 +1,7 @@
 # v0.4.0 design — Animated Wallpapers
 
 **Milestone:** v0.4.0  
-**Status:** research and proof-of-concept planning  
+**Status:** Phase A runtime/decode harness scaffold implemented; native DLL/runtime validation, visible playback, and WorkerW hosting remain open  
 **Target branch:** `dev`  
 **Current capability:** static image wallpapers only; GIF and video playback are not implemented.
 
@@ -204,7 +204,7 @@ Integration begins only after the playback PoC and Windows hosting PoC expose co
 
 ## 11. Work sequencing
 
-1. Complete backend, licensing, and rendering integration research.
+1. Complete backend, licensing, and rendering integration research. The isolated Phase A CLI harness now exists at `experiments/libmpv-poc`; see its run guide for the current scope.
 2. Build independent playback and WorkerW proof of concepts in parallel.
 3. Record compatibility decisions and choose the final presentation path.
 4. Add `wust-media` with typed commands/events and deterministic worker lifecycle.
