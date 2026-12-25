@@ -10,9 +10,8 @@ use thiserror::Error;
 use wust_core::{LiveWallpaperMode, VirtualDesktopSettings};
 
 use crate::{
-    current_virtual_desktop, listen_virtual_desktop_events, DesktopHostError,
-    VirtualDesktop, VirtualDesktopError, VirtualDesktopEvent, VirtualDesktopEventListener,
-    WorkerWHost,
+    current_virtual_desktop, listen_virtual_desktop_events, DesktopHostError, VirtualDesktop,
+    VirtualDesktopError, VirtualDesktopEvent, VirtualDesktopEventListener, WorkerWHost,
 };
 
 /// Why the active presentation route was refreshed.
