@@ -76,7 +76,7 @@ Start with native HWND embedding to validate that the selected libmpv runtime ca
 
 ### Phase C — Windows desktop host
 
-**Implemented, runtime validation pending:** the isolated native-window PoC accepts `--desktop`. It locates `Progman`, sends the commonly used but undocumented Explorer message `0x052C` with a one-second timeout, enumerates top-level windows to find the one containing `SHELLDLL_DefView`, locates the following `WorkerW`, and creates a child host window sized to the primary display. libmpv receives that child HWND through `wid` and continues to use `vo=gpu`.
+**Implemented, runtime validation pending:** the isolated native-window PoC accepts `--desktop`. It locates `Progman`, tries three commonly used parameter variants of the undocumented Explorer message `0x052C` with a one-second timeout each, then checks both the classic top-level `WorkerW` sibling following the window containing `SHELLDLL_DefView` and a direct `WorkerW` child of `Progman`. A candidate is checked with `IsWindow` before it is used as the parent of a child host window sized to the primary display. libmpv receives that child HWND through `wid` and continues to use `vo=gpu`.
 
 This is a feasibility experiment, not a stable Windows API contract. The technique depends on undocumented Explorer behavior and may differ across Windows builds. It currently targets only the primary display.
 
