@@ -439,10 +439,7 @@ fn run_worker(
             Err(RecvTimeoutError::Timeout) => {}
         }
 
-        loop {
-            let Some(event_id) = session.wait_event(Duration::ZERO) else {
-                break;
-            };
+        while let Some(event_id) = session.wait_event(Duration::ZERO) {
             if event_id == MPV_EVENT_NONE {
                 break;
             }
