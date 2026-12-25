@@ -15,9 +15,9 @@ use windows_sys::Win32::{
     System::LibraryLoader::GetModuleHandleW,
     UI::WindowsAndMessaging::{
         CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, PeekMessageW,
-        PostQuitMessage, RegisterClassW, ShowWindow, TranslateMessage, CS_HREDRAW,
-        CS_VREDRAW, CW_USEDEFAULT, MSG, PM_REMOVE, SW_SHOW, WM_DESTROY, WM_QUIT,
-        WNDCLASSW, WS_OVERLAPPEDWINDOW,
+        PostQuitMessage, RegisterClassW, ShowWindow, TranslateMessage, CS_HREDRAW, CS_VREDRAW,
+        CW_USEDEFAULT, MSG, PM_REMOVE, SW_SHOW, WM_DESTROY, WM_QUIT, WNDCLASSW,
+        WS_OVERLAPPEDWINDOW,
     },
 };
 
@@ -28,14 +28,24 @@ const MPV_EVENT_VIDEO_RECONFIG: i32 = 17;
 const MPV_EVENT_PLAYBACK_RESTART: i32 = 21;
 
 const WINDOW_CLASS: &[u16] = &[
-    b'W' as u16, b'u' as u16, b's' as u16, b't' as u16, b'M' as u16, b'p' as u16,
-    b'v' as u16, b'W' as u16, b'i' as u16, b'n' as u16, b'd' as u16, b'o' as u16,
-    b'w' as u16, 0,
+    b'W' as u16,
+    b'u' as u16,
+    b's' as u16,
+    b't' as u16,
+    b'M' as u16,
+    b'p' as u16,
+    b'v' as u16,
+    b'W' as u16,
+    b'i' as u16,
+    b'n' as u16,
+    b'd' as u16,
+    b'o' as u16,
+    b'w' as u16,
+    0,
 ];
 
 type MpvCreate = unsafe extern "C" fn() -> *mut c_void;
-type MpvSetOptionString =
-    unsafe extern "C" fn(*mut c_void, *const c_char, *const c_char) -> i32;
+type MpvSetOptionString = unsafe extern "C" fn(*mut c_void, *const c_char, *const c_char) -> i32;
 type MpvInitialize = unsafe extern "C" fn(*mut c_void) -> i32;
 type MpvCommand = unsafe extern "C" fn(*mut c_void, *const *const c_char) -> i32;
 type MpvWaitEvent = unsafe extern "C" fn(*mut c_void, f64) -> *const MpvEvent;
@@ -99,7 +109,9 @@ impl MpvApi {
             format!("unknown libmpv error ({code})")
         } else {
             // SAFETY: The pointer is guaranteed to reference a NUL-terminated string.
-            unsafe { CStr::from_ptr(value) }.to_string_lossy().into_owned()
+            unsafe { CStr::from_ptr(value) }
+                .to_string_lossy()
+                .into_owned()
         }
     }
 }
@@ -112,8 +124,8 @@ struct MpvSession {
 impl MpvSession {
     fn new(api: MpvApi, hwnd: HWND) -> Result<Self, Box<dyn Error>> {
         // SAFETY: mpv_create is a valid function pointer from the retained DLL.
-        let handle = NonNull::new(unsafe { (api.create)() })
-            .ok_or("mpv_create returned a null handle")?;
+        let handle =
+            NonNull::new(unsafe { (api.create)() }).ok_or("mpv_create returned a null handle")?;
         let session = Self { api, handle };
 
         let native_window_id = (hwnd as usize).to_string();
@@ -151,7 +163,10 @@ impl MpvSession {
             .iter()
             .map(|argument| CString::new(*argument))
             .collect::<Result<Vec<_>, _>>()?;
-        let mut pointers = strings.iter().map(|value| value.as_ptr()).collect::<Vec<_>>();
+        let mut pointers = strings
+            .iter()
+            .map(|value| value.as_ptr())
+            .collect::<Vec<_>>();
         pointers.push(null());
         // SAFETY: The pointer array is NUL-terminated and all strings outlive the call.
         let result = unsafe { (self.api.command)(self.handle.as_ptr(), pointers.as_ptr()) };
@@ -232,7 +247,9 @@ fn create_host_window() -> Result<HWND, Box<dyn Error>> {
         return Err(format!("RegisterClassW failed: {}", unsafe { GetLastError() }).into());
     }
 
-    let title = "Wust libmpv native-window PoC\0".encode_utf16().collect::<Vec<_>>();
+    let title = "Wust libmpv native-window PoC\0"
+        .encode_utf16()
+        .collect::<Vec<_>>();
     // SAFETY: Class and title strings are NUL-terminated and valid for the call.
     let hwnd = unsafe {
         CreateWindowExW(
@@ -271,7 +288,9 @@ fn run() -> Result<(), Box<dyn Error>> {
 
     while let Some(argument) = args.next() {
         if argument == "--libmpv" {
-            library_path = Some(PathBuf::from(args.next().ok_or("--libmpv requires a path")?));
+            library_path = Some(PathBuf::from(
+                args.next().ok_or("--libmpv requires a path")?,
+            ));
         } else if argument == "--runtime-seconds" {
             runtime_seconds = args
                 .next()
