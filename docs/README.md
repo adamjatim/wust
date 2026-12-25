@@ -47,7 +47,8 @@ If two documents disagree, prefer current code/tests, then this index and the cu
 | multimedia-poc.md | Isolated runtime/presentation experiments and evidence | Experiment plan |
 | ../experiments/libmpv-poc/README.md | Exact build/run commands and observed Phase A/B/C results | Historical reproduction reference; excluded from root CI |
 | ../scripts/test-libmpv-poc.sh | PoC test automation | Experiment utility |
-| ../scripts/test-libmpv-poc.ps1 | PoC test automation | Experiment utility |
+| ../scripts/test-libmpv-poc.ps1 | PoC test automation |
+| ../scripts/setup-libmpv.ps1 | Validate a locally supplied Windows x86_64 libmpv runtime | Experiment utility |
 
 ## Performance evidence
 
