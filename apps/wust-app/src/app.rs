@@ -151,7 +151,7 @@ impl LiveWallpaperRuntime {
                 let mut paused = false;
                 let mut playback_position = 0.0_f64;
                 let mut restore_after_load: Option<(f64, bool)> = None;
-                let mut pending_transition_timing: Option<(std::time::Instant, u64, u64)> = None;
+                let mut pending_transition_timing: Option<(std::time::Instant, u64)> = None;
                 let mut retired_player: Option<PlaybackController> = None;
                 let mut position_query_id = 0_u64;
                 let mut shutting_down = false;
@@ -193,6 +193,15 @@ impl LiveWallpaperRuntime {
                             playback_position = position;
                             if let Some(player) = player.as_ref() {
                                 let _ = player.send(command);
+                            }
+                        }
+                        Ok(PlaybackCommand::Stop) => {
+                            if let Some(mut old_player) = retired_player.take() {
+                                old_player.shutdown();
+                                router.release_retired_hosts();
+                            }
+                            if let Some(player) = player.as_ref() {
+                                let _ = player.send(PlaybackCommand::Stop);
                             }
                         }
                         Ok(PlaybackCommand::SetVideoLayout(layout)) => {
@@ -278,6 +287,17 @@ impl LiveWallpaperRuntime {
                                         }
                                     }
                                 } else {
+                                    if let Some(mut old_player) = player.take() {
+                                        old_player.shutdown();
+                                    }
+                                    if let Some(mut old_player) = retired_player.take() {
+                                        old_player.shutdown();
+                                    }
+                                    router.release_retired_hosts();
+                                    let _ = event_sender.send(PlaybackEvent::Error {
+                                        operation: "reattach video to desktop".to_owned(),
+                                        message: "The destination desktop has no presentation host.".to_owned(),
+                                    });
                                     restore_after_load = None;
                                 }
                             } else {
@@ -289,7 +309,7 @@ impl LiveWallpaperRuntime {
                             let spawn_ms = player_spawn_started.elapsed().as_millis() as u64;
                             if player.is_some() {
                                 pending_transition_timing =
-                                    Some((std::time::Instant::now(), 0, spawn_ms));
+                                    Some((std::time::Instant::now(), spawn_ms));
                             } else {
                                 router.release_retired_hosts();
                                 pending_transition_timing = None;
@@ -340,7 +360,7 @@ impl LiveWallpaperRuntime {
                                         shutting_down = true;
                                         break;
                                     }
-                                    if let Some((started, _teardown_ms, spawn_ms)) =
+                                    if let Some((started, spawn_ms)) =
                                         pending_transition_timing.take()
                                     {
                                         let first_frame_ms =
@@ -366,6 +386,15 @@ impl LiveWallpaperRuntime {
                                     break;
                                 }
                                 Ok(event) => {
+                                    if matches!(&event, PlaybackEvent::Error { .. })
+                                        && pending_transition_timing.is_some()
+                                    {
+                                        pending_transition_timing = None;
+                                        if let Some(mut old_player) = retired_player.take() {
+                                            old_player.shutdown();
+                                            router.release_retired_hosts();
+                                        }
+                                    }
                                     if event_sender.send(event).is_err() {
                                         shutting_down = true;
                                         break;
