@@ -1,7 +1,7 @@
 # libmpv proof of concept — implementation plan
 
 **Target:** Windows x64  
-**Status:** research complete enough to begin an isolated PoC; no libmpv dependency has been added to the Wust workspace.  
+**Status:** isolated Phase A runtime/decode harness implemented under `experiments/libmpv-poc`; no libmpv dependency or native binary has been added to the production workspace.  
 **Related roadmap:** [v0.4 animated wallpaper](roadmap-v0.4.md)
 
 ## 1. Current technical facts
@@ -12,12 +12,13 @@
 - libmpv recommends the render API for GUI embedding. Native window embedding via the `wid` option is simpler but can have GUI toolkit and platform-specific issues.
 - libmpv's current render API exposes OpenGL, Direct3D 11, and software backends. Its OpenGL path requires the same current context on the render thread and strict serialization of render API calls. Do not call client API functions from render callbacks.
 - The render API's update callback is notification-only; it must not call mpv APIs. Rendering/update work must be scheduled onto the correct render thread.
-- The `libmpv2` Rust crate is currently version 7.0.1 and exposes the client API, events, and custom rendering module. It depends on `libmpv2-sys` 4.0.1 and is licensed LGPL-2.1. Version 7.0.1 uses Rust edition 2024, while Wust currently declares edition 2021 and MSRV 1.81; do not add it to the production workspace without resolving this MSRV/edition policy (or selecting a compatible binding version).
-- The Rust wrapper's documented minimum is libmpv API 2.0 / mpv 0.35.0. Its Windows build instructions expect prebuilt 32/64-bit artifacts through `MPV_SOURCE` when using the `build_libmpv` feature.
+- `libmpv2` 7.0.1 is edition 2024, while Wust declares edition 2021 and MSRV 1.81. Compatibility of older `libmpv2` releases with the project's MSRV has not been verified, so the PoC does not depend on that wrapper.
+- The Phase A harness uses a small, explicit dynamic-loading FFI boundary against the public libmpv client API. This avoids a build-time import-library requirement and keeps the experiment isolated; it is not yet the final production binding decision.
+- The wrapper project's documented minimum is libmpv API 2.0 / mpv 0.35.0. Its Windows `build_libmpv` path expects prebuilt 32/64-bit artifacts through `MPV_SOURCE`.
 
 ## 2. Candidate selection
 
-Use `libmpv2 = 7.0.1` as the first binding candidate, not yet a production dependency. Validate its render wrapper and Windows ABI against the exact selected libmpv build before adopting it.
+Do not select a production Rust binding yet. The isolated PoC currently uses direct dynamic loading for the small Phase A API surface. Revisit a maintained wrapper or retain a carefully audited FFI layer only after the runtime and rendering experiments identify the required API surface.
 
 Prefer an official Windows x64 **LGPL** libmpv build for the initial experiment. Do not use a GPL build accidentally. The mpv client API header explains that the default mpv core is GPLv2+ unless built with `-Dgpl=false`, which makes it LGPLv2+. The official Windows release page distinguishes GPL and LGPL libmpv builds.
 
@@ -26,6 +27,8 @@ Record the exact release tag, binary hashes, API version, and license notices us
 ## 3. PoC phases
 
 ### Phase A — runtime and decoding
+
+**Implemented scaffold:** `experiments/libmpv-poc` contains a standalone CLI harness that dynamically loads libmpv, initializes an instance, requests a local file, listens for `file-loaded`, and tears down deterministically. It mutes audio and uses null audio/video outputs, so this is a decode/runtime smoke test rather than visible playback. CI checks that the harness compiles on Linux and Windows; actual DLL loading and codec behavior still require a Windows machine with the selected runtime.
 
 Build an isolated experiment outside the production workspace. It must:
 
@@ -62,7 +65,7 @@ Only after visible playback works in a standalone window:
 
 Playback and desktop hosting remain separate modules.
 
-## 4. Proposed experiment layout
+## 4. Experiment layout
 
 Keep the first experiment out of the production Cargo workspace:
 
@@ -75,7 +78,7 @@ experiments/
       main.rs
 ```
 
-The experiment may depend on `libmpv2`, but Wust's `apps/wust-app` and workspace manifests must remain unchanged until the PoC passes the runtime and rendering gates.
+The experiment is deliberately excluded from the root Cargo workspace. It currently depends only on `libloading`; Wust's production dependency graph remains unchanged. The root workspace manifest excludes the experiment explicitly.
 
 ## 5. Required test media
 
@@ -91,8 +94,10 @@ Do not commit media files unless their redistribution license is clear. Document
 
 ## 6. Acceptance criteria
 
-- [ ] libmpv DLL loads from the documented runtime location.
+- [x] Standalone Phase A harness and documented DLL discovery are implemented.
+- [ ] libmpv DLL loads from the documented runtime location on a clean Windows x64 machine.
 - [ ] The selected binary is confirmed to be the LGPL build.
+- [ ] GIF and H.264 files load successfully in the headless decode smoke test.
 - [ ] GIF and H.264 playback are visible in a standalone window.
 - [ ] Pause, resume, stop, looping, and end-of-file events work.
 - [ ] Audio is muted by default.
@@ -105,7 +110,7 @@ Do not commit media files unless their redistribution license is clear. Document
 
 ## 7. References
 
-- [libmpv2 7.0.1 documentation](https://docs.rs/libmpv2/7.0.1/libmpv2/)
+- [libmpv2 release history and changelog](https://docs.rs/crate/libmpv2/latest/source/CHANGELOG.md)
 - [libmpv2 7.0.1 package manifest and license](https://docs.rs/crate/libmpv2/7.0.1/source/Cargo.toml)
 - [libmpv client API](https://github.com/mpv-player/mpv/blob/master/include/mpv/client.h)
 - [libmpv render API](https://github.com/mpv-player/mpv/blob/master/include/mpv/render.h)
