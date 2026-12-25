@@ -192,9 +192,7 @@ mod virtual_desktop_windows {
                     index: desktop
                         .get_index()
                         .map_err(|error| VirtualDesktopError::Api(format!("{error:?}")))?,
-                    name: desktop
-                        .get_name()
-                        .unwrap_or_else(|_| "Desktop".to_owned()),
+                    name: desktop.get_name().unwrap_or_else(|_| "Desktop".to_owned()),
                 })
             })
             .collect()
@@ -209,9 +207,7 @@ mod virtual_desktop_windows {
             index: desktop
                 .get_index()
                 .map_err(|error| VirtualDesktopError::Api(format!("{error:?}")))?,
-            name: desktop
-                .get_name()
-                .unwrap_or_else(|_| "Desktop".to_owned()),
+            name: desktop.get_name().unwrap_or_else(|_| "Desktop".to_owned()),
         })
     }
 
