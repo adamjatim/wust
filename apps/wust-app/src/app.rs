@@ -332,6 +332,7 @@ impl WustApp {
         };
 
         let mut completed = false;
+        let mut had_error = false;
         loop {
             match runtime.try_recv() {
                 Ok(PlaybackEvent::EngineReady { api_major, api_minor }) => {
@@ -356,11 +357,14 @@ impl WustApp {
                     self.live_status = "Media reached the end.".to_owned();
                 }
                 Ok(PlaybackEvent::Error { operation, message }) => {
+                    had_error = true;
                     self.live_status = format!("{operation}: {message}");
                 }
                 Ok(PlaybackEvent::ShutdownComplete) => {
                     completed = true;
-                    self.live_status = "Live wallpaper stopped.".to_owned();
+                    if !had_error {
+                        self.live_status = "Live wallpaper stopped.".to_owned();
+                    }
                     break;
                 }
                 Err(TryRecvError::Empty) => break,
