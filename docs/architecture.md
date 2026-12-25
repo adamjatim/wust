@@ -69,4 +69,4 @@ UI texture creation/upload occurs on the UI thread, but the pixel payload is bou
 
 ## Future multimedia architecture
 
-Animated wallpaper support is not implemented. See [multimedia-engine.md](multimedia-engine.md) for the proposal. The intended boundary is a future wust-media crate owning a libmpv session on a dedicated worker thread, while wust-platform-windows owns WorkerW/Progman desktop hosting. GIF, video, audio, pause/resume, seek, volume, and FPS pacing are planned capabilities only.
+Animated wallpaper support is not implemented. See [multimedia-engine.md](multimedia-engine.md) for the engine proposal and [v0.4 roadmap](roadmap-v0.4.md) for the proof-of-concept gates, parallel work tracks, and acceptance criteria. The intended boundary is a future wust-media crate owning a libmpv session on a dedicated worker thread, while wust-platform-windows owns WorkerW/Progman desktop hosting. GIF, video, audio, pause/resume, seek, volume, and FPS pacing are planned capabilities only.
