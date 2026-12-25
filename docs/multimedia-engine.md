@@ -54,7 +54,7 @@ See `rendering-runtime-lifecycle-v0.4.md` for the decision matrix, context/threa
 
 ## GIF and video strategy
 
-Start with a proof of concept for a single video file rendered into a standalone test window. Verify libmpv availability, renderer compatibility with eframe's active graphics backend, event handling, pause/resume, audio mute/volume, and clean shutdown before integrating desktop wallpaper hosting. The render API is preferred for an application-owned graphics context; native window embedding is only a short-lived experiment until z-order and GUI toolkit behavior are validated.
+The initial production candidate is native libmpv `wid` embedding into the WorkerW child HWND, with eframe Glow remaining the control plane. Verify native-window playback, eframe responsiveness, event handling, pause/resume, mute/volume policy, and clean shutdown on Windows. Separately test the libmpv OpenGL render API against an eframe Glow context for an in-app preview; that experiment does not automatically solve presentation on WorkerW because the two windows own separate graphics contexts.
 
 GIF can be supported through libmpv initially if codec/build behavior is validated. A native GIF decoder can be considered later if it provides a clear footprint or latency advantage. Avoid implementing two independent playback stacks before measurement.
 
