@@ -15,7 +15,7 @@ use windows_sys::Win32::{
     System::LibraryLoader::GetModuleHandleW,
     UI::WindowsAndMessaging::{
         CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, EnumWindows,
-        FindWindowExW, FindWindowW, GetSystemMetrics, PeekMessageW, PostQuitMessage,
+        FindWindowExW, FindWindowW, GetSystemMetrics, IsWindow, PeekMessageW, PostQuitMessage,
         RegisterClassW, SendMessageTimeoutW, ShowWindow, TranslateMessage, CS_HREDRAW, CS_VREDRAW,
         CW_USEDEFAULT, MSG, PM_REMOVE, SM_CXSCREEN, SM_CYSCREEN, SW_SHOW, WM_DESTROY, WM_QUIT,
         WNDCLASSW, WS_CHILD, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_OVERLAPPEDWINDOW, WS_VISIBLE,
@@ -257,14 +257,32 @@ fn locate_desktop_worker() -> Result<HWND, Box<dyn Error>> {
         return Err("Could not locate the Windows Progman desktop window".into());
     }
 
-    let mut message_result = 0usize;
-    // 0x052C is an undocumented Explorer message commonly used to ask
-    // Progman to create the WorkerW layer. The timeout bounds shell interaction.
-    // SAFETY: progman is a live window handle and the call has a finite timeout.
-    unsafe {
-        SendMessageTimeoutW(progman, WM_SPAWN_WORKER, 0, 0, 0, 1000, &mut message_result);
+    // Explorer's 0x052C message is undocumented. Different implementations
+    // use different parameter pairs, so try the known variants with a bounded
+    // timeout instead of assuming one shell layout.
+    for (wparam, lparam) in [(0xD, 0), (0xD, 1), (0, 0)] {
+        let mut message_result = 0usize;
+        // SAFETY: progman is a live window handle and the call has a finite timeout.
+        let sent = unsafe {
+            SendMessageTimeoutW(
+                progman,
+                WM_SPAWN_WORKER,
+                wparam as WPARAM,
+                lparam as LPARAM,
+                0,
+                1000,
+                &mut message_result,
+            )
+        };
+        if sent == 0 {
+            eprintln!(
+                "Warning: Explorer 0x052C message failed or timed out                  (wParam={wparam:#x}, lParam={lparam:#x})"
+            );
+        }
     }
 
+    // First try the classic layout: a top-level WorkerW following the window
+    // that contains SHELLDLL_DefView.
     let mut worker_window: HWND = null_mut();
     // SAFETY: Enumeration is synchronous and the callback only writes to the
     // valid HWND slot passed through LPARAM.
@@ -274,13 +292,31 @@ fn locate_desktop_worker() -> Result<HWND, Box<dyn Error>> {
             (&mut worker_window as *mut HWND) as LPARAM,
         );
     }
-    if worker_window.is_null() {
-        return Err(
-            "Could not locate the WorkerW desktop layer; Explorer may use an unsupported layout"
-                .into(),
-        );
+    // SAFETY: IsWindow only inspects the candidate HWND returned by enumeration.
+    if !worker_window.is_null() && unsafe { IsWindow(worker_window) } != 0 {
+        return Ok(worker_window);
     }
-    Ok(worker_window)
+
+    // Some Explorer builds expose WorkerW as a direct child of Progman instead
+    // of as a top-level sibling. Try that hierarchy before reporting failure.
+    // SAFETY: progman is valid and the class-name pointer is static/NUL-terminated.
+    let child_worker = unsafe {
+        FindWindowExW(
+            progman,
+            null_mut(),
+            WORKER_W_CLASS.as_ptr(),
+            null(),
+        )
+    };
+    // SAFETY: IsWindow validates the HWND before it is used as a parent.
+    if !child_worker.is_null() && unsafe { IsWindow(child_worker) } != 0 {
+        return Ok(child_worker);
+    }
+
+    Err(
+        "Could not locate a compatible WorkerW desktop host. Tried the classic          SHELLDLL_DefView sibling layout and a direct WorkerW child of Progman."
+            .into(),
+    )
 }
 
 fn create_host_window(desktop_host: bool) -> Result<HWND, Box<dyn Error>> {
