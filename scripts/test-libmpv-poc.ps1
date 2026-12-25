@@ -18,7 +18,7 @@ if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
 
 $resolvedLibrary = (Resolve-Path -LiteralPath $LibraryPath).Path
 if ([Environment]::Is64BitOperatingSystem -and -not [Environment]::Is64BitProcess) {
-    Write-Warning "This PowerShell process is 32-bit. Use 64-bit PowerShell for the Windows x64 libmpv build."
+    throw "This PowerShell process is 32-bit. Use 64-bit PowerShell for the Windows x64 libmpv build."
 }
 
 $env:WUST_LIBMPV_PATH = $resolvedLibrary
