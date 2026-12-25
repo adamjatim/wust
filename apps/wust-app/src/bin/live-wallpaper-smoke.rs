@@ -69,6 +69,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 Ok(PlaybackEvent::PositionQueried { request_id, seconds }) => {
                     println!("event: position-query#{request_id}={seconds:.3}s");
                 }
+                Ok(PlaybackEvent::DesktopTransitionTiming {
+                    teardown_ms,
+                    spawn_ms,
+                    first_frame_ms,
+                }) => {
+                    println!("event: desktop-transition teardown={teardown_ms}ms spawn={spawn_ms}ms first-frame={first_frame_ms}ms");
+                }
                 Ok(PlaybackEvent::EndFile) => println!("event: end-file"),
                 Ok(PlaybackEvent::Error { operation, message }) => {
                     failure = Some(format!("{operation}: {message}"));
