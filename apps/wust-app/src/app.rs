@@ -612,33 +612,15 @@ impl WustApp {
             self.live_status = "Choose an animated item from the Library first.".to_owned();
             return;
         };
-        // Put the video's poster frame on the normal desktop first. The
-        // WorkerW/libmpv surface then covers it as soon as its first frame is
-        // ready, so startup latency never exposes an unrelated old wallpaper.
-        if let (Some(entry), Some(store)) = (self.selected_entry.as_ref(), self.library.as_ref()) {
-            let poster_relative = std::path::PathBuf::from(format!("{}.poster.png", entry.id));
-            match store.resolve_existing_managed_file("library", &poster_relative) {
-                Ok(poster_path) if poster_path.is_file() => {
-                    let focal =
-                        FocalPoint::new(self.focal_x, self.focal_y).with_zoom(self.crop_zoom);
-                    match wust_platform_windows::apply_static_wallpaper_with_placement(
-                        &poster_path,
-                        self.placement,
-                        focal,
-                    ) {
-                        Ok(saved_path) => append_live_diagnostic(
-                            "poster",
-                            &format!("applied_full_resolution={}", saved_path.display()),
-                        ),
-                        Err(error) => {
-                            append_live_diagnostic("poster", &format!("apply_failed={error}"))
-                        }
-                    }
-                }
-                Ok(_) => append_live_diagnostic("poster", "full_resolution_poster_missing"),
-                Err(error) => append_live_diagnostic("poster", &format!("resolve_failed={error}")),
-            }
-        }
+        // A video poster is retained as a derived Library asset, but it must
+        // never be applied through SPI_SETDESKWALLPAPER. That API changes the
+        // user's persistent Windows wallpaper and races the live WorkerW host.
+        // Until the poster has its own surface inside WorkerW, keep the native
+        // wallpaper untouched while libmpv initializes.
+        append_live_diagnostic(
+            "poster",
+            "not_applied_to_system_wallpaper; waiting_for_libmpv_first_frame",
+        );
 
         let video_layout = self.video_layout();
         append_live_diagnostic("apply", &format!("media={}", path.display()));
@@ -1220,7 +1202,12 @@ impl WustApp {
             return;
         }
         #[cfg(windows)]
-        self.stop_live_wallpaper();
+        {
+            // Join the live renderer and release its WorkerW host before changing
+            // the persistent Windows wallpaper. This prevents both surfaces
+            // from competing during a live-to-static transition.
+            self.live_wallpaper.take();
+        }
         let Some(path) = self.selected_path.clone() else {
             self.status = "Choose a wallpaper first.".to_owned();
             return;
@@ -1856,7 +1843,7 @@ impl eframe::App for WustApp {
                         .as_ref()
                         .is_some_and(|entry| entry.media_kind.is_animated())
                     {
-                        ui.small("The poster frame is used as the desktop background until live playback draws its first frame. Placement settings are applied to the video.");
+                        ui.small("The original Windows wallpaper is preserved while live playback starts. Placement settings are applied to the video.");
                     }
                     if let Some(texture) = self.preview.clone() {
                         self.draw_preview(ui, &texture);
