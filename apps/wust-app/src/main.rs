@@ -2,7 +2,9 @@
 
 mod app;
 
+#[cfg(debug_assertions)]
 use std::io::Write;
+#[cfg(debug_assertions)]
 use std::path::PathBuf;
 
 #[cfg(debug_assertions)]
