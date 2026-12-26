@@ -269,6 +269,16 @@ impl LiveWallpaperRuntime {
 
                     match router.poll() {
                         Ok(Some(route)) => {
+                            append_live_diagnostic(
+                                "desktop-route",
+                                &format!(
+                                    "reason={:?} desktop={} generation={} host={:?}",
+                                    route.reason,
+                                    route.desktop.id,
+                                    route.generation,
+                                    route.host_handle
+                                ),
+                            );
                             // Snapshot the active session before changing ownership.
                             if let Some(old_player) = player.as_ref() {
                                 position_query_id = position_query_id.wrapping_add(1);
@@ -1712,19 +1722,34 @@ impl eframe::App for WustApp {
                                 ui.label("Animated playback");
                                 #[cfg(windows)]
                                 ui.horizontal_wrapped(|ui| {
-                                    if ui.button("Pause").clicked() {
+                                    let runtime_active = self.live_wallpaper.is_some();
+                                    if ui
+                                        .add_enabled(runtime_active, egui::Button::new("Pause"))
+                                        .clicked()
+                                    {
                                         self.send_live_command(
                                             PlaybackCommand::Pause,
                                             "Playback paused.",
                                         );
                                     }
-                                    if ui.button("Resume").clicked() {
+                                    if ui
+                                        .add_enabled(runtime_active, egui::Button::new("Resume"))
+                                        .clicked()
+                                    {
                                         self.send_live_command(
                                             PlaybackCommand::Resume,
                                             "Playback resumed.",
                                         );
                                     }
-                                    if ui.button("Stop").clicked() {
+                                    if ui
+                                        .add_enabled(
+                                            runtime_active,
+                                            egui::Button::new("Stop").on_hover_text(
+                                                "Stops playback and releases the desktop host. Use Apply to start it again.",
+                                            ),
+                                        )
+                                        .clicked()
+                                    {
                                         self.stop_live_wallpaper();
                                     }
                                 });
