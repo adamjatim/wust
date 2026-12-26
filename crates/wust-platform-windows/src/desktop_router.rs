@@ -4,7 +4,10 @@
 //! assignment. A media renderer/player must consume each route update and attach to
 //! the supplied HWND; this module deliberately does not start or own playback.
 
-use std::sync::mpsc::TryRecvError;
+use std::{
+    sync::mpsc::TryRecvError,
+    time::{Duration, Instant},
+};
 
 use thiserror::Error;
 use wust_core::{LiveWallpaperMode, VirtualDesktopSettings};
@@ -20,6 +23,8 @@ pub enum DesktopRouteReason {
     Initial,
     DesktopChanged,
     SettingsChanged,
+    /// Explorer destroyed the previous WorkerW hierarchy and a new host was created.
+    HostRecreated,
 }
 
 /// A snapshot for the media/presentation worker to consume.
@@ -69,6 +74,7 @@ pub struct VirtualDesktopHostRouter {
     // their HWNDs and explicitly acknowledges the route transition.
     retired_hosts: Vec<WorkerWHost>,
     generation: u64,
+    last_host_recovery_attempt: Option<Instant>,
 }
 
 impl VirtualDesktopHostRouter {
@@ -94,6 +100,7 @@ impl VirtualDesktopHostRouter {
             host,
             retired_hosts: Vec::new(),
             generation: 1,
+            last_host_recovery_attempt: None,
         })
     }
 
@@ -163,9 +170,58 @@ impl VirtualDesktopHostRouter {
         }
 
         if should_refresh {
-            self.refresh_active_desktop()
-        } else {
-            Ok(None)
+            return self.refresh_active_desktop();
+        }
+
+        self.recover_invalid_host()
+    }
+
+    /// Recreates a WorkerW surface after Explorer destroys its parent hierarchy.
+    ///
+    /// Explorer can restart independently of Wust. In that case the old child HWND
+    /// becomes invalid even though the virtual-desktop identity did not change.
+    /// Keep the old host owner retired until the playback consumer has attached a
+    /// replacement player and acknowledged the handoff.
+    fn recover_invalid_host(&mut self) -> Result<Option<DesktopRouteUpdate>, DesktopRouterError> {
+        if self
+            .settings
+            .media_for_desktop(&self.active_desktop.id)
+            .is_none()
+        {
+            return Ok(None);
+        }
+
+        let host_invalid = self.host.as_ref().map_or(true, |host| !host.is_valid());
+        if !host_invalid {
+            return Ok(None);
+        }
+
+        // Explorer may need a short interval to recreate Progman/WorkerW after a
+        // restart. Retry at a bounded cadence rather than terminating playback
+        // on the first transient discovery failure.
+        let now = Instant::now();
+        if self
+            .last_host_recovery_attempt
+            .is_some_and(|last| now.duration_since(last) < Duration::from_millis(500))
+        {
+            return Ok(None);
+        }
+        self.last_host_recovery_attempt = Some(now);
+
+        match WorkerWHost::spawn_primary_display() {
+            Ok(next_host) => {
+                if let Some(old_host) = self.host.take() {
+                    self.retired_hosts.push(old_host);
+                }
+                self.host = Some(next_host);
+                self.generation = self.generation.saturating_add(1);
+                self.last_host_recovery_attempt = None;
+                Ok(Some(self.snapshot(DesktopRouteReason::HostRecreated)))
+            }
+            Err(error) => {
+                eprintln!("Wust: WorkerW recovery will retry after host discovery failed: {error}");
+                Ok(None)
+            }
         }
     }
 
