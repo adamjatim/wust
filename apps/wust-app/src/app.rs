@@ -1741,12 +1741,13 @@ impl eframe::App for WustApp {
                                             "Playback resumed.",
                                         );
                                     }
-                                    if ui
-                                        .add_enabled(
-                                            runtime_active,
-                                            egui::Button::new("Stop").on_hover_text(
-                                                "Stops playback and releases the desktop host. Use Apply to start it again.",
-                                            ),
+                                    let stop_response = ui.add_enabled(
+                                        runtime_active,
+                                        egui::Button::new("Stop"),
+                                    );
+                                    if stop_response
+                                        .on_hover_text(
+                                            "Stops playback and releases the desktop host. Use Apply to start it again.",
                                         )
                                         .clicked()
                                     {
