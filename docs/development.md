@@ -66,7 +66,7 @@ Animated media is imported into the same Library manifest as still images. Video
 
 The app-level LiveWallpaperRuntime starts VirtualDesktopHostRouter with a Global media assignment, starts libmpv against the active route's HWND, and polls route changes from a background orchestration thread. On a route change it captures the last observed playback position/state, starts a destination player while retaining the previous player/host, and releases the retired host only after the new session reports PlaybackRestarted. Commands and playback events are recorded in the local live-wallpaper diagnostic log for long-run and idle testing. Live playback never applies a temporary poster through `SPI_SETDESKWALLPAPER`; this preserves the user's persistent wallpaper and avoids racing a system-wallpaper update against an active or retiring WorkerW surface. The poster remains a derived Library asset but is not currently displayed during startup. On a live-to-static transition, Wust joins the live runtime and releases its WorkerW host before applying the selected static wallpaper. On Stop or application close, the runtime shuts down libmpv before the router releases its active and retired hosts, revealing the unchanged Windows wallpaper.
 
-This transition is an implementation, not a claim of seamless or visually correct desktop switching. Known limitations include stale position events during snapshot capture, no router-level invalid-HWND/Explorer restart monitoring, no Per-desktop assignment editor, and no completed multi-monitor or long-run acceptance.
+This transition is an implementation, not a claim of seamless or visually correct desktop switching. The router now checks the active WorkerW HWND and retries host creation when Explorer invalidates it; it retains the invalid host owner until the replacement player reports `PlaybackRestarted`. Recovery is best-effort: if Explorer is not ready, host discovery retries on a bounded cadence. Known limitations include stale position events during snapshot capture, no reconnection strategy if the virtual-desktop event stream itself disconnects, no Per-desktop assignment editor, and no completed multi-monitor acceptance. A brief reveal of the native Windows wallpaper can still occur during desktop switching because the destination host has no in-host poster surface yet.
 
 ## Windows smoke and manual validation
 
@@ -102,7 +102,7 @@ Keep actual outputs in `docs/performance`. Do not claim an optimization or perfo
 - **v0.1:** static wallpaper foundation delivered.
 - **v0.2:** UI refinement and metadata implementation delivered; audit document is historical.
 - **v0.3:** local library and management implementation baseline delivered; acceptance follow-up remains.
-- **v0.4:** media worker, unified Wallpaper workspace, shared media Library, WorkerW host, and Global-mode route orchestration integrated experimentally; Windows runtime, Explorer recovery, multi-monitor, packaging, and licensing acceptance remain open.
+- **v0.4:** media worker, unified Wallpaper workspace, shared media Library, WorkerW host, and Global-mode route orchestration integrated experimentally; Explorer host recreation is implemented but requires real-machine acceptance. Seamless desktop switching, event-stream reconnection, multi-monitor, packaging, and licensing acceptance remain open.
 
 ## Contribution guidance
 
