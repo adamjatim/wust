@@ -1,6 +1,6 @@
 # Multimedia engine and libmpv integration
 
-**Status:** An initial production-workspace `wust-media` worker, a Windows WorkerW + libmpv smoke binary, and the unified Wallpaper workspace are integrated on `dev`. The app-level runtime also connects the virtual-desktop router to the player in Global mode. Full Windows visual acceptance, robust Explorer recovery, GIF acceptance, packaging, and LGPL redistribution review remain open.
+**Status:** An initial production-workspace `wust-media` worker, a Windows WorkerW + libmpv smoke binary, and the unified Wallpaper workspace are integrated on `dev`. The app-level runtime also connects the virtual-desktop router to the player in Global mode. The router now detects an invalid active WorkerW HWND and retries host recreation after Explorer restarts; real-machine recovery acceptance and virtual-desktop visual continuity remain open, as do GIF acceptance, packaging, and LGPL redistribution review.
 
 See [the v0.4 roadmap](roadmap-v0.4.md), [virtual-desktop architecture](virtual-desktop-architecture.md), and [rendering/runtime/lifecycle decision record](rendering-runtime-lifecycle-v0.4.md).
 
@@ -42,7 +42,7 @@ The public API exposes command/event channels and a deterministic shutdown metho
 
 ### Validation boundary
 
-A successful build or route update is not proof that video is visible behind desktop icons on every virtual desktop. The WorkerW host source documents that it does not pin the surface across virtual desktops. The implementation still needs real Windows acceptance for destination visibility, repeated switching, Explorer restart, host invalidation, multi-monitor/display changes, suspend/resume, GIF transparency and frame timing, error paths, and long-running stability.
+A successful build or route update is not proof that video is visible behind desktop icons on every virtual desktop. The WorkerW host source documents that it does not pin the surface across virtual desktops. The implementation still needs real Windows acceptance for destination visibility, repeated switching, Explorer restart and host recreation, multi-monitor/display changes, suspend/resume, GIF transparency and frame timing, error paths, and long-running stability. Destination startup currently has no in-host poster surface, so a brief reveal of the native Windows wallpaper can occur during desktop switching.
 
 Position snapshots now use request-correlated `PositionQueried` responses. The runtime accepts only the response matching its active request ID, preventing an older queued playback notification from being mistaken for the handoff snapshot. Desktop handoffs also emit teardown, player-spawn, and first-frame timing for diagnosis.
 
