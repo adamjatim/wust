@@ -46,23 +46,53 @@ its dependent DLLs are available.
 6. Change Fill/Fit/Stretch/Center, crop zoom, and focal X/Y; apply again and
    verify the video framing follows the shared placement settings. Record source
    aspect ratio and any clipping/letterboxing behavior.
-7. Repeat several rapid desktop switches. Confirm there are no stale surfaces,
-   frozen frames, crashes, or accumulating Wust WorkerW windows.
-8. Replace the selected video while playback is active, then switch desktops.
+7. Restart Windows Explorer from Task Manager while playback is active. Confirm
+   Wust detects the invalidated WorkerW host, creates a replacement, and resumes
+   the same media without requiring the user to press Apply.
+8. Repeat several rapid desktop switches. Confirm there are no stale surfaces,
+   frozen frames, crashes, or accumulating Wust WorkerW windows. Record any brief
+   reveal of the native Windows wallpaper; this remains a known limitation until
+   an in-host poster surface is implemented.
+9. Replace the selected video while playback is active, then switch desktops.
    Confirm the newly selected file is retained.
-9. Stop playback and close Wust. Confirm the worker exits and no Wust-owned
-   WorkerW child remains.
+10. Stop playback and close Wust. Confirm the worker exits and no Wust-owned
+    WorkerW child remains. Stop terminates the live runtime; use Apply to start
+    playback again. Resume is available only while a runtime is active.
 
 ## Transition timing and playback-position handoff regression
 
 After a desktop switch, the Wallpaper page reports teardown, player-spawn, and
-first-frame timings. Record these values for repeated switches; they help locate
-whether the delay is dominated by player shutdown, libmpv startup, or media
-readiness. They are diagnostic measurements, not a performance pass/fail budget.
+first-frame timings. The local log also records the route reason, desktop GUID,
+generation, and destination HWND. Record these values for repeated switches; they
+help locate whether the delay is dominated by player shutdown, libmpv startup, or
+media readiness. They are diagnostic measurements, not a performance pass/fail
+budget.
 
 
 
 The runtime uses request-correlated position snapshots when moving between desktop hosts. During manual switching, verify that the destination session resumes near the position observed immediately before the switch, rather than an older queued notification. Repeat switches while playback is active and while paused.
+
+## Simulating libmpv initialization failure
+
+To verify that a missing runtime DLL is reported without replacing the native
+Windows wallpaper, launch Wust from PowerShell with a deliberately invalid
+`WUST_LIBMPV_PATH`:
+
+```powershell
+$env:WUST_LIBMPV_PATH = Join-Path $env:TEMP "wust-test-missing\libmpv-2.dll"
+cargo run -p wust-app
+```
+
+Import/select a video and press Apply. Expected behavior: the live status reports
+a libmpv initialization error, the runtime shuts down cleanly, and the existing
+Windows wallpaper remains unchanged. Close Wust and clear the temporary override:
+
+```powershell
+Remove-Item Env:WUST_LIBMPV_PATH
+```
+
+This tests a missing DLL. A separate packaging test is still needed for a present
+libmpv DLL with a missing transitive dependency.
 
 ## Evidence to record
 
