@@ -84,7 +84,7 @@ Run this only on a compatible Windows machine. It validates event/route lifecycl
 
 ## Performance work
 
-Thumbnail decoding is lazy and asynchronous, with bounded concurrency and bounded texture dimensions. The repeatable benchmark is described in [performance/profiling.md](performance/profiling.md).
+Thumbnail decoding is lazy and asynchronous, with bounded concurrency and bounded texture dimensions. Performance benchmarks are intentionally excluded from required CI checks: CI focuses on formatting, correctness, linting, and Windows compilation. Run the benchmark locally when investigating a performance change; keep the machine/scenario metadata with the result. For user-facing performance diagnostics, collect opt-in local runtime measurements rather than running synthetic benchmarks on every push. The repeatable benchmark is described in [performance/profiling.md](performance/profiling.md).
 
 On Windows:
 
