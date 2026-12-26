@@ -24,14 +24,20 @@ struct PendingApply {
 
 #[cfg(windows)]
 fn append_live_diagnostic(component: &str, message: &str) {
-    let root = std::env::var_os("LOCALAPPDATA")
+    let path = std::env::var_os("WUST_LOG_FILE")
         .map(PathBuf::from)
-        .unwrap_or_else(|| std::env::temp_dir());
-    let directory = root.join("Wust").join("logs");
-    if std::fs::create_dir_all(&directory).is_err() {
-        return;
+        .unwrap_or_else(|| {
+            let root = std::env::var_os("LOCALAPPDATA")
+                .map(PathBuf::from)
+                .unwrap_or_else(std::env::temp_dir);
+            root.join("Wust").join("logs").join("live-wallpaper.log")
+        });
+
+    if let Some(parent) = path.parent() {
+        if std::fs::create_dir_all(parent).is_err() {
+            return;
+        }
     }
-    let path = directory.join("live-wallpaper.log");
     let Ok(mut file) = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
