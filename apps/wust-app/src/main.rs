@@ -22,7 +22,10 @@ fn initialize_session_log(config: &AppConfig) -> Option<PathBuf> {
         ))
     });
 
-    if let Some(parent) = log_path.parent().filter(|parent| !parent.as_os_str().is_empty()) {
+    if let Some(parent) = log_path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+    {
         std::fs::create_dir_all(parent).ok()?;
     }
 
@@ -73,10 +76,16 @@ fn main() -> eframe::Result<()> {
 
     // Make the resolved defaults visible to the platform/storage crates that
     // read process environment directly. Explicit OS/.env values are preserved.
-    if std::env::var_os("WUST_DATA_DIR").filter(|value| !value.is_empty()).is_none() {
+    if std::env::var_os("WUST_DATA_DIR")
+        .filter(|value| !value.is_empty())
+        .is_none()
+    {
         std::env::set_var("WUST_DATA_DIR", &config.data_dir);
     }
-    if std::env::var_os("WUST_CACHE_DIR").filter(|value| !value.is_empty()).is_none() {
+    if std::env::var_os("WUST_CACHE_DIR")
+        .filter(|value| !value.is_empty())
+        .is_none()
+    {
         std::env::set_var("WUST_CACHE_DIR", &config.cache_dir);
     }
 
