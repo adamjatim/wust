@@ -69,6 +69,15 @@ fn main() -> eframe::Result<()> {
     let _ = dotenvy::dotenv();
     let config = AppConfig::from_env();
 
+    // Make the resolved defaults visible to the platform/storage crates that
+    // read process environment directly. Explicit OS/.env values are preserved.
+    if std::env::var_os("WUST_DATA_DIR").is_none() {
+        std::env::set_var("WUST_DATA_DIR", &config.data_dir);
+    }
+    if std::env::var_os("WUST_CACHE_DIR").is_none() {
+        std::env::set_var("WUST_CACHE_DIR", &config.cache_dir);
+    }
+
     if let Some(path) = initialize_session_log(&config) {
         append_application_log(&format!("log_file={}", path.display()));
         #[cfg(debug_assertions)]
