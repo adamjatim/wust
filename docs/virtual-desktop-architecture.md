@@ -23,7 +23,7 @@ The UI must let the user switch modes. Changing modes must not delete media or s
 - `wust-storage`: imported image library, manifest, thumbnails, favorites, placement metadata, and separate virtual-desktops.json settings persistence with atomic writes.
 - `wust-platform-windows`: static wallpaper application plus a Windows-only winvd adapter for desktop enumeration, current desktop lookup, and typed desktop events.
 - The production workspace contains wust-media, a worker-owned libmpv playback scaffold, and a LiveWallpaperRuntime in wust-app. The router owns the desktop event listener and WorkerW host, emits route snapshots (desktop GUID, mode, media ID, HWND, generation), and recreates the host after desktop switches. The app consumes those snapshots, stops/joins the previous player, releases retired hosts, and starts a new player against the new HWND. This does not prove that the new surface is visible on the destination desktop.
-- The production app exposes an experimental Live page with local media selection and Apply/Pause/Resume/Stop controls. The runtime currently configures Global mode. Per-desktop assignment policy and persistence exist, but assignment editing is not exposed in the UI.
+- The production app uses a shared Wallpaper workspace with contextual Apply/Pause/Resume/Stop controls for animated media. The runtime currently configures Global mode. Per-desktop assignment policy and persistence exist, but assignment editing is not exposed in the UI.
 
 ### Isolated experiment
 

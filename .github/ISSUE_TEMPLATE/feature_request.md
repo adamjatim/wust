@@ -1,11 +1,13 @@
 ---
 name: Feature request
-about: Suggest an improvement
+about: Suggest an improvement to Wust
 labels: enhancement
 ---
 
-## Problem
+## Problem / use case
 
-## Proposed solution
+## Proposed behavior
 
 ## Alternatives considered
+
+## Platform and compatibility notes

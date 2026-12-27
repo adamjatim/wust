@@ -2,16 +2,21 @@ name: CI
 
 on:
   push:
-    branches: [main, dev]
+    branches: [main]
   pull_request:
-    branches: [main, dev]
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   quality:
-    name: Formatting and core tests
+    name: Formatting, tests, and lint
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,7 +32,7 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
 
   windows:
-    name: Windows workspace check
+    name: Windows workspace check and tests
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
