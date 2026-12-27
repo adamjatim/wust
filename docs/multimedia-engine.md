@@ -62,11 +62,13 @@ Configure the local paths in the project-root `.env` (copied from `.env.example`
 
 ```dotenv
 WUST_LIBMPV_PATH=vendor/libmpv/windows-x86_64/bin/libmpv-2.dll
-RUST_LOG=info
-WUST_ENV=development
 WUST_FFMPEG_PATH=vendor/ffmpeg/windows-x86_64/bin/ffmpeg.exe
 WUST_FFPROBE_PATH=vendor/ffmpeg/windows-x86_64/bin/ffprobe.exe
+WUST_LIVE_MUTED=true
+WUST_LIVE_LOOPING=true
 ```
+
+The complete supported configuration (data/cache/log paths, window dimensions, preview/thumbnail bounds, and crop zoom) is documented in [the development guide](development.md#supported-settings) and `.env.example`. `RUST_LOG` is not currently used by the application logging implementation.
 
 The app loads `.env` at startup through `dotenvy`; existing process/OS environment variables retain precedence. Relative paths are resolved from the process working directory, so launch development commands from the repository root. The exact runtime and its dependent DLLs must be available to the process. Do not assume a successful local launch proves clean-machine packaging.
 
