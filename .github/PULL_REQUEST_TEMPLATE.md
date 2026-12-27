@@ -1,3 +1,8 @@
+## Pull request target
+
+- [ ] This is a contributor change targeting `dev`.
+- [ ] This is a maintainer promotion/hotfix targeting `main`.
+
 ## Summary
 
 Describe the user-visible or architectural reason for this change.
@@ -17,8 +22,10 @@ Describe the user-visible or architectural reason for this change.
 ## Documentation
 
 - [ ] Current documentation updated where behavior or architecture changed.
+- [ ] `docs/roadmap.md` updated if feature status or planned scope changed.
 - [ ] Relevant `docs/versions/v0.x/UPDATE.md` updated when milestone scope changed.
 - [ ] New dependencies and third-party assets have license/provenance notes.
+- [ ] New environment variables have safe defaults in `.env.example` and documentation.
 
 ## Risk and compatibility
 
