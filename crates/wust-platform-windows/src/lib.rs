@@ -59,10 +59,7 @@ pub fn apply_static_wallpaper_with_placement(
     let cache_dir = std::env::var_os("WUST_CACHE_DIR")
         .filter(|value| !value.is_empty())
         .map(PathBuf::from)
-        .or_else(|| {
-            std::env::var_os("LOCALAPPDATA")
-                .map(|path| PathBuf::from(path).join("Wust"))
-        })
+        .or_else(|| std::env::var_os("LOCALAPPDATA").map(|path| PathBuf::from(path).join("Wust")))
         .ok_or(WallpaperError::MissingLocalAppData)?;
     std::fs::create_dir_all(&cache_dir)?;
 
