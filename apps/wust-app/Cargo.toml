@@ -12,8 +12,14 @@ image.workspace = true
 rfd.workspace = true
 dotenvy.workspace = true
 wust-core = { path = "../../crates/wust-core" }
-wust-platform-windows = { path = "../../crates/wust-platform-windows" }
 wust-storage = { path = "../../crates/wust-storage" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+wust-platform-linux = { path = "../../crates/wust-platform-linux" }
 
 [target.'cfg(windows)'.dependencies]
 wust-media = { path = "../../crates/wust-media" }
+wust-platform-windows = { path = "../../crates/wust-platform-windows" }
+
+[dev-dependencies]
+tempfile.workspace = true

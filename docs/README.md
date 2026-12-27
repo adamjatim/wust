@@ -26,6 +26,7 @@ When documents disagree, prefer source/tests for implementation facts. Do not tr
 | Document | Purpose | Status |
 |---|---|---|
 | [architecture.md](architecture.md) | Current crates, dependencies, static workflow, live runtime, and limitations | Current |
+| [linux-static-wallpaper.md](linux-static-wallpaper.md) | Linux multi-session static wallpaper design, `--restore` flow, installer, and release roadmap | Implemented on branch; Hyprland (`uwsm`) and KDE Plasma 6 Wayland live-tested; other sessions/Windows pending |
 | [virtual-desktop-architecture.md](virtual-desktop-architecture.md) | Global/Per-desktop semantics, stable IDs, adapter, persistence, host strategy, acceptance | Current feature contract; end-to-end validation pending |
 | [multimedia-engine.md](multimedia-engine.md) | libmpv worker, commands/events, runtime discovery, and integration boundaries | Worker and app integration exist; runtime/packaging acceptance pending |
 | [rendering-runtime-lifecycle-v0.4.md](rendering-runtime-lifecycle-v0.4.md) | eframe/libmpv presentation decision, lifecycle, LGPL audit, and first live slice | Decision record; Windows acceptance open |

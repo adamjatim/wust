@@ -76,4 +76,5 @@ No numeric performance budget is accepted until representative measurements are 
 
 ## License
 
-The project license has not yet been selected. Until a license is added, all rights are reserved by the copyright holder.
+- Source code: [LICENSE](LICENSE)
+- Third-party dependencies and external runtime licenses: [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)
