@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
 use eframe::egui;
+use crate::config::{AppConfig, DEFAULT_THUMBNAIL_HEIGHT, DEFAULT_THUMBNAIL_WIDTH};
 use wust_core::{load_image, FocalPoint, ImageInfo, WallpaperPlacement};
 #[cfg(windows)]
 use wust_core::{LiveWallpaperMode, VirtualDesktopSettings};
@@ -26,12 +27,7 @@ struct PendingApply {
 fn append_live_diagnostic(component: &str, message: &str) {
     let path = std::env::var_os("WUST_LOG_FILE")
         .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            let root = std::env::var_os("LOCALAPPDATA")
-                .map(PathBuf::from)
-                .unwrap_or_else(std::env::temp_dir);
-            root.join("Wust").join("logs").join("live-wallpaper.log")
-        });
+        .unwrap_or_else(|| AppConfig::from_env().log_dir.join("live-wallpaper.log"));
 
     if let Some(parent) = path.parent() {
         if std::fs::create_dir_all(parent).is_err() {
@@ -70,13 +66,13 @@ fn spawn_live_player(
     host_handle: usize,
     media_path: &PathBuf,
     video_layout: VideoLayout,
+    config: &AppConfig,
 ) -> Result<PlaybackController, String> {
-    let library_path = std::env::var_os("WUST_LIBMPV_PATH").map(PathBuf::from);
     let mut player = PlaybackController::spawn(PlaybackConfig {
-        library_path,
+        library_path: config.libmpv_path.clone(),
         target: PresentationTarget::NativeWindow(host_handle),
-        muted: true,
-        looping: true,
+        muted: config.live_muted,
+        looping: config.live_looping,
         video_layout,
     })
     .map_err(|error| format!("Could not start libmpv: {error}"))?;
@@ -130,7 +126,11 @@ fn capture_live_position(
 
 #[cfg(windows)]
 impl LiveWallpaperRuntime {
-    fn spawn(media_path: PathBuf, video_layout: VideoLayout) -> Result<Self, String> {
+    fn spawn(
+        media_path: PathBuf,
+        video_layout: VideoLayout,
+        config: AppConfig,
+    ) -> Result<Self, String> {
         let (command_sender, command_receiver) = mpsc::channel();
         let (event_sender, event_receiver) = mpsc::channel();
 
@@ -173,6 +173,7 @@ impl LiveWallpaperRuntime {
                     initial_hwnd,
                     &current_media_path,
                     current_video_layout,
+                    &config,
                 ) {
                     Ok(player) => Some(player),
                     Err(message) => {
@@ -321,6 +322,7 @@ impl LiveWallpaperRuntime {
                                         hwnd,
                                         &current_media_path,
                                         current_video_layout,
+                                        &config,
                                     ) {
                                         Ok(new_player) => {
                                             retired_player = player.take();
@@ -519,8 +521,6 @@ impl Drop for LiveWallpaperRuntime {
     }
 }
 
-const MAX_CACHED_THUMBNAILS: usize = 256;
-
 struct PendingThumbnailLoad {
     receiver: Receiver<Result<image::RgbaImage, String>>,
     thumbnail_path: PathBuf,
@@ -533,6 +533,7 @@ struct PendingImageLoad {
 }
 
 pub struct WustApp {
+    config: AppConfig,
     selected_path: Option<PathBuf>,
     image_info: Option<ImageInfo>,
     preview: Option<egui::TextureHandle>,
@@ -575,6 +576,7 @@ enum AppPage {
 impl Default for WustApp {
     fn default() -> Self {
         Self {
+            config: AppConfig::from_env(),
             selected_path: None,
             image_info: None,
             preview: None,
@@ -610,8 +612,12 @@ impl Default for WustApp {
 }
 
 impl WustApp {
-    pub fn from_creation_context(cc: &eframe::CreationContext<'_>) -> Self {
+    pub fn from_creation_context(
+        cc: &eframe::CreationContext<'_>,
+        config: AppConfig,
+    ) -> Self {
         let mut app = Self::default();
+        app.config = config;
         if let Some(storage) = cc.storage {
             if let Some(preference) = storage.get_string("wust.theme_preference") {
                 if matches!(preference.as_str(), "system" | "light" | "dark") {
@@ -653,7 +659,7 @@ impl WustApp {
         }
 
         self.live_wallpaper.take();
-        match LiveWallpaperRuntime::spawn(path.clone(), video_layout) {
+        match LiveWallpaperRuntime::spawn(path.clone(), video_layout, self.config.clone()) {
             Ok(runtime) => {
                 self.live_wallpaper = Some(runtime);
                 self.live_status = format!("Starting live wallpaper: {}", path.display());
@@ -666,7 +672,7 @@ impl WustApp {
     fn video_layout(&self) -> VideoLayout {
         match self.placement {
             WallpaperPlacement::Fill => {
-                let zoom = self.crop_zoom.clamp(1.0, 4.0) as f64;
+                let zoom = self.crop_zoom.clamp(1.0, self.config.crop_zoom_max) as f64;
                 VideoLayout {
                     zoom: zoom.log2(),
                     align_x: (self.focal_x as f64 * 2.0 - 1.0).clamp(-1.0, 1.0),
@@ -826,13 +832,7 @@ impl WustApp {
 
     fn initialize_library(&mut self) {
         self.library_initialized = true;
-        let root = std::env::var_os("LOCALAPPDATA")
-            .map(PathBuf::from)
-            .or_else(|| {
-                std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share"))
-            })
-            .unwrap_or_else(|| PathBuf::from("."));
-        match LibraryStore::open(root.join("Wust")) {
+        match LibraryStore::open(self.config.data_dir.clone()) {
             Ok(store) => {
                 self.library = Some(store);
                 self.refresh_library();
@@ -890,7 +890,7 @@ impl WustApp {
         }
         self.pending_thumbnails = waiting;
 
-        while self.thumbnail_cache.len() > MAX_CACHED_THUMBNAILS {
+        while self.thumbnail_cache.len() > self.config.thumbnail_cache_entries {
             let Some(evicted_path) = self.thumbnail_order.pop_front() else {
                 break;
             };
@@ -898,7 +898,7 @@ impl WustApp {
             self.requested_thumbnails.remove(&evicted_path);
         }
 
-        while self.pending_thumbnails.len() < 2 {
+        while self.pending_thumbnails.len() < self.config.thumbnail_workers {
             let Some(entry) = self.thumbnail_requests.pop_front() else {
                 break;
             };
@@ -907,12 +907,14 @@ impl WustApp {
             };
             let thumbnail_path = entry.thumbnail_path.clone();
             let worker_path = thumbnail_path.clone();
+            let thumbnail_width = self.config.thumbnail_width;
+            let thumbnail_height = self.config.thumbnail_height;
             let (sender, receiver) = mpsc::channel();
             std::thread::spawn(move || {
                 let result = store
                     .resolve_existing_managed_file("thumbnails", &worker_path)
                     .map_err(|error| error.to_string())
-                    .and_then(|path| decode_thumbnail(&path));
+                    .and_then(|path| decode_thumbnail(&path, thumbnail_width, thumbnail_height));
                 let _ = sender.send(result);
             });
             self.pending_thumbnails.push_back(PendingThumbnailLoad {
@@ -972,11 +974,14 @@ impl WustApp {
 
     fn start_image_load(&mut self, path: PathBuf, entry: Option<LibraryEntry>) {
         let worker_path = path.clone();
+        let preview_max_dimension = self.config.preview_max_dimension;
         let (sender, receiver) = mpsc::channel();
         std::thread::spawn(move || {
             let result = load_image(&worker_path)
                 .map(|mut loaded| {
-                    loaded.image = loaded.image.thumbnail(1280, 1280);
+                    loaded.image = loaded
+                        .image
+                        .thumbnail(preview_max_dimension, preview_max_dimension);
                     loaded
                 })
                 .map_err(|error| error.to_string());
@@ -1450,7 +1455,7 @@ impl eframe::App for WustApp {
                     }
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label("v0.3");
+                    ui.label(concat!("v", env!("CARGO_PKG_VERSION")));
                     match self.active_page {
                         AppPage::Wallpaper => {
                             let applying = self.pending_apply.is_some();
@@ -1818,7 +1823,10 @@ impl eframe::App for WustApp {
                                 );
                                 ui.label("Crop zoom");
                                 ui.add(
-                                    egui::Slider::new(&mut self.crop_zoom, 1.0..=4.0)
+                                    egui::Slider::new(
+                                        &mut self.crop_zoom,
+                                        1.0..=self.config.crop_zoom_max,
+                                    )
                                         .text("Zoom")
                                         .show_value(true),
                                 );
@@ -1941,9 +1949,13 @@ impl eframe::App for WustApp {
     }
 }
 
-fn decode_thumbnail(path: &std::path::Path) -> Result<image::RgbaImage, String> {
+fn decode_thumbnail(
+    path: &std::path::Path,
+    max_width: u32,
+    max_height: u32,
+) -> Result<image::RgbaImage, String> {
     image::open(path)
-        .map(|image| image.thumbnail(240, 140).to_rgba8())
+        .map(|image| image.thumbnail(max_width, max_height).to_rgba8())
         .map_err(|error| error.to_string())
 }
 
@@ -1984,10 +1996,14 @@ mod thumbnail_benchmark {
             let started = Instant::now();
             let mut output_pixels = 0_u64;
             for index in 0..items {
-                let decoded = decode_thumbnail(&root.join(format!("{scenario}-{index:03}.jpg")))
-                    .expect("decode generated thumbnail fixture");
-                assert!(decoded.width() <= 240);
-                assert!(decoded.height() <= 140);
+                let decoded = decode_thumbnail(
+                    &root.join(format!("{scenario}-{index:03}.jpg")),
+                    DEFAULT_THUMBNAIL_WIDTH,
+                    DEFAULT_THUMBNAIL_HEIGHT,
+                )
+                .expect("decode generated thumbnail fixture");
+                assert!(decoded.width() <= DEFAULT_THUMBNAIL_WIDTH);
+                assert!(decoded.height() <= DEFAULT_THUMBNAIL_HEIGHT);
                 output_pixels += u64::from(decoded.width()) * u64::from(decoded.height());
             }
             println!(
