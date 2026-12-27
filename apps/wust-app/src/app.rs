@@ -5,8 +5,6 @@ use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
 use crate::config::AppConfig;
-#[cfg(test)]
-use crate::config::{DEFAULT_THUMBNAIL_HEIGHT, DEFAULT_THUMBNAIL_WIDTH};
 use eframe::egui;
 use wust_core::{load_image, FocalPoint, ImageInfo, WallpaperPlacement};
 #[cfg(windows)]
@@ -615,8 +613,10 @@ impl Default for WustApp {
 
 impl WustApp {
     pub fn from_creation_context(cc: &eframe::CreationContext<'_>, config: AppConfig) -> Self {
-        let mut app = Self::default();
-        app.config = config;
+        let mut app = Self {
+            config,
+            ..Self::default()
+        };
         if let Some(storage) = cc.storage {
             if let Some(preference) = storage.get_string("wust.theme_preference") {
                 if matches!(preference.as_str(), "system" | "light" | "dark") {
