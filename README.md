@@ -28,7 +28,7 @@ Requirements:
 Clone the repository, configure the local environment, and run:
 
 ```powershell
-Copy-Item .env.example .env
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
 cargo run -p wust-app
 ```
 
