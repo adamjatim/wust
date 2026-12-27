@@ -77,7 +77,7 @@ fn spawn_live_player(
     })
     .map_err(|error| format!("Could not start libmpv: {error}"))?;
 
-    if let Err(error) = player.send(PlaybackCommand::Load(media_path.clone())) {
+    if let Err(error) = player.send(PlaybackCommand::Load(media_path.to_path_buf())) {
         player.shutdown();
         return Err(format!("Could not load media: {error}"));
     }
