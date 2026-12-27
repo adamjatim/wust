@@ -55,7 +55,12 @@ impl AppConfig {
             live_muted: env_bool("WUST_LIVE_MUTED", true),
             live_looping: env_bool("WUST_LIVE_LOOPING", true),
             window_width: env_f32("WUST_WINDOW_WIDTH", DEFAULT_WINDOW_WIDTH, 640.0, 7680.0),
-            window_height: env_f32("WUST_WINDOW_HEIGHT", DEFAULT_WINDOW_HEIGHT, 480.0, 4320.0),
+            window_height: env_f32(
+                "WUST_WINDOW_HEIGHT",
+                DEFAULT_WINDOW_HEIGHT,
+                480.0,
+                4320.0,
+            ),
             min_window_width: env_f32(
                 "WUST_MIN_WINDOW_WIDTH",
                 DEFAULT_MIN_WINDOW_WIDTH,
@@ -75,14 +80,24 @@ impl AppConfig {
                 8192,
             ),
             thumbnail_width: env_u32("WUST_THUMBNAIL_WIDTH", DEFAULT_THUMBNAIL_WIDTH, 64, 1024),
-            thumbnail_height: env_u32("WUST_THUMBNAIL_HEIGHT", DEFAULT_THUMBNAIL_HEIGHT, 64, 1024),
+            thumbnail_height: env_u32(
+                "WUST_THUMBNAIL_HEIGHT",
+                DEFAULT_THUMBNAIL_HEIGHT,
+                64,
+                1024,
+            ),
             thumbnail_cache_entries: env_usize(
                 "WUST_THUMBNAIL_CACHE_ENTRIES",
                 DEFAULT_THUMBNAIL_CACHE_ENTRIES,
                 16,
                 4096,
             ),
-            thumbnail_workers: env_usize("WUST_THUMBNAIL_WORKERS", DEFAULT_THUMBNAIL_WORKERS, 1, 8),
+            thumbnail_workers: env_usize(
+                "WUST_THUMBNAIL_WORKERS",
+                DEFAULT_THUMBNAIL_WORKERS,
+                1,
+                8,
+            ),
             crop_zoom_max: env_f32(
                 "WUST_CROP_ZOOM_MAX",
                 DEFAULT_CROP_ZOOM_MAX,
