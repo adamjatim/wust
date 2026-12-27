@@ -4,8 +4,8 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
-use eframe::egui;
 use crate::config::AppConfig;
+use eframe::egui;
 #[cfg(test)]
 use crate::config::{DEFAULT_THUMBNAIL_HEIGHT, DEFAULT_THUMBNAIL_WIDTH};
 use wust_core::{load_image, FocalPoint, ImageInfo, WallpaperPlacement};
