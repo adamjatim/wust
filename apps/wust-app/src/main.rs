@@ -71,10 +71,10 @@ fn main() -> eframe::Result<()> {
 
     // Make the resolved defaults visible to the platform/storage crates that
     // read process environment directly. Explicit OS/.env values are preserved.
-    if std::env::var_os("WUST_DATA_DIR").is_none() {
+    if std::env::var_os("WUST_DATA_DIR").filter(|value| !value.is_empty()).is_none() {
         std::env::set_var("WUST_DATA_DIR", &config.data_dir);
     }
-    if std::env::var_os("WUST_CACHE_DIR").is_none() {
+    if std::env::var_os("WUST_CACHE_DIR").filter(|value| !value.is_empty()).is_none() {
         std::env::set_var("WUST_CACHE_DIR", &config.cache_dir);
     }
 
