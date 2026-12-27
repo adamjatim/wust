@@ -4027,8 +4027,10 @@ dependencies = [
  "eframe",
  "image",
  "rfd",
+ "tempfile",
  "wust-core",
  "wust-media",
+ "wust-platform-linux",
  "wust-platform-windows",
  "wust-storage",
 ]
@@ -4049,6 +4051,19 @@ version = "0.1.0"
 dependencies = [
  "libloading",
  "thiserror 2.0.24",
+]
+
+[[package]]
+name = "wust-platform-linux"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror 2.0.24",
+ "wust-core",
 ]
 
 [[package]]

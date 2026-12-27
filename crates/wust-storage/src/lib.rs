@@ -59,6 +59,8 @@ pub struct LibraryEntry {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct LibraryManifest {
     pub schema_version: u32,
+    #[serde(default)]
+    pub active_static_entry_id: Option<Uuid>,
     pub entries: Vec<LibraryEntry>,
 }
 
@@ -66,9 +68,74 @@ impl Default for LibraryManifest {
     fn default() -> Self {
         Self {
             schema_version: MANIFEST_SCHEMA_VERSION,
+            active_static_entry_id: None,
             entries: Vec::new(),
         }
     }
+}
+
+/// Resolves the platform default Wust data directory (library, thumbnails, manifests).
+///
+/// Windows uses `%LOCALAPPDATA%\Wust`. Unix platforms follow the XDG Base Directory
+/// specification using lowercase `wust` under `$XDG_DATA_HOME` (default `~/.local/share`).
+pub fn default_data_dir() -> PathBuf {
+    #[cfg(windows)]
+    {
+        std::env::var_os("LOCALAPPDATA")
+            .filter(|value| !value.is_empty())
+            .map(|root| PathBuf::from(root).join("Wust"))
+            .unwrap_or_else(|| PathBuf::from(".").join("Wust"))
+    }
+    #[cfg(not(windows))]
+    {
+        resolve_unix_xdg_dir(
+            std::env::var_os("XDG_DATA_HOME").as_deref(),
+            std::env::var_os("HOME").as_deref(),
+            ".local/share",
+            "wust",
+        )
+    }
+}
+
+/// Resolves the platform default Wust cache directory (rendered static wallpapers).
+///
+/// Windows uses `%LOCALAPPDATA%\Wust`. Unix platforms follow the XDG Base Directory
+/// specification using lowercase `wust` under `$XDG_CACHE_HOME` (default `~/.cache`).
+pub fn default_cache_dir() -> PathBuf {
+    #[cfg(windows)]
+    {
+        default_data_dir()
+    }
+    #[cfg(not(windows))]
+    {
+        resolve_unix_xdg_dir(
+            std::env::var_os("XDG_CACHE_HOME").as_deref(),
+            std::env::var_os("HOME").as_deref(),
+            ".cache",
+            "wust",
+        )
+    }
+}
+
+/// Resolves a Unix XDG base directory according to the XDG Base Directory specification.
+///
+/// Per spec, an XDG variable is honored only when non-empty and absolute; otherwise it
+/// falls back to `$HOME/<fallback_rel>`, or `./<app_dir>` if `$HOME` is unset.
+pub fn resolve_unix_xdg_dir(
+    xdg_var: Option<&std::ffi::OsStr>,
+    home: Option<&std::ffi::OsStr>,
+    fallback_rel: &str,
+    app_dir: &str,
+) -> PathBuf {
+    if let Some(dir) = xdg_var.filter(|value| !value.is_empty()).map(Path::new) {
+        if dir.is_absolute() {
+            return dir.join(app_dir);
+        }
+    }
+    if let Some(home_dir) = home.filter(|value| !value.is_empty()).map(Path::new) {
+        return home_dir.join(fallback_rel).join(app_dir);
+    }
+    PathBuf::from(".").join(app_dir)
 }
 
 #[derive(Debug, Error)]
@@ -638,6 +705,33 @@ impl LibraryStore {
         Ok(true)
     }
 
+    /// Persists the library entry currently applied as the static wallpaper.
+    ///
+    /// Passing `Some(id)` fails with `Ok(false)` if no matching entry exists.
+    pub fn set_active_static_entry(&self, id: Option<Uuid>) -> Result<bool, StorageError> {
+        let mut manifest = self.load_manifest()?;
+        if let Some(target_id) = id {
+            if !manifest.entries.iter().any(|entry| entry.id == target_id) {
+                return Ok(false);
+            }
+        }
+        manifest.active_static_entry_id = id;
+        self.save_manifest(&manifest)?;
+        Ok(true)
+    }
+
+    /// Returns the active static wallpaper entry when recorded and still present in the manifest.
+    pub fn active_static_entry(&self) -> Result<Option<LibraryEntry>, StorageError> {
+        let manifest = self.load_manifest()?;
+        let Some(active_id) = manifest.active_static_entry_id else {
+            return Ok(None);
+        };
+        Ok(manifest
+            .entries
+            .into_iter()
+            .find(|entry| entry.id == active_id))
+    }
+
     /// Removes only Wust-managed copies after checking canonical containment.
     pub fn remove(&self, id: Uuid) -> Result<bool, StorageError> {
         let mut manifest = self.load_manifest()?;
@@ -653,6 +747,9 @@ impl LibraryStore {
         )?;
 
         manifest.entries.remove(index);
+        if manifest.active_static_entry_id == Some(id) {
+            manifest.active_static_entry_id = None;
+        }
         self.save_manifest(&manifest)?;
 
         if image.exists() {
@@ -738,6 +835,7 @@ mod tests {
         store
             .save_manifest(&LibraryManifest {
                 schema_version: MANIFEST_SCHEMA_VERSION,
+                active_static_entry_id: None,
                 entries: vec![entry.clone()],
             })
             .unwrap();
@@ -970,6 +1068,7 @@ mod tests {
         store
             .save_manifest(&LibraryManifest {
                 schema_version: MANIFEST_SCHEMA_VERSION,
+                active_static_entry_id: None,
                 entries: vec![entry.clone()],
             })
             .unwrap();
@@ -1076,5 +1175,78 @@ mod tests {
         assert!(store.manifest_path().is_file());
         assert!(store.virtual_desktop_settings_path().is_file());
         assert!(store.load_manifest().unwrap().entries.is_empty());
+    }
+
+    #[test]
+    fn xdg_resolution_honors_spec_for_absolute_relative_and_missing_values() {
+        use std::ffi::OsStr;
+
+        assert_eq!(
+            resolve_unix_xdg_dir(
+                Some(OsStr::new("/custom/data")),
+                Some(OsStr::new("/home/alice")),
+                ".local/share",
+                "wust",
+            ),
+            PathBuf::from("/custom/data/wust")
+        );
+        assert_eq!(
+            resolve_unix_xdg_dir(
+                Some(OsStr::new("relative/path")),
+                Some(OsStr::new("/home/alice")),
+                ".local/share",
+                "wust",
+            ),
+            PathBuf::from("/home/alice/.local/share/wust")
+        );
+        assert_eq!(
+            resolve_unix_xdg_dir(
+                Some(OsStr::new("")),
+                Some(OsStr::new("/home/alice")),
+                ".cache",
+                "wust",
+            ),
+            PathBuf::from("/home/alice/.cache/wust")
+        );
+        assert_eq!(
+            resolve_unix_xdg_dir(None, None, ".local/share", "wust"),
+            PathBuf::from("./wust")
+        );
+    }
+
+    #[test]
+    fn active_static_entry_defaults_none_round_trips_and_clears_on_remove() {
+        let temp = tempdir().unwrap();
+        let store = LibraryStore::open(temp.path().join("store")).unwrap();
+        let first = temp.path().join("first.png");
+        let second = temp.path().join("second.png");
+        make_png(&first, 16, 16);
+        make_png(&second, 32, 16);
+
+        let ImportOutcome::Imported(entry_a) = store.import_file(&first).unwrap() else {
+            panic!("expected import")
+        };
+        let ImportOutcome::Imported(entry_b) = store.import_file(&second).unwrap() else {
+            panic!("expected import")
+        };
+
+        assert!(store.active_static_entry().unwrap().is_none());
+        assert!(!store.set_active_static_entry(Some(Uuid::new_v4())).unwrap());
+
+        assert!(store.set_active_static_entry(Some(entry_a.id)).unwrap());
+        let reopened = LibraryStore::open(store.root()).unwrap();
+        assert_eq!(
+            reopened.active_static_entry().unwrap().map(|e| e.id),
+            Some(entry_a.id)
+        );
+
+        assert!(reopened.remove(entry_b.id).unwrap());
+        assert_eq!(
+            reopened.active_static_entry().unwrap().map(|e| e.id),
+            Some(entry_a.id)
+        );
+
+        assert!(reopened.remove(entry_a.id).unwrap());
+        assert!(reopened.active_static_entry().unwrap().is_none());
     }
 }

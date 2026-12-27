@@ -6,8 +6,10 @@ use image::{DynamicImage, ImageFormat};
 use thiserror::Error;
 
 mod placement;
+mod platform;
 mod virtual_desktop;
 pub use placement::{render_wallpaper, FocalPoint, WallpaperPlacement};
+pub use platform::{StaticWallpaperBackend, WallpaperPlatformError};
 pub use virtual_desktop::{
     DesktopWallpaperAssignment, LiveWallpaperMode, VirtualDesktopSettings,
     VIRTUAL_DESKTOP_SETTINGS_SCHEMA_VERSION,

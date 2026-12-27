@@ -54,8 +54,6 @@ The Windows CI job is required for Windows-specific compilation. Linux checks do
 
 ## Current application pages
 
-- **Wallpaper:** static PNG/JPEG/WebP/BMP selection, metadata, preview, placement/crop controls, and Windows Apply.
-- **Library:** import still images/GIF/video, search, favorites, removal, missing-file rescan, and thumbnail gallery.
 - **Wallpaper:** static and animated media selection, shared placement/crop controls, and contextual live playback controls.
 - **Library:** import still images/GIF/video, search, favorites, removal, missing-file rescan, and thumbnail gallery.
 - **Settings:** System, Light, and Dark theme preference.

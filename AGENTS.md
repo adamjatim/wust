@@ -37,7 +37,7 @@ Import still performs storage work synchronously and remains a profiling target.
 
 Important limitations:
 - WorkerW uses undocumented Explorer behavior. The host source explicitly says it does not pin the surface across virtual desktops.
-- The router does not currently monitor host validity or reconnect its event listener after Explorer restart.
+- `VirtualDesktopHostRouter` monitors active WorkerW HWND validity and retries host recreation (`DesktopRouteReason::HostRecreated`) on a bounded cadence after Explorer invalidates the hierarchy; event-listener reconnection and real-Windows Explorer-restart acceptance remain open.
 - Position snapshots now use request-correlated `PositionQueried` responses, so queued playback notifications cannot be mistaken for the explicit handoff snapshot.
 - Route events/HWND creation do not prove visible playback on the destination desktop.
 - Multi-monitor, DPI/display changes, lock/unlock, suspend/resume, long-run stability, and clean-machine packaging remain unaccepted.

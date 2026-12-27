@@ -2,11 +2,22 @@
 /experiments/libmpv-poc/target
 /dist
 *.log
+/logs/dev/
 .env
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
+*.swp
+*.swo
+*~
 
-# Locally supplied libmpv runtime binaries (keep manifests and instructions tracked).
+# Locally supplied runtime binaries (keep manifests and instructions tracked).
 /vendor/libmpv/*
+!/vendor/libmpv/manifest.toml
+!/vendor/libmpv/windows-x86_64/
+/vendor/libmpv/windows-x86_64/*
+!/vendor/libmpv/windows-x86_64/bin/
+/vendor/libmpv/windows-x86_64/bin/*
+!/vendor/libmpv/windows-x86_64/bin/README.md
+/vendor/ffmpeg/*

@@ -2,6 +2,7 @@
 members = [
     "apps/wust-app",
     "crates/wust-core",
+    "crates/wust-platform-linux",
     "crates/wust-platform-windows",
     "crates/wust-storage",
     "crates/wust-media",
@@ -28,3 +29,7 @@ chrono = { version = "0.4", default-features = false, features = ["clock"] }
 tempfile = "3"
 thiserror = "2"
 uuid = { version = "1", features = ["v4", "serde"] }
+
+[profile.release]
+strip = "symbols"
+lto = "thin"

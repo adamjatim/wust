@@ -1,0 +1,159 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+*'
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Release channel
+        required: true
+        type: choice
+        default: canary
+        options:
+          - canary
+          - stable
+      tag:
+        description: Release tag (optional; defaults to v0.0.0-canary.<short-sha> for canary)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (${{ matrix.asset_label }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            asset_label: linux-x86_64
+            archive_ext: tar.gz
+          - os: ubuntu-22.04-arm
+            target: aarch64-unknown-linux-gnu
+            asset_label: linux-aarch64
+            archive_ext: tar.gz
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            asset_label: windows-x86_64
+            archive_ext: zip
+          - os: windows-11-arm
+            target: aarch64-pc-windows-msvc
+            asset_label: windows-aarch64
+            archive_ext: zip
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build wust-app release binary
+        run: cargo build --release --locked -p wust-app --bin wust-app --target ${{ matrix.target }}
+
+      - name: Package Linux archive
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          STAGE="dist/wust-app-${{ matrix.asset_label }}"
+          mkdir -p "${STAGE}"
+          cp "target/${{ matrix.target }}/release/wust-app" "${STAGE}/wust-app"
+          cp LICENSE THIRD_PARTY_LICENSES.md "${STAGE}/"
+          chmod 0755 "${STAGE}/wust-app"
+          tar -czf "dist/wust-app-${{ matrix.asset_label }}.tar.gz" -C "${STAGE}" .
+
+      - name: Package Windows archive
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $stage = "dist/wust-app-${{ matrix.asset_label }}"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/wust-app.exe" "$stage/wust-app.exe"
+          Copy-Item "LICENSE" "$stage/LICENSE"
+          Copy-Item "THIRD_PARTY_LICENSES.md" "$stage/THIRD_PARTY_LICENSES.md"
+          Compress-Archive -Path "$stage/*" -DestinationPath "dist/wust-app-${{ matrix.asset_label }}.zip" -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.asset_label }}
+          path: dist/wust-app-${{ matrix.asset_label }}.${{ matrix.archive_ext }}
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: all-artifacts
+          merge-multiple: true
+
+      - name: Generate and verify SHA256SUMS.txt
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd all-artifacts
+          ls -lh
+          sha256sum wust-app-*.tar.gz wust-app-*.zip > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Resolve release tag and prerelease flag
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            CHANNEL="${{ inputs.channel }}"
+            TAG="${{ inputs.tag }}"
+            if [[ -z "${TAG}" ]]; then
+              SHORT_SHA="${GITHUB_SHA::7}"
+              if [[ "${CHANNEL}" == "canary" ]]; then
+                TAG="canary-${SHORT_SHA}"
+              else
+                echo "error: tag input is required when dispatching stable channel" >&2
+                exit 1
+              fi
+            fi
+            if [[ "${CHANNEL}" == "canary" || "${TAG}" == *-* ]]; then
+              PRERELEASE="true"
+            else
+              PRERELEASE="false"
+            fi
+          else
+            TAG="${GITHUB_REF_NAME}"
+            if [[ "${TAG}" == *-* ]]; then
+              PRERELEASE="true"
+            else
+              PRERELEASE="false"
+            fi
+          fi
+          echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
+          echo "prerelease=${PRERELEASE}" >> "${GITHUB_OUTPUT}"
+
+      - name: Publish release with gh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARGS=(
+            release create "${{ steps.meta.outputs.tag }}"
+            all-artifacts/*
+            --title "${{ steps.meta.outputs.tag }}"
+            --generate-notes
+          )
+          if [[ "${{ steps.meta.outputs.prerelease }}" == "true" ]]; then
+            ARGS+=(--prerelease)
+          fi
+          gh "${ARGS[@]}"

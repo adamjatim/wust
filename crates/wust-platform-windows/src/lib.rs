@@ -1,9 +1,12 @@
+#[cfg(windows)]
 use std::path::{Path, PathBuf};
 
 use thiserror::Error;
 #[cfg(windows)]
-use wust_core::render_wallpaper;
-use wust_core::{FocalPoint, WallpaperPlacement};
+use wust_core::{
+    render_wallpaper, FocalPoint, StaticWallpaperBackend, WallpaperPlacement,
+    WallpaperPlatformError,
+};
 
 #[derive(Debug, Error)]
 pub enum WallpaperError {
@@ -21,6 +24,42 @@ pub enum WallpaperError {
     MissingDisplayResolution,
 }
 
+#[cfg(windows)]
+impl From<WallpaperError> for WallpaperPlatformError {
+    fn from(error: WallpaperError) -> Self {
+        match error {
+            WallpaperError::UnsupportedPlatform => Self::UnsupportedPlatform,
+            WallpaperError::MissingLocalAppData => Self::MissingDirectory("LOCALAPPDATA"),
+            WallpaperError::Io(io) => Self::Io(io),
+            WallpaperError::Image(image) => Self::Image(image),
+            WallpaperError::WindowsApi => {
+                Self::Backend("Windows rejected the wallpaper update request.".to_owned())
+            }
+            WallpaperError::MissingDisplayResolution => Self::MissingDisplayResolution,
+        }
+    }
+}
+
+/// Static wallpaper backend implementation for Windows.
+#[cfg(windows)]
+pub struct WindowsWallpaperBackend;
+
+#[cfg(windows)]
+impl StaticWallpaperBackend for WindowsWallpaperBackend {
+    fn primary_display_size(&self) -> Option<(u32, u32)> {
+        primary_display_size()
+    }
+
+    fn apply_static_wallpaper(
+        &self,
+        source: &Path,
+        placement: WallpaperPlacement,
+        focal: FocalPoint,
+    ) -> Result<PathBuf, WallpaperPlatformError> {
+        apply_static_wallpaper_with_placement(source, placement, focal).map_err(Into::into)
+    }
+}
+
 /// Returns the primary display dimensions when running on Windows.
 #[cfg(windows)]
 pub fn primary_display_size() -> Option<(u32, u32)> {
@@ -30,12 +69,8 @@ pub fn primary_display_size() -> Option<(u32, u32)> {
     (width > 0 && height > 0).then_some((width as u32, height as u32))
 }
 
-#[cfg(not(windows))]
-pub fn primary_display_size() -> Option<(u32, u32)> {
-    None
-}
-
 /// Applies a wallpaper using Fill placement and a centered focal point.
+#[cfg(windows)]
 pub fn apply_static_wallpaper(source: &Path) -> Result<PathBuf, WallpaperError> {
     apply_static_wallpaper_with_placement(source, WallpaperPlacement::Fill, FocalPoint::default())
 }
@@ -90,15 +125,6 @@ pub fn apply_static_wallpaper_with_placement(
         return Err(WallpaperError::WindowsApi);
     }
     Ok(cached_path)
-}
-
-#[cfg(not(windows))]
-pub fn apply_static_wallpaper_with_placement(
-    _source: &Path,
-    _placement: WallpaperPlacement,
-    _focal: FocalPoint,
-) -> Result<PathBuf, WallpaperError> {
-    Err(WallpaperError::UnsupportedPlatform)
 }
 
 /// A Windows virtual desktop identified by its stable shell GUID.

@@ -20,6 +20,7 @@ use wust_platform_windows::VirtualDesktopHostRouter;
 
 struct PendingApply {
     receiver: Receiver<Result<PathBuf, String>>,
+    entry: Option<LibraryEntry>,
 }
 
 #[cfg(windows)]
@@ -559,6 +560,8 @@ pub struct WustApp {
     active_page: AppPage,
     pending_image: Option<PendingImageLoad>,
     pending_apply: Option<PendingApply>,
+    pending_display_size: Option<Receiver<Option<(u32, u32)>>>,
+    cached_display_size: (u32, u32),
     live_media_path: Option<PathBuf>,
     live_status: String,
     #[cfg(windows)]
@@ -601,6 +604,8 @@ impl Default for WustApp {
             active_page: AppPage::Wallpaper,
             pending_image: None,
             pending_apply: None,
+            pending_display_size: None,
+            cached_display_size: (1920, 1080),
             live_media_path: None,
             live_status: "Choose animated media from the Library.".to_owned(),
             #[cfg(windows)]
@@ -826,18 +831,31 @@ impl WustApp {
 
     fn initialize_library(&mut self) {
         self.library_initialized = true;
-        let root = std::env::var_os("LOCALAPPDATA")
-            .map(PathBuf::from)
-            .or_else(|| {
-                std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share"))
-            })
-            .unwrap_or_else(|| PathBuf::from("."));
-        match LibraryStore::open(root.join("Wust")) {
+        let (sender, receiver) = mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = sender.send(crate::platform::primary_display_size());
+        });
+        self.pending_display_size = Some(receiver);
+        match LibraryStore::open(wust_storage::default_data_dir()) {
             Ok(store) => {
                 self.library = Some(store);
                 self.refresh_library();
             }
             Err(error) => self.status = format!("Could not open wallpaper library: {error}"),
+        }
+    }
+
+    fn poll_pending_display_size(&mut self, context: &egui::Context) {
+        let Some(receiver) = self.pending_display_size.take() else {
+            return;
+        };
+        match receiver.try_recv() {
+            Ok(Some(size)) => self.cached_display_size = size,
+            Ok(None) | Err(TryRecvError::Disconnected) => {}
+            Err(TryRecvError::Empty) => {
+                self.pending_display_size = Some(receiver);
+                context.request_repaint_after(std::time::Duration::from_millis(50));
+            }
         }
     }
 
@@ -1230,15 +1248,18 @@ impl WustApp {
         };
         let placement = self.placement;
         let focal = FocalPoint::new(self.focal_x, self.focal_y).with_zoom(self.crop_zoom);
+        let applied_entry = self.selected_entry.clone();
         let (sender, receiver) = mpsc::channel();
         std::thread::spawn(move || {
-            let result = wust_platform_windows::apply_static_wallpaper_with_placement(
-                &path, placement, focal,
-            )
-            .map_err(|error| error.to_string());
+            let result =
+                crate::platform::apply_static_wallpaper_with_placement(&path, placement, focal)
+                    .map_err(|error| error.to_string());
             let _ = sender.send(result);
         });
-        self.pending_apply = Some(PendingApply { receiver });
+        self.pending_apply = Some(PendingApply {
+            receiver,
+            entry: applied_entry,
+        });
         self.status = "Applying wallpaper in background…".to_owned();
     }
 
@@ -1246,13 +1267,24 @@ impl WustApp {
         let Some(pending) = self.pending_apply.take() else {
             return;
         };
-        match pending.receiver.try_recv() {
+        let PendingApply { receiver, entry } = pending;
+        match receiver.try_recv() {
             Ok(Ok(saved_path)) => {
+                if let (Some(store), Some(applied_entry)) = (self.library.as_ref(), entry.as_ref())
+                {
+                    if let Err(error) = store.set_active_static_entry(Some(applied_entry.id)) {
+                        self.status = format!(
+                            "Wallpaper applied · {} (could not persist active entry: {error})",
+                            saved_path.display()
+                        );
+                        return;
+                    }
+                }
                 self.status = format!("Wallpaper applied · {}", saved_path.display())
             }
             Ok(Err(error)) => self.status = format!("Could not apply wallpaper: {error}"),
             Err(TryRecvError::Empty) => {
-                self.pending_apply = Some(pending);
+                self.pending_apply = Some(PendingApply { receiver, entry });
                 context.request_repaint_after(std::time::Duration::from_millis(30));
             }
             Err(TryRecvError::Disconnected) => {
@@ -1262,7 +1294,7 @@ impl WustApp {
     }
     fn draw_preview(&mut self, ui: &mut egui::Ui, texture: &egui::TextureHandle) {
         let available = ui.available_size().max(egui::vec2(1.0, 1.0));
-        let display_size = wust_platform_windows::primary_display_size().unwrap_or((1920, 1080));
+        let display_size = self.cached_display_size;
         let target_aspect = display_size.0 as f32 / display_size.1 as f32;
         let image_size = texture.size_vec2().max(egui::vec2(1.0, 1.0));
         let image_aspect = image_size.x / image_size.y;
@@ -1428,6 +1460,7 @@ impl eframe::App for WustApp {
         if self.active_page == AppPage::Library {
             self.load_missing_thumbnails(context);
         }
+        self.poll_pending_display_size(context);
         self.poll_pending_image(context);
         self.poll_pending_apply(context);
         #[cfg(windows)]
@@ -1917,7 +1950,7 @@ impl eframe::App for WustApp {
                                 "Dark",
                             );
                         });
-                    ui.label("System follows the Windows appearance preference.");
+                    ui.label("System follows the operating system appearance preference.");
                 });
             }
         }
