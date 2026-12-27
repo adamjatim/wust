@@ -17,7 +17,43 @@ use wust_core::{
 /// Current on-disk manifest schema understood by this version of Wust.
 pub const MANIFEST_SCHEMA_VERSION: u32 = 1;
 const MANIFEST_FILE_NAME: &str = "manifest.json";
-const MAX_THUMBNAIL_DIMENSION: u32 = 480;
+const DEFAULT_LIBRARY_THUMBNAIL_MAX_DIMENSION: u32 = 480;
+const DEFAULT_VIDEO_THUMBNAIL_WIDTH: u32 = 480;
+const DEFAULT_VIDEO_THUMBNAIL_HEIGHT: u32 = 270;
+
+fn configured_dimension(name: &str, default: u32, min: u32, max: u32) -> u32 {
+    std::env::var(name)
+        .ok()
+        .and_then(|value| value.trim().parse::<u32>().ok())
+        .filter(|value| (min..=max).contains(value))
+        .unwrap_or(default)
+}
+
+fn library_thumbnail_max_dimension() -> u32 {
+    configured_dimension(
+        "WUST_LIBRARY_THUMBNAIL_MAX_DIMENSION",
+        DEFAULT_LIBRARY_THUMBNAIL_MAX_DIMENSION,
+        64,
+        2048,
+    )
+}
+
+fn video_thumbnail_dimensions() -> (u32, u32) {
+    (
+        configured_dimension(
+            "WUST_VIDEO_THUMBNAIL_WIDTH",
+            DEFAULT_VIDEO_THUMBNAIL_WIDTH,
+            64,
+            1920,
+        ),
+        configured_dimension(
+            "WUST_VIDEO_THUMBNAIL_HEIGHT",
+            DEFAULT_VIDEO_THUMBNAIL_HEIGHT,
+            64,
+            1080,
+        ),
+    )
+}
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "snake_case")]
@@ -169,7 +205,8 @@ fn extract_video_frame(source: &Path) -> Option<Vec<u8>> {
 
 fn make_video_thumbnail(frame: &[u8]) -> Option<Vec<u8>> {
     let image = image::load_from_memory(frame).ok()?;
-    let thumbnail = image.thumbnail(480, 270).to_rgb8();
+    let (width, height) = video_thumbnail_dimensions();
+    let thumbnail = image.thumbnail(width, height).to_rgb8();
     let mut bytes = std::io::Cursor::new(Vec::new());
     image::DynamicImage::ImageRgb8(thumbnail)
         .write_to(&mut bytes, image::ImageFormat::Jpeg)
@@ -438,7 +475,8 @@ impl LibraryStore {
         if let Some(thumbnail_bytes) = extracted_thumbnail {
             writer.write_all(&thumbnail_bytes)?;
         } else {
-            let thumbnail = image::RgbaImage::from_fn(480, 270, |x, y| {
+            let (thumbnail_width, thumbnail_height) = video_thumbnail_dimensions();
+            let thumbnail = image::RgbaImage::from_fn(thumbnail_width, thumbnail_height, |x, y| {
                 let band = ((x / 24 + y / 24) % 2) as u8 * 5;
                 image::Rgba([24 + band, 28 + band, 38 + band, 255])
             });
@@ -541,12 +579,13 @@ impl LibraryStore {
         image_temp.write_all(&source_bytes)?;
         image_temp.as_file().sync_all()?;
 
-        let thumbnail = if loaded.info.width > MAX_THUMBNAIL_DIMENSION
-            || loaded.info.height > MAX_THUMBNAIL_DIMENSION
+        let max_thumbnail_dimension = library_thumbnail_max_dimension();
+        let thumbnail = if loaded.info.width > max_thumbnail_dimension
+            || loaded.info.height > max_thumbnail_dimension
         {
             loaded
                 .image
-                .thumbnail(MAX_THUMBNAIL_DIMENSION, MAX_THUMBNAIL_DIMENSION)
+                .thumbnail(max_thumbnail_dimension, max_thumbnail_dimension)
         } else {
             loaded.image.clone()
         };

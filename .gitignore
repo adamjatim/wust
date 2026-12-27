@@ -3,10 +3,13 @@
 /dist
 *.log
 .env
+.env.*
+!.env.example
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
 
-# Locally supplied libmpv runtime binaries (keep manifests and instructions tracked).
+# Locally supplied multimedia runtime binaries (keep manifests and instructions tracked).
 /vendor/libmpv/*
+/vendor/ffmpeg/*

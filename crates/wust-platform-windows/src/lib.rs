@@ -56,9 +56,11 @@ pub fn apply_static_wallpaper_with_placement(
         SPIF_UPDATEINIFILE, SPI_SETDESKWALLPAPER,
     };
 
-    let local_app_data =
-        std::env::var_os("LOCALAPPDATA").ok_or(WallpaperError::MissingLocalAppData)?;
-    let cache_dir = PathBuf::from(local_app_data).join("Wust");
+    let cache_dir = std::env::var_os("WUST_CACHE_DIR")
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("LOCALAPPDATA").map(|path| PathBuf::from(path).join("Wust")))
+        .ok_or(WallpaperError::MissingLocalAppData)?;
     std::fs::create_dir_all(&cache_dir)?;
 
     let width = unsafe { GetSystemMetrics(SM_CXSCREEN) };

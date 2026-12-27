@@ -4,7 +4,7 @@ Read this file and [the documentation index](docs/README.md) before changing the
 
 ## Product status
 
-Wust is a Rust desktop wallpaper manager whose established application target is Windows. Static wallpaper and the managed local library are the current product foundation. Animated playback and virtual-desktop hosting are integrated experimentally and are not release-ready.
+Wust is a Rust desktop wallpaper manager. The established application target is Windows. Static wallpaper and the managed local media library are the current product foundation. Animated playback and virtual-desktop hosting are integrated experimentally and are not release-ready. Linux support is under external PR review and is not part of the default-branch implementation yet.
 
 ## Current capabilities
 
@@ -17,6 +17,7 @@ Wust is a Rust desktop wallpaper manager whose established application target is
 - Background preview decoding, bounded lazy thumbnail decoding, and background wallpaper rendering/apply.
 - A dedicated `wust-media` worker dynamically loads libmpv and owns playback state.
 - A Windows WorkerW child host and `VirtualDesktopHostRouter` feed the experimental app-level `LiveWallpaperRuntime`.
+- Runtime paths, data/cache/log locations, window sizing, and selected preview/thumbnail/playback defaults are configurable through `.env`.
 
 The app currently uses Global routing. Per-desktop policy and persistence exist below the UI layer, but assignment editing is not exposed in the UI. The router attempts to recreate an invalid WorkerW host after Explorer destroys its parent hierarchy, but successful recovery and visible playback still require real-machine acceptance.
 
@@ -30,17 +31,19 @@ Do not describe animated wallpaper as release-ready. The following remain open a
 - GIF transparency/frame timing and media replacement/error cases.
 - Long-run stability and performance profiling.
 - Clean-machine packaging and a complete libmpv/dependency provenance and license audit.
+- Linux desktop-environment coverage and installer/release validation before Linux support is claimed.
 
 The WorkerW implementation relies on undocumented Explorer behavior. A passing build or route event does not prove a visible wallpaper surface.
 
 ## Workspace map
 
-- `apps/wust-app`: eframe UI, navigation, user interactions, and static/live orchestration.
+- `apps/wust-app`: eframe UI, navigation, user interactions, runtime configuration, and static/live orchestration.
 - `crates/wust-core`: platform-independent validation, placement, rendering, and virtual-desktop policy types.
 - `crates/wust-storage`: managed media library, manifest, safe managed paths, and settings persistence.
 - `crates/wust-platform-windows`: Windows wallpaper API, display integration, virtual-desktop adapter, WorkerW host, and router.
 - `crates/wust-media`: dynamically loaded libmpv and worker-owned playback API.
 - `experiments/libmpv-poc`: isolated historical/manual experiments; excluded from the root workspace.
+- `docs/roadmap.md`: single source of truth for feature state and planned work.
 - `docs/versions/`: one milestone update report per version.
 - `docs/performance/`: profiling instructions and raw measurement evidence.
 
@@ -50,9 +53,12 @@ Dependency direction:
 - wust-core must not depend on egui, storage, or Windows APIs.
 - Keep libmpv handles/function pointers inside the wust-media worker.
 
-## Data and safety constraints
+## Configuration and data safety
 
-- Windows managed data lives under `%LOCALAPPDATA%/Wust`.
+- Load local settings from `.env.example` -> `.env`; process/OS environment variables take precedence.
+- Store Windows managed data under `%LOCALAPPDATA%/Wust` by default; Unix uses XDG data paths where available.
+- Keep runtime paths, data/cache/log directories, playback defaults, and tunable UI/performance bounds in the centralized app configuration.
+- Keep algorithm invariants, schema identifiers, and security limits in code; do not turn every internal constant into an environment variable.
 - Import copies source files; never move, rewrite, or delete originals.
 - Remove only Wust-managed copies after validating paths through LibraryStore APIs.
 - Preserve manifest compatibility and add migration/regression tests for schema changes.
@@ -89,13 +95,15 @@ Do not claim a performance baseline unless representative measurements are commi
 
 ## Repository workflow
 
-- `main` is the canonical branch and target for every pull request.
-- Use short-lived branches: `feat/*`, `fix/*`, `docs/*`, or `chore/*`.
-- Do not push directly to `main`; changes go through pull requests and CI.
+- `main` is the protected stable/release branch. Never push directly; use a reviewed PR with required CI and approval.
+- `dev` is the long-lived integration/experimentation branch and the default target for contributor PRs.
+- Use short-lived branches: `feat/*`, `fix/*`, `docs/*`, `test/*`, or `chore/*`.
+- Promote validated `dev` changes to `main` through a dedicated maintainer PR.
+- Keep both branches reviewable and CI-green; do not use `dev` as an unreviewed dumping ground.
 - Keep changes scoped, testable, and documented.
 - Read the relevant feature contract before changing native hosting or media lifecycle.
 - Keep expensive decode, disk, rendering, and platform operations off the egui update thread.
 - Bound concurrency and image dimensions.
 - Add regression tests for lifecycle, serialization, and error paths where testable.
 - Distinguish implemented, compiled, runtime-tested, profiled, planned, and release-ready states.
-- Update current documentation and the relevant version update report when milestone scope changes.
+- Update current documentation and the roadmap when implementation scope changes.
