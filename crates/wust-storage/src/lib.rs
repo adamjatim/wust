@@ -40,8 +40,18 @@ fn library_thumbnail_max_dimension() -> u32 {
 
 fn video_thumbnail_dimensions() -> (u32, u32) {
     (
-        configured_dimension("WUST_VIDEO_THUMBNAIL_WIDTH", DEFAULT_VIDEO_THUMBNAIL_WIDTH, 64, 1920),
-        configured_dimension("WUST_VIDEO_THUMBNAIL_HEIGHT", DEFAULT_VIDEO_THUMBNAIL_HEIGHT, 64, 1080),
+        configured_dimension(
+            "WUST_VIDEO_THUMBNAIL_WIDTH",
+            DEFAULT_VIDEO_THUMBNAIL_WIDTH,
+            64,
+            1920,
+        ),
+        configured_dimension(
+            "WUST_VIDEO_THUMBNAIL_HEIGHT",
+            DEFAULT_VIDEO_THUMBNAIL_HEIGHT,
+            64,
+            1080,
+        ),
     )
 }
 
