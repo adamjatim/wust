@@ -19,8 +19,11 @@ pub struct AppConfig {
     pub cache_dir: PathBuf,
     pub log_dir: PathBuf,
     pub log_file: Option<PathBuf>,
+    #[cfg(windows)]
     pub libmpv_path: Option<PathBuf>,
+    #[cfg(windows)]
     pub live_muted: bool,
+    #[cfg(windows)]
     pub live_looping: bool,
     pub window_width: f32,
     pub window_height: f32,
@@ -51,8 +54,11 @@ impl AppConfig {
             cache_dir,
             log_dir: env_path("WUST_LOG_DIR").unwrap_or(default_log_dir),
             log_file: env_path("WUST_LOG_FILE"),
+            #[cfg(windows)]
             libmpv_path: env_path("WUST_LIBMPV_PATH"),
+            #[cfg(windows)]
             live_muted: env_bool("WUST_LIVE_MUTED", true),
+            #[cfg(windows)]
             live_looping: env_bool("WUST_LIVE_LOOPING", true),
             window_width: env_f32("WUST_WINDOW_WIDTH", DEFAULT_WINDOW_WIDTH, 640.0, 7680.0),
             window_height: env_f32("WUST_WINDOW_HEIGHT", DEFAULT_WINDOW_HEIGHT, 480.0, 4320.0),
@@ -119,6 +125,7 @@ fn default_data_dir() -> PathBuf {
         .join(".wust-data")
 }
 
+#[cfg(windows)]
 fn env_bool(name: &str, default: bool) -> bool {
     env::var(name)
         .ok()
@@ -126,6 +133,7 @@ fn env_bool(name: &str, default: bool) -> bool {
         .unwrap_or(default)
 }
 
+#[cfg(any(windows, test))]
 fn parse_bool(value: &str) -> Option<bool> {
     match value.trim().to_ascii_lowercase().as_str() {
         "1" | "true" | "yes" | "on" => Some(true),
