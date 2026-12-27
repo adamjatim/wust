@@ -27,7 +27,7 @@ Contributor workflow:
 
 Maintainer promotion workflow:
 
-- Promote reviewed and validated changes from `dev` to `main) through a dedicated pull request.
+- Promote reviewed and validated changes from `dev` to `main` through a dedicated pull request.
 - The promotion pull request must pass the required CI checks and receive the required approval under `main` branch protection.
 - For an urgent `main` hotfix, open a pull request to `main` and bring the resulting fix back into `dev` promptly.
 
