@@ -5,7 +5,9 @@ use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
 use eframe::egui;
-use crate::config::{AppConfig, DEFAULT_THUMBNAIL_HEIGHT, DEFAULT_THUMBNAIL_WIDTH};
+use crate::config::AppConfig;
+#[cfg(test)]
+use crate::config::{DEFAULT_THUMBNAIL_HEIGHT, DEFAULT_THUMBNAIL_WIDTH};
 use wust_core::{load_image, FocalPoint, ImageInfo, WallpaperPlacement};
 #[cfg(windows)]
 use wust_core::{LiveWallpaperMode, VirtualDesktopSettings};
