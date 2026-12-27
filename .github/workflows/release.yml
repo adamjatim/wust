@@ -15,7 +15,7 @@ on:
           - canary
           - stable
       tag:
-        description: Release tag (optional; defaults to v0.0.0-canary.<short-sha> for canary)
+        description: Release tag (optional; defaults to canary-<short-sha> for canary)
         required: false
         type: string
 
@@ -150,9 +150,13 @@ jobs:
           ARGS=(
             release create "${{ steps.meta.outputs.tag }}"
             all-artifacts/*
+            --repo "${GITHUB_REPOSITORY}"
             --title "${{ steps.meta.outputs.tag }}"
             --generate-notes
           )
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            ARGS+=(--target "${GITHUB_SHA}")
+          fi
           if [[ "${{ steps.meta.outputs.prerelease }}" == "true" ]]; then
             ARGS+=(--prerelease)
           fi

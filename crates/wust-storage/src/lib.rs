@@ -2,8 +2,8 @@ use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::{Component, Path, PathBuf};
 use std::process::Command;
+use std::time::{SystemTime, UNIX_EPOCH};
 
-use chrono::{SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tempfile::NamedTempFile;
@@ -97,26 +97,6 @@ pub fn default_data_dir() -> PathBuf {
     }
 }
 
-/// Resolves the platform default Wust cache directory (rendered static wallpapers).
-///
-/// Windows uses `%LOCALAPPDATA%\Wust`. Unix platforms follow the XDG Base Directory
-/// specification using lowercase `wust` under `$XDG_CACHE_HOME` (default `~/.cache`).
-pub fn default_cache_dir() -> PathBuf {
-    #[cfg(windows)]
-    {
-        default_data_dir()
-    }
-    #[cfg(not(windows))]
-    {
-        resolve_unix_xdg_dir(
-            std::env::var_os("XDG_CACHE_HOME").as_deref(),
-            std::env::var_os("HOME").as_deref(),
-            ".cache",
-            "wust",
-        )
-    }
-}
-
 /// Resolves a Unix XDG base directory according to the XDG Base Directory specification.
 ///
 /// Per spec, an XDG variable is honored only when non-empty and absolute; otherwise it
@@ -172,6 +152,38 @@ pub enum StorageError {
 pub enum ImportOutcome {
     Imported(LibraryEntry),
     Duplicate { existing_id: Uuid },
+}
+
+fn format_utc_rfc3339(unix_secs: u64) -> String {
+    let days = (unix_secs / 86_400) as i64;
+    let time_of_day = unix_secs % 86_400;
+    let hour = time_of_day / 3_600;
+    let minute = (time_of_day % 3_600) / 60;
+    let second = time_of_day % 60;
+
+    // Howard Hinnant's civil_from_days algorithm (Gregorian calendar).
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let mut year = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    if month <= 2 {
+        year += 1;
+    }
+
+    format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}Z")
+}
+
+fn now_utc_rfc3339() -> String {
+    let secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
+    format_utc_rfc3339(secs)
 }
 
 fn configured_media_tool(variable: &str, fallback: &str) -> PathBuf {
@@ -554,7 +566,7 @@ impl LibraryStore {
             height: 0,
             file_size_bytes: source_bytes.len() as u64,
             content_hash,
-            imported_at: Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true),
+            imported_at: now_utc_rfc3339(),
             placement: WallpaperPlacement::default(),
             focal_point: FocalPoint::default(),
             favorite: false,
@@ -648,7 +660,7 @@ impl LibraryStore {
             height: loaded.info.height,
             file_size_bytes: loaded.info.file_size_bytes,
             content_hash,
-            imported_at: Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true),
+            imported_at: now_utc_rfc3339(),
             placement: WallpaperPlacement::default(),
             focal_point: FocalPoint::default(),
             favorite: false,
@@ -1248,5 +1260,14 @@ mod tests {
 
         assert!(reopened.remove(entry_a.id).unwrap());
         assert!(reopened.active_static_entry().unwrap().is_none());
+    }
+
+    #[test]
+    fn formats_utc_rfc3339_timestamps_accurately() {
+        assert_eq!(format_utc_rfc3339(0), "1970-01-01T00:00:00Z");
+        assert_eq!(format_utc_rfc3339(951_868_799), "2000-02-29T23:59:59Z");
+        assert_eq!(format_utc_rfc3339(1_709_210_096), "2024-02-29T12:34:56Z");
+        assert_eq!(format_utc_rfc3339(1_798_363_281), "2026-12-27T09:21:21Z");
+        assert_eq!(format_utc_rfc3339(4_107_542_400), "2100-03-01T00:00:00Z");
     }
 }

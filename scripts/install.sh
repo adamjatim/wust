@@ -7,8 +7,12 @@ set -euo pipefail
 # On Linux, detects all installed desktop sessions and sets up non-colliding
 # login restore autostart without modifying user dotfiles.
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+SCRIPT_DIR=""
+REPO_ROOT=""
+if [[ -n "${BASH_SOURCE[0]:-}" && -f "${BASH_SOURCE[0]}" ]]; then
+    SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+fi
 
 MODE="install"
 CHANNEL="stable"
@@ -34,17 +38,21 @@ Options:
 EOF
 }
 
+require_arg() {
+    if [[ "$2" -lt 2 ]]; then
+        echo "error: $1 requires a value" >&2
+        exit 1
+    fi
+}
+
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --check)
-            MODE="check"
-            shift
-            ;;
+        --check) MODE="check"; shift ;;
+        --uninstall) MODE="uninstall"; shift ;;
+        --from-source) FROM_SOURCE=1; shift ;;
+        --no-autostart) NO_AUTOSTART=1; shift ;;
         --channel)
-            if [[ $# -lt 2 ]]; then
-                echo "error: --channel requires 'stable' or 'canary'" >&2
-                exit 1
-            fi
+            require_arg "$1" $#
             CHANNEL="$2"
             if [[ "${CHANNEL}" != "stable" && "${CHANNEL}" != "canary" ]]; then
                 echo "error: unsupported channel '${CHANNEL}' (use 'stable' or 'canary')" >&2
@@ -53,37 +61,16 @@ while [[ $# -gt 0 ]]; do
             shift 2
             ;;
         --repo)
-            if [[ $# -lt 2 ]]; then
-                echo "error: --repo requires owner/repo" >&2
-                exit 1
-            fi
+            require_arg "$1" $#
             REPO="$2"
             shift 2
             ;;
         --from-binary)
-            if [[ $# -lt 2 ]]; then
-                echo "error: --from-binary requires a file path" >&2
-                exit 1
-            fi
+            require_arg "$1" $#
             FROM_BINARY="$2"
             shift 2
             ;;
-        --from-source)
-            FROM_SOURCE=1
-            shift
-            ;;
-        --no-autostart)
-            NO_AUTOSTART=1
-            shift
-            ;;
-        --uninstall)
-            MODE="uninstall"
-            shift
-            ;;
-        -h|--help)
-            usage
-            exit 0
-            ;;
+        -h|--help) usage; exit 0 ;;
         *)
             echo "error: unknown option: $1" >&2
             usage >&2
@@ -92,16 +79,27 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-has_cmd() {
-    command -v "$1" >/dev/null 2>&1
-}
+has_cmd() { command -v "$1" >/dev/null 2>&1; }
 
 path_contains() {
-    local dir="$1"
     case ":${PATH}:" in
-        *":${dir}:"*) return 0 ;;
+        *":$1:"*) return 0 ;;
         *) return 1 ;;
     esac
+}
+
+array_contains() {
+    local -n arr_ref="$1"
+    local val="$2" item
+    for item in "${arr_ref[@]:-}"; do
+        [[ "${item}" == "${val}" ]] && return 0
+    done
+    return 1
+}
+
+add_unique() {
+    local -n target_ref="$1"
+    array_contains target_ref "$2" || target_ref+=("$2")
 }
 
 detect_os() {
@@ -110,31 +108,20 @@ detect_os() {
     case "${uname_s}" in
         Linux) echo "linux" ;;
         MINGW*|MSYS*|CYGWIN*) echo "windows" ;;
-        *)
-            if [[ "${OS:-}" == "Windows_NT" ]]; then
-                echo "windows"
-            else
-                echo "unsupported:${uname_s}"
-            fi
-            ;;
+        *) [[ "${OS:-}" == "Windows_NT" ]] && echo "windows" || echo "unsupported:${uname_s}" ;;
     esac
 }
 
 detect_arch() {
-    local raw
-    raw="$(uname -m 2>/dev/null || echo unknown)"
-    case "${raw}" in
+    case "$(uname -m 2>/dev/null || echo unknown)" in
         x86_64|amd64|AMD64) echo "x86_64" ;;
         aarch64|arm64|ARM64) echo "aarch64" ;;
-        *) echo "unsupported:${raw}" ;;
+        *) echo "unsupported:$(uname -m 2>/dev/null || echo unknown)" ;;
     esac
 }
 
 verify_sha256() {
-    local checksum_file="$1"
-    local archive_name="$2"
-    local expected actual
-
+    local checksum_file="$1" archive_name="$2" expected actual
     expected="$(awk -v name="${archive_name}" '$2 == name || $2 == "*" name {print $1; exit}' "${checksum_file}")"
     if [[ -z "${expected}" ]]; then
         echo "error: SHA256SUMS.txt does not contain an entry for ${archive_name}" >&2
@@ -161,13 +148,54 @@ verify_sha256() {
     echo "Verified SHA-256 checksum for ${archive_name}."
 }
 
-download_prebuilt() {
-    local os="$1"
-    local arch="$2"
-    local dest_bin="$3"
+parse_release_json() {
+    local meta_file="$1" channel="$2" asset_name="$3"
 
-    local ext="tar.gz"
-    local bin_name="wust-app"
+    if has_cmd python3; then
+        python3 - "${meta_file}" "${channel}" "${asset_name}" <<'PY'
+import json, sys
+data = json.load(open(sys.argv[1]))
+channel, asset_name = sys.argv[2], sys.argv[3]
+release = data if channel == "stable" else next(
+    (r for r in data if not r.get("draft") and r.get("prerelease")), None
+) if isinstance(data, list) else None
+if not isinstance(release, dict):
+    sys.exit(2)
+assets = {a["name"]: a["browser_download_url"] for a in release.get("assets", [])}
+if asset_name not in assets or "SHA256SUMS.txt" not in assets:
+    sys.exit(3)
+print(f"{release.get('tag_name', 'unknown')}|{assets[asset_name]}|{assets['SHA256SUMS.txt']}")
+PY
+    elif has_cmd jq; then
+        local selector='.'
+        [[ "${channel}" == "canary" ]] && selector='map(select((.draft | not) and .prerelease)) | first'
+        jq -r --arg name "${asset_name}" "
+            (${selector}) as \$r |
+            if \$r == null then empty else
+              (\$r.assets | map({key: .name, value: .browser_download_url}) | from_entries) as \$a |
+              if \$a[\$name] and \$a[\"SHA256SUMS.txt\"] then
+                \"\(\$r.tag_name)|\(\$a[\$name])|\(\$a[\"SHA256SUMS.txt\"])\"
+              else empty end
+            end" "${meta_file}"
+    elif has_cmd powershell.exe; then
+        powershell.exe -NoProfile -Command "
+            \$data = Get-Content -Raw -Path '${meta_file}' | ConvertFrom-Json
+            \$r = if ('${channel}' -eq 'stable') { \$data } else { \$data | Where-Object { -not \$_.draft -and \$_.prerelease } | Select-Object -First 1 }
+            if (\$null -eq \$r) { exit 2 }
+            \$asset = \$r.assets | Where-Object { \$_.name -eq '${asset_name}' } | Select-Object -First 1
+            \$sums = \$r.assets | Where-Object { \$_.name -eq 'SHA256SUMS.txt' } | Select-Object -First 1
+            if (\$null -eq \$asset -or \$null -eq \$sums) { exit 3 }
+            \"\$(\$r.tag_name)|\$(\$asset.browser_download_url)|\$(\$sums.browser_download_url)\"
+        " | tr -d '\r'
+    else
+        echo "error: python3, jq, or PowerShell is required to resolve GitHub release assets" >&2
+        return 4
+    fi
+}
+
+download_prebuilt() {
+    local os="$1" arch="$2" dest_bin="$3"
+    local ext="tar.gz" bin_name="wust-app"
     if [[ "${os}" == "windows" ]]; then
         ext="zip"
         bin_name="wust-app.exe"
@@ -179,12 +207,8 @@ download_prebuilt() {
         exit 1
     fi
 
-    local api_url
-    if [[ "${CHANNEL}" == "stable" ]]; then
-        api_url="https://api.github.com/repos/${REPO}/releases/latest"
-    else
-        api_url="https://api.github.com/repos/${REPO}/releases?per_page=20"
-    fi
+    local api_url="https://api.github.com/repos/${REPO}/releases/latest"
+    [[ "${CHANNEL}" == "canary" ]] && api_url="https://api.github.com/repos/${REPO}/releases?per_page=20"
 
     local tmp_dir
     tmp_dir="$(mktemp -d)"
@@ -197,56 +221,10 @@ download_prebuilt() {
         exit 1
     fi
 
-    local urls
-    if has_cmd python3; then
-        urls="$(python3 - "${meta_file}" "${CHANNEL}" "${asset_name}" <<'PY'
-import json, sys
-data = json.load(open(sys.argv[1]))
-channel, asset_name = sys.argv[2], sys.argv[3]
-release = None
-if channel == "stable":
-    release = data if isinstance(data, dict) else None
-else:
-    if isinstance(data, list):
-        for r in data:
-            if not r.get("draft") and r.get("prerelease"):
-                release = r
-                break
-if not release:
-    sys.exit(2)
-tag = release.get("tag_name", "unknown")
-assets = {a["name"]: a["browser_download_url"] for a in release.get("assets", [])}
-if asset_name not in assets or "SHA256SUMS.txt" not in assets:
-    sys.exit(3)
-print(f"{tag}|{assets[asset_name]}|{assets['SHA256SUMS.txt']}")
-PY
-)" || {
-            echo "error: no matching ${CHANNEL} prebuilt asset (${asset_name}) with SHA256SUMS.txt found in ${REPO}." >&2
-            echo "hint: pass --from-binary <path> or --from-source to install locally." >&2
-            exit 1
-        }
-    elif has_cmd jq; then
-        local selector
-        if [[ "${CHANNEL}" == "stable" ]]; then
-            selector='.'
-        else
-            selector='map(select((.draft | not) and .prerelease)) | first'
-        fi
-        urls="$(jq -r --arg name "${asset_name}" "
-            (${selector}) as \$r |
-            if \$r == null then empty else
-              (\$r.assets | map({key: .name, value: .browser_download_url}) | from_entries) as \$a |
-              if \$a[\$name] and \$a[\"SHA256SUMS.txt\"] then
-                \"\(\$r.tag_name)|\(\$a[\$name])|\(\$a[\"SHA256SUMS.txt\"])\"
-              else empty end
-            end" "${meta_file}")"
-        if [[ -z "${urls}" ]]; then
-            echo "error: no matching ${CHANNEL} prebuilt asset (${asset_name}) with SHA256SUMS.txt found in ${REPO}." >&2
-            echo "hint: pass --from-binary <path> or --from-source to install locally." >&2
-            exit 1
-        fi
-    else
-        echo "error: python3 or jq is required to resolve GitHub release assets (or use --from-binary / --from-source)" >&2
+    local urls=""
+    if ! urls="$(parse_release_json "${meta_file}" "${CHANNEL}" "${asset_name}")" || [[ -z "${urls}" ]]; then
+        echo "error: no matching ${CHANNEL} prebuilt asset (${asset_name}) with SHA256SUMS.txt found in ${REPO}." >&2
+        echo "hint: pass --from-binary <path> or --from-source to install locally." >&2
         exit 1
     fi
 
@@ -256,7 +234,6 @@ PY
 
     curl -fsSL "${asset_url}" -o "${tmp_dir}/${asset_name}"
     curl -fsSL "${sums_url}" -o "${tmp_dir}/SHA256SUMS.txt"
-
     (cd "${tmp_dir}" && verify_sha256 "SHA256SUMS.txt" "${asset_name}")
 
     mkdir -p "${tmp_dir}/extract"
@@ -276,6 +253,41 @@ PY
     fi
 }
 
+install_binary() {
+    local os="$1" arch="$2" dest_bin="$3"
+    local src_bin="" bin_name="wust-app"
+    [[ "${os}" == "windows" ]] && bin_name="wust-app.exe"
+
+    if [[ -n "${FROM_BINARY}" ]]; then
+        if [[ ! -f "${FROM_BINARY}" ]]; then
+            echo "error: binary not found: ${FROM_BINARY}" >&2
+            exit 1
+        fi
+        src_bin="${FROM_BINARY}"
+    elif [[ "${FROM_SOURCE}" -eq 1 ]]; then
+        if [[ -z "${REPO_ROOT}" || ! -f "${REPO_ROOT}/Cargo.toml" ]]; then
+            echo "error: --from-source requires running scripts/install.sh from a local Wust checkout" >&2
+            exit 1
+        fi
+        if ! has_cmd cargo; then
+            echo "error: cargo not found on PATH; remove --from-source to download a prebuilt binary" >&2
+            exit 1
+        fi
+        echo "Building wust-app (release, ${os})..."
+        (cd "${REPO_ROOT}" && cargo build --release -p wust-app --bin wust-app)
+        src_bin="${REPO_ROOT}/target/release/${bin_name}"
+    else
+        download_prebuilt "${os}" "${arch}" "${dest_bin}"
+        return 0
+    fi
+
+    if [[ "${os}" == "linux" ]]; then
+        install -m 0755 "${src_bin}" "${dest_bin}"
+    else
+        cp -f "${src_bin}" "${dest_bin}"
+    fi
+}
+
 run_windows() {
     local install_dir="${LOCALAPPDATA:-}/Wust/bin"
     local target_exe="${install_dir}/wust-app.exe"
@@ -283,16 +295,11 @@ run_windows() {
     arch="$(detect_arch)"
 
     echo "=== System ==="
-    local win_caption="unknown"
-    local win_display_ver="unknown"
-    local win_build="0"
-    local win_ubr="0"
+    local win_caption="unknown" win_display_ver="unknown" win_build="0" win_ubr="0"
     if has_cmd powershell.exe; then
         local ps_out
         ps_out="$(powershell.exe -NoProfile -Command "\$p = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'; \"\$(\$p.ProductName)|\$(\$p.DisplayVersion)|\$(\$p.CurrentBuildNumber)|\$(\$p.UBR)\"" 2>/dev/null | tr -d '\r' || true)"
-        if [[ -n "${ps_out}" ]]; then
-            IFS='|' read -r win_caption win_display_ver win_build win_ubr <<<"${ps_out}"
-        fi
+        [[ -n "${ps_out}" ]] && IFS='|' read -r win_caption win_display_ver win_build win_ubr <<<"${ps_out}"
     elif has_cmd cmd; then
         win_caption="$(cmd //c ver 2>/dev/null | tr -d '\r' || echo unknown)"
     fi
@@ -305,15 +312,13 @@ run_windows() {
     if [[ "${win_build}" =~ ^[0-9]+$ ]] && (( win_build < 26100 )); then
         echo "  [warn] Live wallpaper virtual-desktop routing requires Windows 11 build 26100.2605+ (detected ${win_build}.${win_ubr})."
     fi
-    if [[ -f "${REPO_ROOT}/vendor/libmpv/windows-x86_64/bin/libmpv-2.dll" ]] || [[ -n "${WUST_LIBMPV_PATH:-}" ]]; then
+    if [[ -n "${REPO_ROOT}" && -f "${REPO_ROOT}/vendor/libmpv/windows-x86_64/bin/libmpv-2.dll" ]] || [[ -n "${WUST_LIBMPV_PATH:-}" ]]; then
         echo "  [warn] Live wallpaper is experimental (libmpv detected)."
     else
         echo "  [warn] Live wallpaper is experimental (libmpv-2.dll not configured; static wallpaper only)."
     fi
 
-    if [[ "${MODE}" == "check" ]]; then
-        return 0
-    fi
+    [[ "${MODE}" == "check" ]] && return 0
 
     if [[ "${MODE}" == "uninstall" ]]; then
         if [[ -f "${target_exe}" ]]; then
@@ -325,29 +330,11 @@ run_windows() {
         return 0
     fi
 
-    if [[ -z "${LOCALAPPDATA:-}" ]]; then
-        echo "error: LOCALAPPDATA is not set" >&2
-        exit 1
-    fi
-    if [[ "${arch}" == unsupported:* ]]; then
-        echo "error: unsupported architecture: ${arch#unsupported:}" >&2
-        exit 1
-    fi
+    [[ -z "${LOCALAPPDATA:-}" ]] && { echo "error: LOCALAPPDATA is not set" >&2; exit 1; }
+    [[ "${arch}" == unsupported:* ]] && { echo "error: unsupported architecture: ${arch#unsupported:}" >&2; exit 1; }
 
     mkdir -p "${install_dir}"
-    if [[ -n "${FROM_BINARY}" ]]; then
-        if [[ ! -f "${FROM_BINARY}" ]]; then
-            echo "error: binary not found: ${FROM_BINARY}" >&2
-            exit 1
-        fi
-        cp -f "${FROM_BINARY}" "${target_exe}"
-    elif [[ "${FROM_SOURCE}" -eq 1 ]]; then
-        echo "Building wust-app (release, Windows)..."
-        (cd "${REPO_ROOT}" && cargo build --release -p wust-app --bin wust-app)
-        cp -f "${REPO_ROOT}/target/release/wust-app.exe" "${target_exe}"
-    else
-        download_prebuilt "windows" "${arch}" "${target_exe}"
-    fi
+    install_binary "windows" "${arch}" "${target_exe}"
     echo "Installed: ${target_exe}"
     echo "Note: add ${install_dir} to your Windows user PATH to run wust-app directly."
 }
@@ -356,24 +343,23 @@ FOUND_UWSM=0
 FOUND_XDG_DES=()
 FOUND_MANUAL_WMS=()
 
-add_unique() {
-    local -n arr_ref="$1"
-    local val="$2"
-    local item
-    for item in "${arr_ref[@]:-}"; do
-        [[ "${item}" == "${val}" ]] && return 0
+first_cmd() {
+    local tool
+    for tool in "$@"; do
+        if has_cmd "${tool}"; then
+            echo "${tool}"
+            return 0
+        fi
     done
-    arr_ref+=("${val}")
+    return 1
 }
 
 audit_linux_sessions() {
-    local desktop_files=()
-    local dir file
+    local desktop_files=() seen_sessions=() dir file
     for dir in /usr/share/wayland-sessions /usr/share/xsessions /usr/local/share/wayland-sessions /usr/local/share/xsessions; do
         [[ -d "${dir}" ]] || continue
         for file in "${dir}"/*.desktop; do
-            [[ -f "${file}" ]] || continue
-            desktop_files+=("${file}")
+            [[ -f "${file}" ]] && desktop_files+=("${file}")
         done
     done
 
@@ -384,27 +370,13 @@ audit_linux_sessions() {
         return 0
     fi
 
-    local base kind lower_base seen_key
-    local seen_sessions=()
+    local base lower_base kind seen_key tool
     for file in "${desktop_files[@]}"; do
         base="$(basename "${file}" .desktop)"
-        lower_base="$(echo "${base}" | tr '[:upper:]' '[:lower:]')"
-        if [[ "${file}" == *"/wayland-sessions/"* ]]; then
-            kind="wayland"
-        else
-            kind="x11"
-        fi
+        lower_base="${base,,}"
+        [[ "${file}" == *"/wayland-sessions/"* ]] && kind="wayland" || kind="x11"
         seen_key="${kind}:${lower_base}"
-        local already_seen=0 s
-        for s in "${seen_sessions[@]:-}"; do
-            if [[ "${s}" == "${seen_key}" ]]; then
-                already_seen=1
-                break
-            fi
-        done
-        if [[ "${already_seen}" -eq 1 ]]; then
-            continue
-        fi
+        array_contains seen_sessions "${seen_key}" && continue
         seen_sessions+=("${seen_key}")
 
         case "${lower_base}" in
@@ -412,8 +384,8 @@ audit_linux_sessions() {
                 FOUND_UWSM=1
                 if has_cmd hyprctl && has_cmd hyprpaper; then
                     echo "  [ok]   ${base} (${kind}) — ready (hyprpaper; login restore via systemd)"
-                elif has_cmd awww || has_cmd swww; then
-                    echo "  [ok]   ${base} (${kind}) — ready ($(has_cmd awww && echo awww || echo swww) fallback; login restore via systemd)"
+                elif tool="$(first_cmd awww swww)"; then
+                    echo "  [ok]   ${base} (${kind}) — ready (${tool} fallback; login restore via systemd)"
                 else
                     echo "  [warn] ${base} (${kind}) — install hyprpaper or awww to apply wallpapers"
                 fi
@@ -422,8 +394,8 @@ audit_linux_sessions() {
                 add_unique FOUND_MANUAL_WMS "hyprland: add 'exec-once = wust-app --restore' to hyprland.conf"
                 if has_cmd hyprctl && has_cmd hyprpaper; then
                     echo "  [warn] ${base} (${kind}) — experimental (hyprpaper found; add exec-once manually)"
-                elif has_cmd awww || has_cmd swww; then
-                    echo "  [warn] ${base} (${kind}) — experimental ($(has_cmd awww && echo awww || echo swww) found; add exec-once manually)"
+                elif tool="$(first_cmd awww swww)"; then
+                    echo "  [warn] ${base} (${kind}) — experimental (${tool} found; add exec-once manually)"
                 else
                     echo "  [warn] ${base} (${kind}) — install hyprpaper or awww; add exec-once manually"
                 fi
@@ -433,17 +405,15 @@ audit_linux_sessions() {
                 if [[ "${kind}" == "wayland" ]]; then
                     if has_cmd plasma-apply-wallpaperimage; then
                         echo "  [ok]   ${base} (${kind}) — ready (plasma-apply-wallpaperimage$(has_cmd kscreen-doctor && echo ', kscreen-doctor' || echo ''); login restore via XDG autostart)"
-                    elif has_cmd qdbus6 || has_cmd qdbus; then
-                        echo "  [ok]   ${base} (${kind}) — ready (qdbus fallback; login restore via XDG autostart)"
+                    elif tool="$(first_cmd qdbus6 qdbus)"; then
+                        echo "  [ok]   ${base} (${kind}) — ready (${tool} fallback; login restore via XDG autostart)"
                     else
                         echo "  [warn] ${base} (${kind}) — install plasma-apply-wallpaperimage or qdbus6"
                     fi
+                elif has_cmd plasma-apply-wallpaperimage || has_cmd qdbus6 || has_cmd qdbus; then
+                    echo "  [warn] ${base} (${kind}) — experimental (X11 Plasma not yet verified; login restore via XDG autostart)"
                 else
-                    if has_cmd plasma-apply-wallpaperimage || has_cmd qdbus6 || has_cmd qdbus; then
-                        echo "  [warn] ${base} (${kind}) — experimental (X11 Plasma not yet verified; login restore via XDG autostart)"
-                    else
-                        echo "  [warn] ${base} (${kind}) — experimental; install plasma-apply-wallpaperimage or qdbus6"
-                    fi
+                    echo "  [warn] ${base} (${kind}) — experimental; install plasma-apply-wallpaperimage or qdbus6"
                 fi
                 ;;
             *gnome*)
@@ -464,16 +434,16 @@ audit_linux_sessions() {
                 else
                     add_unique FOUND_MANUAL_WMS "${base}: run 'wust-app --restore' at session startup"
                 fi
-                if has_cmd awww || has_cmd swww; then
-                    echo "  [warn] ${base} (${kind}) — experimental ($(has_cmd awww && echo awww || echo swww) found)"
+                if tool="$(first_cmd awww swww)"; then
+                    echo "  [warn] ${base} (${kind}) — experimental (${tool} found)"
                 else
                     echo "  [warn] ${base} (${kind}) — experimental; install awww (formerly swww) and run awww-daemon"
                 fi
                 ;;
             *i3*|*bspwm*|*dwm*|*openbox*|*awesome*|*herbstluftwm*|*qtile*)
                 add_unique FOUND_MANUAL_WMS "${base}: run 'wust-app --restore' at session startup"
-                if has_cmd xwallpaper || has_cmd feh; then
-                    echo "  [warn] ${base} (${kind}) — experimental ($(has_cmd xwallpaper && echo xwallpaper || echo feh) found)"
+                if tool="$(first_cmd xwallpaper feh)"; then
+                    echo "  [warn] ${base} (${kind}) — experimental (${tool} found)"
                 else
                     echo "  [warn] ${base} (${kind}) — experimental; install xwallpaper or feh"
                 fi
@@ -507,10 +477,8 @@ run_linux() {
     echo "Distro:   ${distro_pretty}"
     echo "Kernel:   $(uname -r 2>/dev/null || echo unknown) (${arch})"
     echo "Session:  ${XDG_CURRENT_DESKTOP:-unknown} (${XDG_SESSION_TYPE:-unknown}, ${DESKTOP_SESSION:-unknown})"
-
-    if grep -qiE 'microsoft|wsl' /proc/version 2>/dev/null; then
+    grep -qiE 'microsoft|wsl' /proc/version 2>/dev/null && \
         echo "  [warn] WSL detected — no native desktop wallpaper session is available by default."
-    fi
 
     audit_linux_sessions
 
@@ -527,15 +495,13 @@ run_linux() {
     fi
 
     if [[ "${MODE}" == "uninstall" ]]; then
-        if has_cmd systemctl && [[ -f "${systemd_unit}" ]]; then
-            systemctl --user disable wust-restore.service >/dev/null 2>&1 || true
+        if [[ -f "${systemd_unit}" ]]; then
+            has_cmd systemctl && systemctl --user disable wust-restore.service >/dev/null 2>&1 || true
             rm -f "${systemd_unit}"
-            systemctl --user daemon-reload >/dev/null 2>&1 || true
-            echo "Removed ${systemd_unit}"
-        elif [[ -f "${systemd_unit}" ]]; then
-            rm -f "${systemd_unit}"
+            has_cmd systemctl && systemctl --user daemon-reload >/dev/null 2>&1 || true
             echo "Removed ${systemd_unit}"
         fi
+        local path
         for path in "${autostart_desktop}" "${app_desktop}" "${target_bin}"; do
             if [[ -f "${path}" ]]; then
                 rm -f "${path}"
@@ -546,30 +512,11 @@ run_linux() {
         return 0
     fi
 
-    if [[ "${arch}" == unsupported:* ]]; then
-        echo "error: unsupported architecture: ${arch#unsupported:}" >&2
-        exit 1
-    fi
+    [[ "${arch}" == unsupported:* ]] && { echo "error: unsupported architecture: ${arch#unsupported:}" >&2; exit 1; }
 
     echo ""
     mkdir -p "${bin_dir}" "${data_dir}/applications"
-    if [[ -n "${FROM_BINARY}" ]]; then
-        if [[ ! -f "${FROM_BINARY}" ]]; then
-            echo "error: binary not found: ${FROM_BINARY}" >&2
-            exit 1
-        fi
-        install -m 0755 "${FROM_BINARY}" "${target_bin}"
-    elif [[ "${FROM_SOURCE}" -eq 1 ]]; then
-        if ! has_cmd cargo; then
-            echo "error: cargo not found on PATH; remove --from-source to download a prebuilt binary" >&2
-            exit 1
-        fi
-        echo "Building wust-app (release, Linux)..."
-        (cd "${REPO_ROOT}" && cargo build --release -p wust-app --bin wust-app)
-        install -m 0755 "${REPO_ROOT}/target/release/wust-app" "${target_bin}"
-    else
-        download_prebuilt "linux" "${arch}" "${target_bin}"
-    fi
+    install_binary "linux" "${arch}" "${target_bin}"
     echo "Installed binary: ${target_bin}"
 
     cat >"${app_desktop}" <<EOF
@@ -646,12 +593,12 @@ EOF
 }
 
 main() {
-    local os
-    os="$(detect_os)"
-    case "${os}" in
+    case "$(detect_os)" in
         linux) run_linux ;;
         windows) run_windows ;;
         unsupported:*)
+            local os
+            os="$(detect_os)"
             echo "error: unsupported operating system: ${os#unsupported:}" >&2
             exit 1
             ;;

@@ -87,12 +87,18 @@ pub fn render_wallpaper(
     let focal = FocalPoint::new(focal.x, focal.y).with_zoom(focal.zoom);
 
     match placement {
-        WallpaperPlacement::Stretch => DynamicImage::ImageRgba8(imageops::resize(
-            source,
-            target_width,
-            target_height,
-            imageops::FilterType::Lanczos3,
-        )),
+        WallpaperPlacement::Stretch => {
+            if source_width == target_width && source_height == target_height {
+                DynamicImage::ImageRgba8(source.to_rgba8())
+            } else {
+                DynamicImage::ImageRgba8(imageops::resize(
+                    source,
+                    target_width,
+                    target_height,
+                    imageops::FilterType::Lanczos3,
+                ))
+            }
+        }
         WallpaperPlacement::Fill => {
             let (crop_width, crop_height) = if source_aspect > target_aspect {
                 (
@@ -116,27 +122,33 @@ pub fn render_wallpaper(
             let y = ((focal.y * source_height as f32 - crop_height as f32 / 2.0).round() as i64)
                 .clamp(0, max_y as i64) as u32;
             let cropped = source.crop_imm(x, y, crop_width, crop_height);
-            DynamicImage::ImageRgba8(imageops::resize(
-                &cropped,
-                target_width,
-                target_height,
-                imageops::FilterType::Lanczos3,
-            ))
+            if crop_width == target_width && crop_height == target_height {
+                DynamicImage::ImageRgba8(cropped.to_rgba8())
+            } else {
+                DynamicImage::ImageRgba8(imageops::resize(
+                    &cropped,
+                    target_width,
+                    target_height,
+                    imageops::FilterType::Lanczos3,
+                ))
+            }
         }
         WallpaperPlacement::Fit => {
             let scale = (target_width as f64 / source_width as f64)
                 .min(target_height as f64 / source_height as f64);
             let width = ((source_width as f64 * scale).round() as u32).clamp(1, target_width);
             let height = ((source_height as f64 * scale).round() as u32).clamp(1, target_height);
-            let resized = imageops::resize(source, width, height, imageops::FilterType::Lanczos3);
             let mut canvas =
                 RgbaImage::from_pixel(target_width, target_height, Rgba([0, 0, 0, 255]));
-            imageops::overlay(
-                &mut canvas,
-                &resized,
-                ((target_width - width) / 2) as i64,
-                ((target_height - height) / 2) as i64,
-            );
+            let left = ((target_width - width) / 2) as i64;
+            let top = ((target_height - height) / 2) as i64;
+            if width == source_width && height == source_height {
+                imageops::overlay(&mut canvas, source, left, top);
+            } else {
+                let resized =
+                    imageops::resize(source, width, height, imageops::FilterType::Lanczos3);
+                imageops::overlay(&mut canvas, &resized, left, top);
+            }
             DynamicImage::ImageRgba8(canvas)
         }
         WallpaperPlacement::Center => {
@@ -275,5 +287,24 @@ mod tests {
                 zoom: 1.0,
             }
         );
+    }
+
+    #[test]
+    fn matching_dimensions_preserve_exact_pixels() {
+        let mut source = RgbaImage::new(4, 3);
+        for (x, y, pixel) in source.enumerate_pixels_mut() {
+            *pixel = Rgba([(x * 60) as u8, (y * 80) as u8, ((x + y) * 30) as u8, 255]);
+        }
+        let expected = source.clone();
+        let source = DynamicImage::ImageRgba8(source);
+
+        for mode in [
+            WallpaperPlacement::Fill,
+            WallpaperPlacement::Fit,
+            WallpaperPlacement::Stretch,
+        ] {
+            let rendered = render_wallpaper(&source, 4, 3, mode, FocalPoint::default());
+            assert_eq!(rendered.to_rgba8(), expected, "mismatch for {mode:?}");
+        }
     }
 }

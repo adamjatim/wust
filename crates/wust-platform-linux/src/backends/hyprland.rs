@@ -1,7 +1,6 @@
 use std::path::Path;
 
 use crate::backends::{run_argv, wlroots, BackendFailure};
-use crate::display;
 use crate::session::SessionEnv;
 
 pub fn hyprpaper_wallpaper_arg(
@@ -40,18 +39,18 @@ fn apply_single_hyprpaper_target(
     rendered_path: &Path,
 ) -> Result<(), BackendFailure> {
     let arg = hyprpaper_wallpaper_arg(monitor, rendered_path)?;
-    let path_str = rendered_path.to_str().ok_or_else(|| {
-        BackendFailure::Permanent(format!(
-            "Rendered wallpaper path is not valid UTF-8: {}",
-            rendered_path.display()
-        ))
-    })?;
 
     match run_argv("hyprctl", &["hyprpaper", "wallpaper", &arg]) {
         Ok(stdout) if !looks_like_hypr_error(&stdout) => Ok(()),
         Ok(stdout) => {
             let lower = stdout.to_ascii_lowercase();
             if lower.contains("not preloaded") {
+                let path_str = rendered_path.to_str().ok_or_else(|| {
+                    BackendFailure::Permanent(format!(
+                        "Rendered wallpaper path is not valid UTF-8: {}",
+                        rendered_path.display()
+                    ))
+                })?;
                 apply_legacy_preloaded(monitor, path_str)
             } else if lower.contains("failed to connect") || lower.contains("is it running") {
                 Err(BackendFailure::Transient(format!(
@@ -66,6 +65,12 @@ fn apply_single_hyprpaper_target(
         Err(failure) => {
             let msg = failure.clone().into_message().to_ascii_lowercase();
             if msg.contains("not preloaded") {
+                let path_str = rendered_path.to_str().ok_or_else(|| {
+                    BackendFailure::Permanent(format!(
+                        "Rendered wallpaper path is not valid UTF-8: {}",
+                        rendered_path.display()
+                    ))
+                })?;
                 apply_legacy_preloaded(monitor, path_str)
             } else {
                 Err(failure)
@@ -74,8 +79,7 @@ fn apply_single_hyprpaper_target(
     }
 }
 
-fn apply_via_hyprpaper(rendered_path: &Path) -> Result<(), BackendFailure> {
-    let monitors = display::query_hyprland_monitor_names();
+fn apply_via_hyprpaper(rendered_path: &Path, monitors: &[String]) -> Result<(), BackendFailure> {
     if monitors.is_empty() {
         return apply_single_hyprpaper_target("", rendered_path);
     }
@@ -83,7 +87,7 @@ fn apply_via_hyprpaper(rendered_path: &Path) -> Result<(), BackendFailure> {
     // Apply explicitly to each enabled monitor so an existing per-monitor entry
     // in `hyprpaper` (e.g. `eDP-1`) is actually replaced, then update the
     // wildcard fallback for subsequently hotplugged outputs.
-    for monitor in &monitors {
+    for monitor in monitors {
         apply_single_hyprpaper_target(monitor, rendered_path)?;
     }
     let _ = apply_single_hyprpaper_target("", rendered_path);
@@ -103,7 +107,11 @@ fn apply_legacy_preloaded(monitor: &str, path_str: &str) -> Result<(), BackendFa
 /// Prefers `hyprctl hyprpaper wallpaper ",<path>,cover"` (compatible with
 /// `hyprpaper` v0.8+ Hyprwire IPC) and falls back to pre-0.8 `preload` syntax if
 /// needed. If `hyprpaper` is unavailable, attempts `awww`/`swww`.
-pub fn apply(rendered_path: &Path, env: &SessionEnv) -> Result<(), BackendFailure> {
+pub fn apply(
+    rendered_path: &Path,
+    env: &SessionEnv,
+    monitors: &[String],
+) -> Result<(), BackendFailure> {
     let socket_missing = env
         .hyprpaper_socket_path()
         .is_some_and(|socket| !socket.exists());
@@ -117,7 +125,7 @@ pub fn apply(rendered_path: &Path, env: &SessionEnv) -> Result<(), BackendFailur
         ));
     }
 
-    match apply_via_hyprpaper(rendered_path) {
+    match apply_via_hyprpaper(rendered_path, monitors) {
         Ok(()) => Ok(()),
         Err(hypr_err) => match wlroots::apply(rendered_path) {
             Ok(()) => Ok(()),

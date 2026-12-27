@@ -80,7 +80,7 @@ Note: current `dev` (`app.rs:832-835`) falls back to `$HOME/.local/share/Wust` (
 
 ### Dependencies
 
-Initial implementation uses only crates already present in the workspace manifest: `wust-core`, `image`, `tempfile`, `thiserror`, `serde`, and `serde_json` (for parsing JSON output from `hyprctl monitors -j` and `kscreen-doctor -j`).
+Initial implementation uses only crates already present in the workspace manifest: `wust-core`, `image`, `tempfile`, `serde`, and `serde_json` (for parsing JSON output from `hyprctl monitors -j` and `kscreen-doctor -j`).
 
 Do **not** add `wayland-client`, `zbus`, `x11rb`, `clap`, or `directories` in this proposal. Native Wayland/D-Bus bindings add significant protocol/build surface without a corresponding requirement for static wallpaper application; all external invocations use `std::process::Command` with explicit argv arrays (never `sh -c`).
 
@@ -90,9 +90,10 @@ Do **not** add `wayland-client`, `zbus`, `x11rb`, `clap`, or `directories` in th
 crates/wust-platform-linux/
   Cargo.toml
   src/
-    lib.rs               # public entrypoint + error types + atomic cache helper
+    lib.rs               # public entrypoint + cache-hit orchestration + retry helper
+    cache.rs             # deterministic SHA-256 cache path + fast atomic PNG write + pruning
     session.rs           # env-based session classification + backend selection
-    display.rs           # primary display resolution query
+    display.rs           # primary display resolution query (and Hyprland monitor list)
     backends/
       mod.rs
       hyprland.rs        # hyprctl hyprpaper (v0.8+ primary, pre-0.8 fallback)
@@ -229,7 +230,7 @@ NoDisplay=true
 Description=Restore active Wust static wallpaper
 After=graphical-session.target
 PartOf=graphical-session.target
-ConditionEnvironment=WAYLAND_DISPLAY
+ConditionEnvironment=UWSM_FINALIZE_VARNAMES
 
 [Service]
 Type=oneshot
@@ -288,7 +289,7 @@ Issues verified directly on `dev` (`1cd9ee9`) that should be fixed at the root r
 2. **Platform boundary placement:** Option A (pure-Rust trait + error in `wust-core`) or Option B (`#[cfg]` dispatch module in `apps/wust-app`)?
 3. **Linux XDG directory casing:** Use lowercase `$XDG_DATA_HOME/wust` and `$XDG_CACHE_HOME/wust` (standard Linux convention), or keep `$XDG_DATA_HOME/Wust` to match the existing fallback at `apps/wust-app/src/app.rs:835`?
 4. **`--restore` scope for non-library images:** Restore only imported library entries (`active_static_entry_id: Option<Uuid>`), or also persist ad-hoc external paths?
-5. **Licensing:** Resolve the `LICENSE-MIT` (missing final paragraph) vs `README.md:79` (no license selected) contradiction.
+5. **Licensing:** Confirm whether the MIT `LICENSE` + `THIRD_PARTY_LICENSES.md` alignment in Section 5 is acceptable (replacing the previous truncated `LICENSE-MIT` vs `README.md` contradiction).
 
 ### Test and verification plan
 

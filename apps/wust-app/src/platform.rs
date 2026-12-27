@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use wust_core::{FocalPoint, WallpaperPlacement, WallpaperPlatformError};
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 use wust_core::StaticWallpaperBackend;
 
 /// Returns the primary display dimensions for the active platform, if available.
@@ -14,7 +14,7 @@ pub fn primary_display_size() -> Option<(u32, u32)> {
     }
     #[cfg(target_os = "linux")]
     {
-        wust_platform_linux::primary_display_size()
+        wust_platform_linux::LinuxWallpaperBackend.primary_display_size()
     }
     #[cfg(not(any(windows, target_os = "linux")))]
     {
@@ -35,7 +35,7 @@ pub fn apply_static_wallpaper_with_placement(
     }
     #[cfg(target_os = "linux")]
     {
-        wust_platform_linux::apply_static_wallpaper_with_placement(source, placement, focal)
+        wust_platform_linux::LinuxWallpaperBackend.apply_static_wallpaper(source, placement, focal)
     }
     #[cfg(not(any(windows, target_os = "linux")))]
     {

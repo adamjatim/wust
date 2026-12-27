@@ -17,7 +17,6 @@ pub struct SessionEnv {
     pub display: Option<String>,
     pub xdg_session_type: Option<String>,
     pub xdg_current_desktop: Option<String>,
-    pub desktop_session: Option<String>,
     pub hyprland_instance_signature: Option<String>,
     pub kde_full_session: Option<String>,
     pub xdg_runtime_dir: Option<PathBuf>,
@@ -38,7 +37,6 @@ impl SessionEnv {
             display: non_empty("DISPLAY"),
             xdg_session_type: non_empty("XDG_SESSION_TYPE"),
             xdg_current_desktop: non_empty("XDG_CURRENT_DESKTOP"),
-            desktop_session: non_empty("DESKTOP_SESSION"),
             hyprland_instance_signature: non_empty("HYPRLAND_INSTANCE_SIGNATURE"),
             kde_full_session: non_empty("KDE_FULL_SESSION"),
             xdg_runtime_dir: std::env::var_os("XDG_RUNTIME_DIR")
@@ -69,17 +67,12 @@ impl SessionEnv {
                 .is_some_and(|value| value.eq_ignore_ascii_case("x11"))
     }
 
-    pub fn desktop_tokens(&self) -> Vec<String> {
-        let mut tokens = Vec::new();
-        if let Some(current) = self.xdg_current_desktop.as_deref() {
-            for part in current.split(':') {
-                let normalized = part.trim().to_ascii_lowercase();
-                if !normalized.is_empty() {
-                    tokens.push(normalized);
-                }
-            }
-        }
-        tokens
+    pub fn has_desktop_token(&self, target: &str) -> bool {
+        self.xdg_current_desktop.as_deref().is_some_and(|current| {
+            current
+                .split(':')
+                .any(|part| part.trim().eq_ignore_ascii_case(target))
+        })
     }
 
     pub fn cache_dir(&self) -> PathBuf {
@@ -117,13 +110,11 @@ pub fn detect_session(env: &SessionEnv) -> Result<DesktopSession, WallpaperPlatf
         return Ok(DesktopSession::Hyprland);
     }
 
-    let tokens = env.desktop_tokens();
-    if tokens.iter().any(|token| token == "hyprland") {
+    if env.has_desktop_token("hyprland") {
         return Ok(DesktopSession::Hyprland);
     }
-    if tokens
-        .iter()
-        .any(|token| token == "kde" || token == "plasma")
+    if env.has_desktop_token("kde")
+        || env.has_desktop_token("plasma")
         || env
             .kde_full_session
             .as_deref()
@@ -131,7 +122,7 @@ pub fn detect_session(env: &SessionEnv) -> Result<DesktopSession, WallpaperPlatf
     {
         return Ok(DesktopSession::KdePlasma);
     }
-    if tokens.iter().any(|token| token == "gnome") {
+    if env.has_desktop_token("gnome") {
         return Ok(DesktopSession::Gnome);
     }
 

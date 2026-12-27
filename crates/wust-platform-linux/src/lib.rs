@@ -99,6 +99,31 @@ pub fn apply_static_wallpaper_with_retry(
     .map_err(|failure| WallpaperPlatformError::Backend(failure.into_message()))
 }
 
+fn ensure_rendered_cache(
+    source: &Path,
+    source_bytes: &[u8],
+    cached_path: &Path,
+    target_width: u32,
+    target_height: u32,
+    placement: WallpaperPlacement,
+    focal: FocalPoint,
+) -> Result<bool, BackendFailure> {
+    if fs::metadata(cached_path).is_ok_and(|meta| meta.is_file() && meta.len() > 0) {
+        return Ok(true);
+    }
+
+    let decoded = image::load_from_memory(source_bytes).map_err(|err| {
+        BackendFailure::Permanent(format!(
+            "Could not decode source image {}: {err}",
+            source.display()
+        ))
+    })?;
+    let rendered = render_wallpaper(&decoded, target_width, target_height, placement, focal);
+    cache::write_rendered_png_atomic(&rendered, cached_path)
+        .map_err(|err| BackendFailure::Permanent(err.to_string()))?;
+    Ok(false)
+}
+
 fn apply_with_env(
     source: &Path,
     placement: WallpaperPlacement,
@@ -112,16 +137,9 @@ fn apply_with_env(
             source.display()
         ))
     })?;
-    let decoded = image::load_from_memory(&source_bytes).map_err(|err| {
-        BackendFailure::Permanent(format!(
-            "Could not decode source image {}: {err}",
-            source.display()
-        ))
-    })?;
 
-    let (target_width, target_height) =
-        display::query_primary_display_size(session, env).unwrap_or(FALLBACK_DISPLAY_SIZE);
-    let rendered = render_wallpaper(&decoded, target_width, target_height, placement, focal);
+    let display_info = display::query_display_info(session, env);
+    let (target_width, target_height) = display_info.primary_size.unwrap_or(FALLBACK_DISPLAY_SIZE);
 
     let cache_dir = env.cache_dir();
     let cached_path = cache::rendered_cache_path(
@@ -132,11 +150,20 @@ fn apply_with_env(
         placement,
         focal,
     );
-    cache::write_rendered_png_atomic(&rendered, &cached_path)
-        .map_err(|err| BackendFailure::Permanent(err.to_string()))?;
+    ensure_rendered_cache(
+        source,
+        &source_bytes,
+        &cached_path,
+        target_width,
+        target_height,
+        placement,
+        focal,
+    )?;
 
     match session {
-        DesktopSession::Hyprland => backends::hyprland::apply(&cached_path, env)?,
+        DesktopSession::Hyprland => {
+            backends::hyprland::apply(&cached_path, env, &display_info.hyprland_monitors)?
+        }
         DesktopSession::WlrootsWayland => backends::wlroots::apply(&cached_path)?,
         DesktopSession::KdePlasma => backends::kde::apply(&cached_path, placement)?,
         DesktopSession::Gnome => backends::gnome::apply(&cached_path, placement)?,
@@ -163,7 +190,6 @@ mod tests {
             wayland_display: Some("wayland-1".to_owned()),
             xdg_session_type: Some("wayland".to_owned()),
             xdg_current_desktop: Some("Hyprland".to_owned()),
-            desktop_session: Some("hyprland-uwsm".to_owned()),
             hyprland_instance_signature: Some("abc123".to_owned()),
             ..SessionEnv::default()
         };
@@ -446,5 +472,34 @@ Monitors:
         });
         assert!(not_found.is_err());
         assert_eq!(not_found_attempts, 1);
+    }
+
+    #[test]
+    fn ensure_rendered_cache_reuses_existing_file_without_redecoding() {
+        let temp = tempdir().unwrap();
+        let invalid_source_bytes = b"not-a-valid-image";
+        let cached_path = cache::rendered_cache_path(
+            temp.path(),
+            invalid_source_bytes,
+            1920,
+            1080,
+            WallpaperPlacement::Fill,
+            FocalPoint::default(),
+        );
+        fs::create_dir_all(cached_path.parent().unwrap()).unwrap();
+        fs::write(&cached_path, b"cached-png-placeholder").unwrap();
+
+        let hit = ensure_rendered_cache(
+            Path::new("unused.png"),
+            invalid_source_bytes,
+            &cached_path,
+            1920,
+            1080,
+            WallpaperPlacement::Fill,
+            FocalPoint::default(),
+        )
+        .expect("cache hit must skip image decode");
+        assert!(hit);
+        assert_eq!(fs::read(&cached_path).unwrap(), b"cached-png-placeholder");
     }
 }

@@ -1,3 +1,4 @@
+use std::ffi::OsStr;
 use std::path::Path;
 
 use crate::backends::{run_argv, BackendFailure};
@@ -5,14 +6,12 @@ use crate::backends::{run_argv, BackendFailure};
 /// Applies a pre-rendered wallpaper on wlroots-based Wayland compositors via
 /// `awww` (formerly `swww`), falling back to legacy `swww`.
 pub fn apply(rendered_path: &Path) -> Result<(), BackendFailure> {
-    let awww_args = [
+    let cmd_args = [
+        OsStr::new("img"),
         rendered_path.as_os_str(),
-        std::ffi::OsStr::new("--resize"),
-        std::ffi::OsStr::new("crop"),
+        OsStr::new("--resize"),
+        OsStr::new("crop"),
     ];
-    let mut cmd_args = Vec::with_capacity(1 + awww_args.len());
-    cmd_args.push(std::ffi::OsStr::new("img"));
-    cmd_args.extend(awww_args);
 
     match run_argv("awww", &cmd_args) {
         Ok(_) => Ok(()),

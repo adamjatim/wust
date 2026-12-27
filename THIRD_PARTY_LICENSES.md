@@ -16,7 +16,6 @@ Versions and SPDX identifiers verified against `Cargo.lock` and upstream `Cargo.
 | `serde` | `1.0.230` | `MIT OR Apache-2.0` | Serialization |
 | `serde_json` | `1.0.157` | `MIT OR Apache-2.0` | JSON manifest and display output parsing |
 | `sha2` | `0.10.9` | `MIT OR Apache-2.0` | Content and cache hashing |
-| `chrono` | `0.4.46` | `MIT OR Apache-2.0` | Timestamps |
 | `tempfile` | `3.27.0` | `MIT OR Apache-2.0` | Atomic file writes |
 | `thiserror` | `2.0.24` | `MIT OR Apache-2.0` | Error types |
 | `uuid` | `1.30.0` | `Apache-2.0 OR MIT` | Library entry identifiers |

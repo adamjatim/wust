@@ -2,7 +2,8 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use image::{DynamicImage, ImageFormat};
+use image::codecs::png::{CompressionType, FilterType, PngEncoder};
+use image::DynamicImage;
 use sha2::{Digest, Sha256};
 use tempfile::NamedTempFile;
 use wust_core::{FocalPoint, WallpaperPlacement, WallpaperPlatformError};
@@ -59,7 +60,9 @@ pub fn write_rendered_png_atomic(
     let mut temp = NamedTempFile::new_in(parent)?;
     {
         let mut writer = std::io::BufWriter::new(temp.as_file_mut());
-        image.write_to(&mut writer, ImageFormat::Png)?;
+        let encoder =
+            PngEncoder::new_with_quality(&mut writer, CompressionType::Fast, FilterType::Sub);
+        image.write_with_encoder(encoder)?;
         writer.flush()?;
     }
     temp.as_file().sync_all()?;
