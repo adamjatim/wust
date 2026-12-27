@@ -1962,6 +1962,7 @@ fn decode_thumbnail(
 #[cfg(test)]
 mod thumbnail_benchmark {
     use super::decode_thumbnail;
+    use crate::config::{DEFAULT_THUMBNAIL_HEIGHT, DEFAULT_THUMBNAIL_WIDTH};
     use image::{ImageBuffer, Rgb};
     use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
