@@ -22,13 +22,15 @@ fn initialize_session_log(config: &AppConfig) -> Option<PathBuf> {
         ))
     });
 
-    if let Some(parent) = log_path.parent() {
+    if let Some(parent) = log_path.parent().filter(|parent| !parent.as_os_str().is_empty()) {
         std::fs::create_dir_all(parent).ok()?;
     }
 
     let mut options = std::fs::OpenOptions::new();
-    options.create(true).append(true);
-    if !explicit_path {
+    options.append(true);
+    if explicit_path {
+        options.create(true);
+    } else {
         options.create_new(true);
     }
     let mut file = options.open(&log_path).ok()?;
