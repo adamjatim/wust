@@ -4021,7 +4021,7 @@ checksum = "3ad82d2a33cdc9674dc7465672f271e096168fcdbe0f799d9e6db8c5892679dc"
 
 [[package]]
 name = "wust-app"
-version = "0.1.0"
+version = "0.4.0"
 dependencies = [
  "dotenvy",
  "eframe",
@@ -4035,7 +4035,7 @@ dependencies = [
 
 [[package]]
 name = "wust-core"
-version = "0.1.0"
+version = "0.4.0"
 dependencies = [
  "image",
  "serde",
@@ -4045,7 +4045,7 @@ dependencies = [
 
 [[package]]
 name = "wust-media"
-version = "0.1.0"
+version = "0.4.0"
 dependencies = [
  "libloading",
  "thiserror 2.0.24",
@@ -4053,7 +4053,7 @@ dependencies = [
 
 [[package]]
 name = "wust-platform-windows"
-version = "0.1.0"
+version = "0.4.0"
 dependencies = [
  "image",
  "thiserror 2.0.24",
@@ -4065,7 +4065,7 @@ dependencies = [
 
 [[package]]
 name = "wust-storage"
-version = "0.1.0"
+version = "0.4.0"
 dependencies = [
  "chrono",
  "image",
