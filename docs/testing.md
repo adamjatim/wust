@@ -1,6 +1,6 @@
 # Testing guide
 
-> **Scope note:** The checklist below is the historical/manual acceptance suite for the static v0.2 UI and wallpaper workflow. It is not a complete test plan for the current v0.3 library or experimental v0.4 live runtime. Use [live-video-virtual-desktop-testing.md](live-video-virtual-desktop-testing.md) for animated playback and desktop-switch validation, and the versioned roadmaps for remaining acceptance gates.
+> **Scope note:** This is a historical/manual acceptance suite for the static v0.2 UI and wallpaper workflow. It supplements, but does not replace, the current v0.3 library and experimental v0.4 runtime checks. Use [roadmap.md](roadmap.md) for current feature state and [live-video-virtual-desktop-testing.md](live-video-virtual-desktop-testing.md) for animated playback and desktop-switch acceptance.
 
 This document defines the manual acceptance checks originally prepared for Wust v0.2. Automated CI is necessary, but it does not replace testing the application on a real Windows desktop.
 
@@ -60,7 +60,7 @@ Use landscape and portrait images.
 
 - [ ] Fit displays the complete image without cropping.
 - [ ] Fill covers the preview viewport and crops the excess dimension.
-- [ ] Actual size displays the image at native pixel dimensions, centered in the viewport.
+- [ ] Center displays the image at native pixel dimensions, centered in the viewport.
 - [ ] Switching modes does not alter the source file.
 - [ ] Switching modes does not clear the selection or metadata.
 
