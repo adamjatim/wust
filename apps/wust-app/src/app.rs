@@ -64,7 +64,7 @@ struct LiveWallpaperRuntime {
 #[cfg(windows)]
 fn spawn_live_player(
     host_handle: usize,
-    media_path: &PathBuf,
+    media_path: &std::path::Path,
     video_layout: VideoLayout,
     config: &AppConfig,
 ) -> Result<PlaybackController, String> {
