@@ -81,7 +81,7 @@ The app currently configures Global mode only. Per-desktop assignment policy and
 ### Known limitations and validation gates
 
 - The WorkerW/Progman host relies on undocumented Explorer behavior. Its source documentation explicitly warns that it does not pin the surface across virtual desktops.
-- `VirtualDesktopHostRouter` monitors active WorkerW HWND validity and retries host recreation (`DesktopRouteReason::HostRecreated`) on a bounded cadence after Explorer invalidates the hierarchy; event-listener reconnection after channel disconnect and real-Windows Explorer-restart acceptance remain open.
+- The router also checks the active host HWND and retries host recreation after Explorer invalidates the WorkerW hierarchy. This recovery path still requires manual Windows acceptance; the virtual-desktop event listener is not reconnected automatically after an event-stream disconnection.
 - Route handoff requests an explicit position snapshot with a monotonically advancing request ID; only the matching `PositionQueried` response can update the saved playback position. Ordinary position notifications cannot satisfy the handoff query.
 - Creating a new HWND and receiving a route event do not prove that video is visible on the destination desktop.
 - Multi-monitor routing, display/DPI changes, lock/unlock, suspend/resume, event-listener reconnection, and long-duration playback still require Windows testing.
@@ -96,5 +96,5 @@ Static wallpaper apply remains an independent path and must not regress.
 - [Development guide](development.md)
 - [Testing guide](testing.md)
 - [Virtual desktop architecture contract](virtual-desktop-architecture.md)
-- [v0.4 animated wallpaper roadmap](roadmap-v0.4.md)
+- [v0.4 update report](versions/v0.4/UPDATE.md)
 - [Rendering/runtime/lifecycle decision record](rendering-runtime-lifecycle-v0.4.md)

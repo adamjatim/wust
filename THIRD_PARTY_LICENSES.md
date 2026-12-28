@@ -1,34 +1,28 @@
-# Third-party licenses
+# Third-party components and notices
 
-Wust's own source code is licensed under [LICENSE](LICENSE). Third-party crates and external runtimes remain subject to their respective upstream licenses below.
+This file records components that may be used by Wust or supplied by developers. It is not a blanket relicensing of third-party software. Each component remains subject to its own license and notices.
 
-## Direct Rust workspace dependencies
+## Runtime and external tools
 
-Versions and SPDX identifiers verified against `Cargo.lock` and upstream `Cargo.toml` manifests:
-
-| Crate | Version | License | Scope |
+| Component | Role | Current distribution status | License handling |
 |---|---|---|---|
-| `eframe` | `0.31.1` | `MIT OR Apache-2.0` | UI framework (`wust-app`) |
-| `libloading` | `0.8.9` | `ISC` | Runtime dynamic loader (`wust-media`) |
-| `image` | `0.25.10` | `MIT OR Apache-2.0` | Image decoding/encoding |
-| `rfd` | `0.15.4` | `MIT` | Native file dialogs |
-| `dotenvy` | `0.15.7` | `MIT` | Development `.env` loading |
-| `serde` | `1.0.230` | `MIT OR Apache-2.0` | Serialization |
-| `serde_json` | `1.0.157` | `MIT OR Apache-2.0` | JSON manifest and display output parsing |
-| `sha2` | `0.10.9` | `MIT OR Apache-2.0` | Content and cache hashing |
-| `tempfile` | `3.27.0` | `MIT OR Apache-2.0` | Atomic file writes |
-| `thiserror` | `2.0.24` | `MIT OR Apache-2.0` | Error types |
-| `uuid` | `1.30.0` | `Apache-2.0 OR MIT` | Library entry identifiers |
-| `windows-sys` | `0.59.0` | `MIT OR Apache-2.0` | Windows target only |
-| `windows-core` | `0.58.0` | `MIT OR Apache-2.0` | Windows target only |
-| `winvd` | `0.0.49` | `MIT` | Windows target only |
+| libmpv | Experimental animated-media playback | Developer-supplied runtime; binaries are not committed or approved for redistribution | Audit the exact build, transitive DLLs, corresponding source, build flags, and notices before bundling. See [runtime lifecycle](docs/rendering-runtime-lifecycle-v0.4.md). |
+| FFmpeg / FFprobe | Optional local video poster extraction tools | Developer-supplied tools; binaries are not committed or approved for redistribution | Audit the exact build configuration and all linked libraries before redistribution. |
+| Linux desktop utilities (`hyprctl`, `hyprpaper`, `awww`/`swww`, `plasma-apply-wallpaperimage`, `kscreen-doctor`, `qdbus6`/`qdbus`, `gsettings`, `gdctl`, `xwallpaper`, `feh`, `xrandr`) | Linux static wallpaper backends and display probing (`wust-platform-linux`) | Distribution-supplied system tools; neither linked nor bundled | Retain their respective upstream/distribution licenses. |
 
-Transitive Rust dependencies are locked in `Cargo.lock`. Before public binary releases, generate and verify a complete transitive notice inventory (for example via `cargo metadata` or `cargo-deny`).
+## Rust dependencies
 
-## External optional runtimes (not bundled in this repository)
+Rust crates are resolved through Cargo and recorded in `Cargo.lock`. Their licenses are independent of Wust's MIT OR Apache-2.0 license. Before preparing a release or binary distribution, generate and review a license inventory for the exact dependency graph and target features, preserve required notices, and include applicable license texts.
 
-| Component | Upstream license | How Wust uses it | Copyleft / redistribution obligations |
-|---|---|---|---|
-| `mpv` / `libmpv` | Default build: **GPL-2.0-or-later** (strong copyleft). Built with `-Dgpl=false` and LGPL FFmpeg: **LGPL-2.1-or-later** (weak copyleft; note the Windows v0.42.0 LGPL candidate is described as LGPLv3). | Windows experimental live wallpaper playback, dynamically loaded at runtime via `libloading` (`wust-media`). Not used on Linux. | Not bundled in this repo. Any binary release that redistributes `libmpv` must include the exact applicable GPL/LGPL license text, copyright notices, dependency inventory, and corresponding source / build recipe per [rendering-runtime-lifecycle-v0.4.md](docs/rendering-runtime-lifecycle-v0.4.md) Section 3. |
-| `FFmpeg` / `FFprobe` | **LGPL-2.1-or-later** or **GPL-2.0-or-later** depending on upstream build flags. | Optional external CLI invoked for video poster extraction (`wust-storage`). | Not bundled. Follow the exact license of any distributed build. |
-| Linux desktop utilities (`hyprctl`, `hyprpaper`, `awww`/`swww`, `plasma-apply-wallpaperimage`, `kscreen-doctor`, `qdbus6`/`qdbus`, `gsettings`, `gdctl`, `xwallpaper`, `feh`, `xrandr`) | Various upstream licenses. | Invoked as external system processes/IPC tools on Linux (`wust-platform-linux`). | Neither linked nor bundled; supplied by the user's distribution. |
+## Adding or redistributing a component
+
+Before adding a bundled binary, SDK, codec, font, image, or other third-party asset:
+
+1. Record its name, version, source URL, retrieval date, and SHA-256.
+2. Identify the exact license and preserve copyright and notice files.
+3. Audit transitive dependencies and build options.
+4. Record corresponding source or source-offer obligations where applicable.
+5. Add the component to this inventory and include notices in the distribution package.
+6. Do not redistribute a component while its provenance or license status is uncertain.
+
+A permissive license on Wust does not remove obligations attached to third-party dependencies.

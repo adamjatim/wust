@@ -1,80 +1,66 @@
 # Wust
 
-A Windows desktop wallpaper manager built with Rust.
+Wust is an open-source desktop wallpaper manager built with Rust. The current application targets Windows and combines static wallpaper management with an experimental animated-wallpaper runtime.
 
-Wust is in active pre-release development. The static wallpaper and local-library workflows are the established product foundation. The `dev` branch also contains an experimental animated-wallpaper path built around libmpv, a native WorkerW presentation host, and virtual-desktop routing. Still images, GIFs, and videos now share one Library manifest and Wallpaper workspace. Animated playback is integrated into the application, but it is not yet release-ready and has not completed the full Windows acceptance matrix.
+> **Project status:** pre-release. Static wallpaper and the local media library are the established workflows. Animated playback and virtual-desktop hosting are integrated experimentally and are not yet release-ready.
 
 ## Current capabilities
 
-### Static wallpaper and library
-
 - Select, validate, preview, and apply PNG, JPEG, WebP, and BMP wallpapers.
-- Fill, Fit, Stretch, and Center placement with a non-destructive crop viewport, focal position, and aspect-preserving crop zoom.
-- Apply at primary-display resolution through the Windows wallpaper API.
-- Import still images, GIFs, and common local video containers into one managed library, with SHA-256 duplicate detection.
-- Browse and search entries, inspect metadata, favorite items, rescan missing files, and remove Wust-managed copies.
-- Persist library metadata and placement in a versioned JSON manifest with atomic replacement.
-- Use System, Light, or Dark themes.
-- Decode previews and visible gallery thumbnails in bounded background workers; final wallpaper rendering and Apply also run off the UI thread.
+- Choose Fill, Fit, Stretch, or Center placement, with focal positioning and non-destructive crop controls.
+- Import still images, GIFs, and common local video containers into one managed library.
+- Search library entries, inspect metadata, mark favorites, rescan missing files, and safely remove Wust-managed copies.
+- Detect duplicate imports using SHA-256 content hashes.
+- Persist library metadata and placement settings in a versioned JSON manifest.
+- Run preview decoding, visible thumbnail work, and final wallpaper rendering outside the UI update loop.
+- Experiment with GIF/video playback through a worker-owned libmpv integration and a Windows WorkerW host.
 
-Import currently performs storage work synchronously and remains a profiling target.
+Animated playback, desktop-switch visibility, Explorer recovery, multi-monitor behavior, GIF correctness, long-run stability, clean-machine packaging, and multimedia redistribution compliance still require acceptance testing. See the [v0.4 update report](docs/versions/v0.4/UPDATE.md).
 
-### Experimental animated wallpaper on `dev`
+## Run from source
 
-- The `wust-media` crate dynamically loads libmpv and owns the player session on a dedicated worker thread.
-- Typed playback commands/events cover media loading, play, pause, resume, stop, seek, position, mute, volume, looping, errors, and shutdown.
-- The Windows platform crate provides virtual-desktop discovery/events, a primary-display WorkerW child-window host, and `VirtualDesktopHostRouter`.
-- The eframe application uses one Wallpaper workspace for static and animated media; playback controls appear contextually for GIF/video selections.
-- The app-level `LiveWallpaperRuntime` starts the router in Global mode, attaches libmpv to its HWND, and on route changes stops/joins the old player before releasing retired hosts and creating a player for the new route. It restores the last observed position and paused state after the new file loads.
+Requirements:
+- Windows 10 or later for the established static wallpaper workflow.
+- A stable Rust toolchain and Cargo.
+- A compatible Windows build for virtual-desktop integration.
 
-These are implementation facts, not release-acceptance claims. Cross-desktop visibility, Explorer restart recovery, stale-host recovery, multi-monitor behavior, GIF correctness, long-run stability, clean-machine packaging, and LGPL redistribution compliance still require validation. The current app UI uses Global mode; Per-desktop policy and persistence exist in core/storage/router but assignment editing is not exposed in the UI. The WorkerW implementation relies on undocumented Explorer behavior.
+Clone the repository and run:
 
-## Project status and roadmap
+```powershell
+cargo run -p wust-app
+```
 
-- **v0.1 — Static wallpaper foundation:** implemented.
-- **v0.2 — UI refinement and metadata:** implementation delivered; see the historical [release-readiness audit](docs/release-readiness-v0.2.md).
-- **v0.3 — Wallpaper management:** local library, import, duplicate detection, thumbnails, favorites, safe removal, and crop placement are implemented on `dev`; Windows acceptance and profiling follow-up remain. See [v0.3 roadmap](docs/roadmap-v0.3.md).
-- **v0.4 — Animated wallpapers:** production-workspace media worker, unified Wallpaper workspace, shared media Library, WorkerW host, and Global-mode route orchestration are integrated. Full Windows runtime acceptance and packaging/legal gates remain open. See [v0.4 roadmap](docs/roadmap-v0.4.md), [runtime decision record](docs/rendering-runtime-lifecycle-v0.4.md), and [Windows validation guide](docs/live-video-virtual-desktop-testing.md).
+For local development configuration, copy `.env.example` to `.env` and adjust paths for locally supplied tools or runtime libraries. Do not commit `.env`, proprietary assets, or locally supplied runtime binaries.
 
-## Data and safety
+Development runs automatically create session logs under `logs/dev/`. See [logs/README.md](logs/README.md).
 
-On Windows, managed library data is stored under the user's LocalAppData Wust directory. Import copies files into Wust storage and never moves, modifies, or deletes the original source. Removing an entry deletes only Wust-managed copies. The manifest stores relative paths.
+## Project updates
 
-Animated media is copied into the same managed Library as still images. It currently receives a neutral generated thumbnail; frame extraction and animated preview remain pending. Crop/placement settings are passed to libmpv, but require manual Windows validation.
+Version folders contain one concise `UPDATE.md` per milestone. These reports summarize scope, implementation state, and outstanding acceptance work; they are not release announcements.
+
+- [v0.4 — Animated wallpaper integration](docs/versions/v0.4/UPDATE.md)
+- [v0.3 — Local wallpaper library](docs/versions/v0.3/UPDATE.md)
+- [v0.2 — UI refinement](docs/versions/v0.2/UPDATE.md)
+- [v0.1 — Initial foundation](docs/versions/v0.1/UPDATE.md)
 
 ## Documentation
 
 Start with the [documentation index](docs/README.md).
 
-- [Agent handoff](AGENTS.md)
 - [Architecture](docs/architecture.md)
+- [Linux static wallpaper (experimental)](docs/linux-static-wallpaper.md)
 - [Development guide](docs/development.md)
 - [Testing guide](docs/testing.md)
-- [Virtual desktop architecture contract](docs/virtual-desktop-architecture.md)
-- [v0.3 roadmap](docs/roadmap-v0.3.md)
-- [v0.4 animated wallpaper roadmap](docs/roadmap-v0.4.md)
-- [Rendering/runtime/lifecycle decision record](docs/rendering-runtime-lifecycle-v0.4.md)
-- [Windows live-video validation guide](docs/live-video-virtual-desktop-testing.md)
-- [Multimedia engine and libmpv integration](docs/multimedia-engine.md)
-- [Isolated libmpv proof of concept](experiments/libmpv-poc/README.md)
+- [Multimedia engine](docs/multimedia-engine.md)
+- [Virtual-desktop contract](docs/virtual-desktop-architecture.md)
+- [Windows live-wallpaper validation](docs/live-video-virtual-desktop-testing.md)
+- [Performance profiling](docs/performance/profiling.md)
+- [Isolated libmpv experiment](docs/multimedia-poc.md)
 
-## Performance validation
+## Contributing
 
-Run the repeatable thumbnail benchmark on Windows:
-
-    powershell -ExecutionPolicy Bypass -File scripts/benchmark-thumbnails.ps1
-
-For release-profile thumbnail measurements:
-
-    powershell -ExecutionPolicy Bypass -File scripts/benchmark-thumbnails.ps1 -Release
-
-For CPU and memory samples, start Wust with a representative library loaded and run:
-
-    powershell -ExecutionPolicy Bypass -File scripts/profile-windows.ps1 -DurationSeconds 120
-
-No numeric performance budget is accepted until representative measurements are recorded. See [profiling documentation](docs/performance/profiling.md).
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening an issue or pull request. All pull requests target `main` and must pass repository CI checks.
 
 ## License
 
-- Source code: [LICENSE](LICENSE)
-- Third-party dependencies and external runtime licenses: [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)
+Wust is dual-licensed under either the MIT License or Apache License 2.0, at your option. See [LICENSE](LICENSE), [LICENSE-MIT](LICENSE-MIT), and [LICENSE-APACHE](LICENSE-APACHE). Third-party components retain their own licenses; see [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

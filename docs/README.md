@@ -1,68 +1,51 @@
-# Wust documentation index
+# Wust documentation
 
-This page is the canonical map for contributors and coding agents. Read it after the repository README and before making architectural changes.
+This index separates current technical guidance from milestone history and research evidence.
 
-## Source of truth
+## Current documentation
 
-1. Current source code and automated tests define implemented behavior.
-2. `AGENTS.md` is the concise operational handoff for coding agents.
-3. `architecture.md` describes the current workspace, ownership boundaries, and runtime flows.
-4. `virtual-desktop-architecture.md` defines the intended Global/Per-desktop behavior and platform constraints.
-5. Versioned roadmaps and decision records define milestone scope and acceptance gates.
-
-When documents disagree, prefer source/tests for implementation facts. Do not treat an implementation fact as proof of Windows runtime acceptance. Historical audit/specification documents must remain clearly labelled as snapshots.
-
-## Product and milestone documents
-
-| Document | Purpose | Status |
-|---|---|---|
-| [roadmap-v0.3.md](roadmap-v0.3.md) | Static wallpaper library, import, placement, and management | Implementation baseline delivered; Windows acceptance follow-up remains |
-| [roadmap-v0.4.md](roadmap-v0.4.md) | GIF/video playback, desktop hosting, lifecycle, packaging, and profiling | Experimental implementation integrated; Windows and legal acceptance remain open |
-| [release-readiness-v0.2.md](release-readiness-v0.2.md) | Historical v0.2 release audit | Historical snapshot; not current CI status |
-| [technical-spec.md](technical-spec.md) | Original MVP 0.1 requirements | Historical snapshot |
-
-## Architecture and technical design
-
-| Document | Purpose | Status |
-|---|---|---|
-| [architecture.md](architecture.md) | Current crates, dependencies, static workflow, live runtime, and limitations | Current |
-| [linux-static-wallpaper.md](linux-static-wallpaper.md) | Linux multi-session static wallpaper design, `--restore` flow, installer, and release roadmap | Implemented on branch; Hyprland (`uwsm`) and KDE Plasma 6 Wayland live-tested; other sessions/Windows pending |
-| [virtual-desktop-architecture.md](virtual-desktop-architecture.md) | Global/Per-desktop semantics, stable IDs, adapter, persistence, host strategy, acceptance | Current feature contract; end-to-end validation pending |
-| [multimedia-engine.md](multimedia-engine.md) | libmpv worker, commands/events, runtime discovery, and integration boundaries | Worker and app integration exist; runtime/packaging acceptance pending |
-| [rendering-runtime-lifecycle-v0.4.md](rendering-runtime-lifecycle-v0.4.md) | eframe/libmpv presentation decision, lifecycle, LGPL audit, and first live slice | Decision record; Windows acceptance open |
-| [reverse-engineering.md](reverse-engineering.md) | Evidence and hypotheses from static inspection of DesktopHut | Research notes; not implementation source |
-
-## Development and verification
+These documents describe the current source tree and must be updated when implementation behavior changes.
 
 | Document | Purpose |
 |---|---|
-| [development.md](development.md) | Requirements, environment configuration, workspace commands, smoke tests |
-| [testing.md](testing.md) | Automated and manual acceptance checklists |
-| [live-video-virtual-desktop-testing.md](live-video-virtual-desktop-testing.md) | Windows manual validation of live playback and desktop switching |
-| [../CONTRIBUTING.md](../CONTRIBUTING.md) | Contribution rules |
-| [../AGENTS.md](../AGENTS.md) | Required first read for coding agents |
+| [Architecture](architecture.md) | Workspace responsibilities, dependency direction, and runtime flows |
+| [Linux static wallpaper](linux-static-wallpaper.md) | Linux multi-session static wallpaper design, `--restore` flow, installer, and experimental status |
+| [Development](development.md) | Toolchain, environment, build, test, and profiling commands |
+| [Testing](testing.md) | Automated checks and manual acceptance scenarios |
+| [Multimedia engine](multimedia-engine.md) | libmpv worker, commands/events, and integration boundaries |
+| [Virtual-desktop contract](virtual-desktop-architecture.md) | Global/Per-desktop semantics, native host behavior, and constraints |
+| [Live-wallpaper validation](live-video-virtual-desktop-testing.md) | Windows runtime acceptance procedure |
+| [Runtime lifecycle decisions](rendering-runtime-lifecycle-v0.4.md) | Rendering, lifecycle, and multimedia redistribution decision record |
 
-## Multimedia experiments
+## Version update reports
 
-| Document | Purpose | Status |
-|---|---|---|
-| [multimedia-poc.md](multimedia-poc.md) | Isolated runtime/presentation experiments and evidence | Experiment plan and historical evidence |
-| [../experiments/libmpv-poc/README.md](../experiments/libmpv-poc/README.md) | Exact build/run commands and observed Phase A/B/C results | Isolated PoC; excluded from root workspace |
-| [../scripts/setup-libmpv.ps1](../scripts/setup-libmpv.ps1) | Validate a locally supplied Windows x86_64 libmpv runtime | Development utility |
-| [../scripts/test-libmpv-poc.ps1](../scripts/test-libmpv-poc.ps1) | PowerShell PoC runner | Experiment utility |
-| [../scripts/test-libmpv-poc.sh](../scripts/test-libmpv-poc.sh) | Git Bash PoC runner | Experiment utility |
+Each milestone folder contains one canonical `UPDATE.md`. Reports summarize what changed, implementation status, and outstanding acceptance gates. They are historical snapshots, not substitutes for current technical contracts or formal release notes.
 
-## Performance evidence
+- [v0.4 — Animated wallpaper integration](versions/v0.4/UPDATE.md)
+- [v0.3 — Local wallpaper library](versions/v0.3/UPDATE.md)
+- [v0.2 — UI refinement](versions/v0.2/UPDATE.md)
+- [v0.1 — Initial foundation](versions/v0.1/UPDATE.md)
 
-- [performance/profiling.md](performance/profiling.md) — repeatable benchmark and CPU/memory capture instructions.
-- [performance/profile-analysis-20261225.md](performance/profile-analysis-20261225.md) — preliminary capture interpretation; not a release performance claim.
-- [performance/thumbnail-benchmark.log](performance/thumbnail-benchmark.log) — append-only benchmark output.
-- Raw CSV and metadata files under `performance/` are evidence artifacts. Preserve originals; add new timestamped captures rather than rewriting old measurements.
+The previous root-level roadmap/specification filenames are retained as short pointers to the corresponding update report so existing links do not silently break. The detailed runtime lifecycle decision record remains a current technical reference.
 
-## Documentation maintenance rules
+## Research and profiling
 
-- Update this index when adding, renaming, or retiring a document.
-- Use explicit status words: implemented, compiled, runtime-tested, profiled, planned, or historical. These states are not interchangeable.
-- Never report Windows-only behavior as validated from Linux CI alone.
-- Do not describe the isolated PoC as production functionality; the production workspace now has its own media worker and app integration.
-- Keep user-facing capability claims in the root README synchronized with the current code and acceptance evidence.
+- [libmpv proof of concept](multimedia-poc.md) — isolated experiments and observed results; not production acceptance.
+- [DesktopHut reverse-engineering notes](reverse-engineering.md) — static observations and hypotheses, not implementation source.
+- [Performance profiling](performance/profiling.md) — repeatable instructions and raw measurement evidence.
+
+## Repository-level guidance
+
+- [Contributing](../CONTRIBUTING.md)
+- [Security policy](../SECURITY.md)
+- [Agent handoff](../AGENTS.md)
+- [Development logs](../logs/README.md)
+
+## Documentation rules
+
+1. Current implementation facts belong in the current technical documents at the root of `docs/`.
+2. Each milestone has exactly one `versions/v0.x/UPDATE.md` summary.
+3. Research, experiments, and measurements must be labelled as such.
+4. Do not duplicate current architecture or test instructions in version reports.
+5. Distinguish implemented, compiled, runtime-tested, profiled, planned, and release-ready. These states are not interchangeable.
+6. A CI pass does not prove Windows desktop visibility or multimedia redistribution compliance.
