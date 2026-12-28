@@ -3,7 +3,8 @@ name: Release
 on:
   push:
     tags:
-      - 'v[0-9]+.[0-9]+.[0-9]+*'
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+-*'
   workflow_dispatch:
     inputs:
       channel:
@@ -65,7 +66,7 @@ jobs:
           STAGE="dist/wust-app-${{ matrix.asset_label }}"
           mkdir -p "${STAGE}"
           cp "target/${{ matrix.target }}/release/wust-app" "${STAGE}/wust-app"
-          cp LICENSE THIRD_PARTY_LICENSES.md "${STAGE}/"
+          cp LICENSE LICENSE-MIT LICENSE-APACHE THIRD_PARTY_LICENSES.md "${STAGE}/"
           chmod 0755 "${STAGE}/wust-app"
           tar -czf "dist/wust-app-${{ matrix.asset_label }}.tar.gz" -C "${STAGE}" .
 
@@ -77,6 +78,8 @@ jobs:
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
           Copy-Item "target/${{ matrix.target }}/release/wust-app.exe" "$stage/wust-app.exe"
           Copy-Item "LICENSE" "$stage/LICENSE"
+          Copy-Item "LICENSE-MIT" "$stage/LICENSE-MIT"
+          Copy-Item "LICENSE-APACHE" "$stage/LICENSE-APACHE"
           Copy-Item "THIRD_PARTY_LICENSES.md" "$stage/THIRD_PARTY_LICENSES.md"
           Compress-Archive -Path "$stage/*" -DestinationPath "dist/wust-app-${{ matrix.asset_label }}.zip" -Force
 

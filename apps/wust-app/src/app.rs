@@ -23,6 +23,13 @@ struct PendingApply {
     entry: Option<LibraryEntry>,
 }
 
+fn sync_active_static_entry(
+    store: &LibraryStore,
+    entry: Option<&LibraryEntry>,
+) -> Result<bool, wust_storage::StorageError> {
+    store.set_active_static_entry(entry.map(|item| item.id))
+}
+
 #[cfg(windows)]
 fn append_live_diagnostic(component: &str, message: &str) {
     let path = std::env::var_os("WUST_LOG_FILE")
@@ -1270,9 +1277,8 @@ impl WustApp {
         let PendingApply { receiver, entry } = pending;
         match receiver.try_recv() {
             Ok(Ok(saved_path)) => {
-                if let (Some(store), Some(applied_entry)) = (self.library.as_ref(), entry.as_ref())
-                {
-                    if let Err(error) = store.set_active_static_entry(Some(applied_entry.id)) {
+                if let Some(store) = self.library.as_ref() {
+                    if let Err(error) = sync_active_static_entry(store, entry.as_ref()) {
                         self.status = format!(
                             "Wallpaper applied · {} (could not persist active entry: {error})",
                             saved_path.display()
@@ -2090,12 +2096,37 @@ fn format_bytes(bytes: u64) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::format_bytes;
+    use super::{format_bytes, sync_active_static_entry};
+    use image::{DynamicImage, ImageFormat};
+    use tempfile::tempdir;
+    use wust_storage::{ImportOutcome, LibraryStore};
 
     #[test]
     fn formats_byte_sizes_with_binary_units() {
         assert_eq!(format_bytes(512), "512 B");
         assert_eq!(format_bytes(1024), "1.0 KiB");
         assert_eq!(format_bytes(1024 * 1024), "1.00 MiB");
+    }
+
+    #[test]
+    fn external_apply_clears_previous_active_static_entry() {
+        let temp = tempdir().unwrap();
+        let source = temp.path().join("wall.png");
+        DynamicImage::new_rgb8(8, 8)
+            .save_with_format(&source, ImageFormat::Png)
+            .unwrap();
+
+        let store = LibraryStore::open(temp.path().join("wust")).unwrap();
+        let ImportOutcome::Imported(entry) = store.import_file(&source).unwrap() else {
+            panic!("expected import");
+        };
+        assert!(sync_active_static_entry(&store, Some(&entry)).unwrap());
+        assert_eq!(
+            store.active_static_entry().unwrap().map(|item| item.id),
+            Some(entry.id)
+        );
+
+        assert!(sync_active_static_entry(&store, None).unwrap());
+        assert!(store.active_static_entry().unwrap().is_none());
     }
 }

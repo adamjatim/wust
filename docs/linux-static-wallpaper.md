@@ -193,10 +193,10 @@ Return explicit, actionable errors (never silent no-ops):
 Add one optional field using `#[serde(default)]` to preserve backwards compatibility with existing manifests:
 
 - `LibraryManifest.active_static_entry_id: Option<Uuid>`
-- `LibraryStore::set_active_static_entry(&self, id: Option<Uuid>) -> Result<(), StorageError>`
-- Clear `active_static_entry_id` when `LibraryStore::remove` (`crates/wust-storage/src/lib.rs:642`) deletes the active entry.
+- `LibraryStore::set_active_static_entry(&self, id: Option<Uuid>) -> Result<bool, StorageError>`
+- Clear `active_static_entry_id` when `LibraryStore::remove` (`crates/wust-storage/src/lib.rs`) deletes the active entry, and when an external (non-library) image is applied successfully from the file picker, so `--restore` will not re-apply a stale library entry on next login.
 
-Trade-off: users who apply an unimported file via "Choose image" will not have that selection restored unless Wust either stores an optional external path/placement or requires library entries for restore. This is listed under open decisions in Section 7.
+Trade-off: external images selected via "Choose image" are not persisted for `--restore`; applying one clears the previous library active entry rather than restoring stale state. Persisting ad-hoc external paths remains an open question in Section 7.
 
 ### CLI entrypoint
 
@@ -255,12 +255,13 @@ exec-once = wust-app --restore
 
 ## 5. Licensing alignment
 
-On `dev` (`1cd9ee9`), there was a contradiction in the repository root:
+Upstream `dev` (`d8446c9`, matching `main`) established Wust's canonical dual-license structure:
 
-- `LICENSE-MIT` (lines 1–17, introduced in commit `79acc676`) ended at `FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.` and omitted the final MIT liability disclaimer sentence (`IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE...`), causing GitHub's API to classify `licenseInfo.key` as `"other"` rather than `"mit"`.
-- `README.md:79` (`## License`) stated: `"The project license has not yet been selected. Until a license is added, all rights are reserved by the copyright holder."`
+- `Cargo.toml` declares `license = "MIT OR Apache-2.0"` and workspace crates inherit `license.workspace = true` (including `crates/wust-platform-linux`).
+- `LICENSE` states the dual-license choice, with the complete MIT text in `LICENSE-MIT` and Apache 2.0 text in `LICENSE-APACHE`.
+- Third-party crates, external runtimes (including `mpv`/`libmpv`), and distribution-supplied Linux desktop utilities remain separate under [THIRD_PARTY_LICENSES.md](../THIRD_PARTY_LICENSES.md).
 
-On this branch, the truncated `LICENSE-MIT` file has been renamed to `LICENSE` with the complete standard MIT License text, third-party crate and external runtime licenses (including `mpv`/`libmpv` GPL/LGPL copyleft obligations) are tracked in [THIRD_PARTY_LICENSES.md](../THIRD_PARTY_LICENSES.md), and `README.md` points directly to both files. The maintainer still makes the final decision by accepting or changing this license setup during review/merge.
+This branch follows the upstream dual-license files verbatim rather than replacing them with MIT-only licensing, and `.github/workflows/release.yml` packages `LICENSE`, `LICENSE-MIT`, `LICENSE-APACHE`, and `THIRD_PARTY_LICENSES.md` together.
 
 ## 6. Existing repository, documentation, and CI issues
 
@@ -289,7 +290,7 @@ Issues verified directly on `dev` (`1cd9ee9`) that should be fixed at the root r
 2. **Platform boundary placement:** Option A (pure-Rust trait + error in `wust-core`) or Option B (`#[cfg]` dispatch module in `apps/wust-app`)?
 3. **Linux XDG directory casing:** Use lowercase `$XDG_DATA_HOME/wust` and `$XDG_CACHE_HOME/wust` (standard Linux convention), or keep `$XDG_DATA_HOME/Wust` to match the existing fallback at `apps/wust-app/src/app.rs:835`?
 4. **`--restore` scope for non-library images:** Restore only imported library entries (`active_static_entry_id: Option<Uuid>`), or also persist ad-hoc external paths?
-5. **Licensing:** Confirm whether the MIT `LICENSE` + `THIRD_PARTY_LICENSES.md` alignment in Section 5 is acceptable (replacing the previous truncated `LICENSE-MIT` vs `README.md` contradiction).
+5. **Licensing (resolved upstream):** Canonical `MIT OR Apache-2.0` dual-license adopted (`LICENSE`, `LICENSE-MIT`, `LICENSE-APACHE`, plus `THIRD_PARTY_LICENSES.md`).
 
 ### Test and verification plan
 
@@ -322,7 +323,7 @@ Issues verified directly on `dev` (`1cd9ee9`) that should be fixed at the root r
 Sequenced checklist for follow-up PRs once maintainer review settles the open decisions in Section 7:
 
 ### Milestone 1 — Platform boundary and repo cleanup (no Windows regression)
-- [x] Rename `LICENSE-MIT` to `LICENSE` with complete MIT text, add `THIRD_PARTY_LICENSES.md`, and point `README.md` `## License` directly to both files (subject to maintainer approval on merge).
+- [x] Align with upstream canonical dual-license (`MIT OR Apache-2.0` via `LICENSE`, `LICENSE-MIT`, `LICENSE-APACHE`, `license.workspace = true`), keep Linux external utilities listed separately in `THIRD_PARTY_LICENSES.md`, and package all license files in `release.yml`.
 - [x] Add minimal static-wallpaper platform boundary (`StaticWallpaperBackend` + `WallpaperPlatformError` in `wust-core`, pending maintainer sign-off vs `wust-app`-only dispatch).
 - [x] Move `wust-platform-windows` to `[target.'cfg(windows)'.dependencies]` in `apps/wust-app/Cargo.toml` and remove `#[cfg(not(windows))]` runtime stubs.
 - [x] Cache `primary_display_size()` outside `WustApp::draw_preview()` (`apps/wust-app/src/app.rs:1265`) and neutralize Windows-only Settings copy (`apps/wust-app/src/app.rs:1920`).

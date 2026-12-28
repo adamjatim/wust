@@ -248,4 +248,27 @@ mod tests {
         let err = run_restore_in(data_dir).unwrap_err();
         assert!(err.contains("missing"), "unexpected error: {err}");
     }
+
+    #[test]
+    fn restore_skips_cleared_active_entry_after_external_apply() {
+        let temp = tempdir().unwrap();
+        let data_dir = temp.path().join("wust");
+        let source = temp.path().join("wall.png");
+        DynamicImage::new_rgb8(8, 8)
+            .save_with_format(&source, ImageFormat::Png)
+            .unwrap();
+
+        let store = LibraryStore::open(&data_dir).unwrap();
+        let ImportOutcome::Imported(entry) = store.import_file(&source).unwrap() else {
+            panic!("expected import");
+        };
+        assert!(store.set_active_static_entry(Some(entry.id)).unwrap());
+        assert!(store.set_active_static_entry(None).unwrap());
+        let managed = store
+            .resolve_existing_managed_file("library", &entry.image_path)
+            .unwrap();
+        std::fs::remove_file(managed).unwrap();
+
+        assert_eq!(run_restore_in(data_dir), Ok(()));
+    }
 }
